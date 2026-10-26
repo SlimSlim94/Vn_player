@@ -1062,6 +1062,17 @@ input:focus, textarea:focus {
 #eyecatch::before { top: 24px; }
 #eyecatch::after { bottom: 24px; }
 #eyecatch.out { animation: fadeout .3s var(--ease) forwards; }
+/* the START SCENE card (the eyecatch that waits for you) */
+#ec-start-wrap { margin-top: 26px; display: grid; gap: 12px; justify-items: center; }
+#ec-voices { margin: 0; font: 600 12px/1 var(--caps); letter-spacing: .2em; text-transform: uppercase; color: var(--mute); }
+#ec-voices.ready { color: #34d399; text-shadow: 0 0 14px rgba(52, 211, 153, .45); }
+#ec-voices.failed { color: #fbbf24; }
+#ec-start { width: auto; height: 52px; padding: 0 26px 0 20px; border-radius: 26px; display: inline-flex; align-items: center; gap: 10px; background: var(--accent); color: #040b14; border: 0; font: 700 14px/1 var(--caps); letter-spacing: .22em; text-transform: uppercase; box-shadow: 0 0 28px rgba(127, 183, 255, .35), 0 8px 22px rgba(0, 0, 0, .5); }
+#ec-start svg { width: 18px; height: 18px; fill: currentColor; }
+#ec-start:active { transform: scale(.96); }
+#ec-start-wrap .quiet { margin: 0; font-size: 12.5px; color: var(--mute); max-width: 260px; text-wrap: balance; }
+#voices-pct.ready { color: #34d399; border-color: rgba(52, 211, 153, .5); background: rgba(52, 211, 153, .1); }
+#btn-auto { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 #ec-title {
   font-family: var(--caps);
   font-size: 32px;

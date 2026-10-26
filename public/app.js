@@ -789,8 +789,25 @@ async function handoff() {
     // a new act gets its own card first (the chronicle's chapter cards)
     const act = actOf(S.meta?.hudFields); let prevAct = ''; for (let k = S.cur - 1; k >= 0 && !prevAct; k--) { const mm = S.messages[k]; if (mm && !mm.is_user) prevAct = actOf(hudFields((mm.mes.match(/<hud\b[^>]*>([\s\S]*?)<\/hud>/i) || [])[1] || '')); }
     if (act && prevAct && act !== prevAct) await eyecatch(act, (S.meta.hudFields.arc || '').split(/→|->/)[0].replace(/Act\s*\d+\s*[·:-]?\s*/i, '').trim() || 'New act', 1800);
-    await eyecatch(S.scene.label || S.hud?.where || 'Next', m?.swipes > 1 ? `Take ${m.swipe_id + 1}` : `Part ${S.cur + 1}`);
-    setMode('play'); show(S.cur, 0, { push: false });
+    await startCard(S.scene.label || S.hud?.where || 'Next', m?.swipes > 1 ? `Take ${m.swipe_id + 1}` : `Part ${S.cur + 1}`);
+    setMode('play'); show(S.cur, 0, { push: false });   // the first line plays now, on your tap; the next beats on the next taps
+}
+// the eyecatch stays up as a START SCENE card with the voices count; it resolves when you tap Start (or the card)
+function startCard(title, sub) {
+    return new Promise((resolve) => {
+        const el = $('#eyecatch'); $('#ec-title').textContent = title; $('#ec-sub').textContent = sub; el.classList.remove('out'); el.hidden = false; $('#ec-start-wrap').hidden = false;
+        renderVoicesLine();
+        const go = (e) => { e?.stopPropagation(); el.removeEventListener('click', go); $('#ec-start-wrap').hidden = true; el.classList.add('out'); setTimeout(() => { el.hidden = true; el.classList.remove('out'); resolve(); }, 300); };
+        el.addEventListener('click', go);
+    });
+}
+// the card's voices line: n / m while the PC voices the reply, a clear READY once every line is in
+function renderVoicesLine() {
+    const el = $('#ec-voices'); if (!el || $('#ec-start-wrap').hidden) return;
+    const v = S.voicesProg; const last = S.messages.length - 1; const total = v && v.i === last && v.total ? v.total : S.pages.length; const have = Math.max(readyCount(), v && v.i === last ? v.done : 0);
+    const ready = (v && v.i === last && v.state === 'ready') || have >= total;
+    el.classList.toggle('ready', ready); el.classList.toggle('failed', !!(v && v.i === last && v.failed));
+    el.textContent = ready ? `✓ all ${total} voices ready${v?.failed ? ` · ${v.failed} failed` : ''}` : `voices ${have} / ${total} loading…`;
 }
 
 // ---------- engine ----------
@@ -837,8 +854,13 @@ function setBusy(on) { const b = $('#btn-send'); b.classList.toggle('busy', on);
 // voices n / m on the scrub row while the PC renders the latest reply; a long silence is called out with a retry
 function renderVoicesChip() {
     let c = $('#voices-pct'); if (!c) { c = document.createElement('button'); c.id = 'voices-pct'; c.type = 'button'; c.className = 'chip'; c.onclick = () => { if (c.dataset.stalled) { post('/api/voices/prerender'); c.textContent = 'voices · retrying'; delete c.dataset.stalled; } }; $('#scrub-row').insertBefore(c, $('#take')); }
-    const v = S.voicesProg; const last = S.messages.length - 1;
-    if (!v || v.i !== last || v.state === 'ready' || !v.total) { c.hidden = true; return; }
+    const v = S.voicesProg; const last = S.messages.length - 1; renderVoicesLine();
+    if (!v || v.i !== last || !v.total) { c.hidden = true; return; }
+    if (v.state === 'ready') {   // READY stays up for half a minute of play (longer while the start card waits), then clears
+        const old = Date.now() - v.at > 30000 && S.mode === 'play'; c.hidden = old; c.classList.remove('stalled'); c.classList.toggle('ready', !old); delete c.dataset.stalled;
+        c.textContent = `✓ voices ready${v.failed ? ` · ${v.failed} failed` : ''}`; if (!old) setTimeout(renderVoicesChip, 31000); return;
+    }
+    c.classList.remove('ready');
     const stalled = Date.now() - v.at > 75000; c.hidden = false; c.classList.toggle('stalled', stalled); if (stalled) c.dataset.stalled = '1'; else delete c.dataset.stalled;
     c.textContent = stalled ? `voices ${v.done} / ${v.total} · stalled, tap to retry` : `voices ${v.done}${v.failed ? ` (${v.failed} failed)` : ''} / ${v.total}`;
 }
@@ -922,12 +944,31 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === ' ') { if (S.mode === 'play') { e.preventDefault(); nextPage(); } }
     else if (e.key === 'ArrowLeft') { if (S.mode === 'play') { e.preventDefault(); prevPage(); } }
     else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); $('#btn-read').click(); }
-    else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); $('#btn-auto').click(); }
+    else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); toggleAuto(); }
     else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); $('#btn-hud').click(); }
     else if (e.key === 'l' || e.key === 'L') { e.preventDefault(); $('#btn-log').click(); }
 });
-$('#btn-auto').onclick = () => { S.auto = !S.auto; renderAuto(); if (S.auto) { if (S.mode !== 'play') { setMode('play'); show(S.cur, S.page, { push: false }); } else if (!S.audio) nextPage(); } else clearTimeout(S.autoTimer); };
-$('#opt-auto').onclick = () => $('#btn-auto').click();
+function toggleAuto() {
+    S.auto = !S.auto; renderAuto(); navigator.vibrate?.(S.auto ? [20, 40, 20] : 20);
+    status(S.auto ? 'autoplay on · tap ▷ to stop' : 'autoplay off'); setTimeout(() => { if (/^autoplay/.test($('#status').textContent)) status(''); }, 2200);
+    if (S.auto) { if (S.mode !== 'play') { setMode('play'); show(S.cur, S.page, { push: false }); } else if (!S.audio) nextPage(); } else clearTimeout(S.autoTimer);
+}
+// a tap plays this line again (or stops it while it speaks; or stops autoplay); a long press (550 ms) turns autoplay on or off
+const LP = { t: 0, fired: false };
+{
+    const b = $('#btn-auto');
+    b.addEventListener('pointerdown', () => { LP.fired = false; clearTimeout(LP.t); LP.t = setTimeout(() => { LP.fired = true; toggleAuto(); }, 550); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => clearTimeout(LP.t));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.onclick = () => {
+        if (LP.fired) { LP.fired = false; return; }
+        if (S.auto) { S.auto = false; clearTimeout(S.autoTimer); renderAuto(); return; }
+        if (S.mode !== 'play') { setMode('play'); show(S.cur, S.page, { push: false }); return; }
+        if (S.audio && !S.audio.paused && !S.audio.ended) { stopAudio(); return; }
+        speak(S.pages[S.page]);
+    };
+}
+$('#opt-auto').onclick = () => { closeSheets(); toggleAuto(); };
 function takeStep(dir, { gesture = false } = {}) {
     const last = S.messages.length - 1, m = S.messages[last]; if (!m || m.is_user) { status('no reply to swipe'); setTimeout(() => status(''), 1800); return; }
     if (S.cur !== last) { status('takes are on the latest reply'); setTimeout(() => status(''), 1800); return; }
@@ -1082,5 +1123,5 @@ try { S.ov = createOverlay($('#frame'), $('#cast'), { colorOf: (k) => ROSTER[k]?
 if (S.rig) $('#frame').classList.add('rig'); $('#opt-rig').setAttribute('aria-pressed', String(!!S.rig));
 Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-window.vnp = { S, setMode, renderScript, show, eyecatch, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor, keyOf, spriteFor, stageCast, avatarHtml, analyzeBeat, stageBeats };   // extras.mjs and the phone-emulation probe drive the player through this
+window.vnp = { S, setMode, renderScript, show, eyecatch, handoff, startCard, renderVoicesChip, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor, keyOf, spriteFor, stageCast, avatarHtml, analyzeBeat, stageBeats };   // extras.mjs and the phone-emulation probe drive the player through this
 listen();

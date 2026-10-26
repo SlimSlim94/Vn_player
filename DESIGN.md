@@ -379,3 +379,7 @@ The player's add-ons each have their own screen, reached from a **dock** of tran
 - The dock must stay reachable with one thumb on a phone and must not cover the speaking character's face: left edge only, never over `#sub`.
 - A screen opens with its data already loaded or a one-line "Loading…"; every action re-renders from the bridge, never from local guesses.
 - Badges are counts of things that need the player (unread proposals, live thoughts, people hurt, memories recalled); do not badge decoration.
+
+## Start card and the ▷ button (2026-10-26)
+- A landed reply no longer speaks on its own. After the eyecatch (and the act card, if any) the same `#eyecatch` stays up as a **start card**: `#ec-start-wrap` holds `#ec-voices` (live: `voices 12 / 31 loading…` → `✓ all 31 voices ready`, class `ready`; `failed` when the PC could not voice some lines) and `#ec-start` (▶ START SCENE). Tapping the button or anywhere on the card plays the first line; every later beat waits for a tap on the stage, as before. `app.js` `startCard()` / `renderVoicesLine()`; the chip `#voices-pct` on the scrub row shows a green `✓ voices ready` (class `ready`) for 30 s of play instead of vanishing.
+- `#btn-auto` (▷ between ‹ ›): a **tap** plays the current line again, or stops it while it speaks, or stops autoplay when it is on; a **long press (550 ms)** toggles autoplay (`aria-pressed`, pause icon, a 2 s status line, a short vibration). Keep `#btn-auto`, `#ec-start`, `#ec-voices`, `#ec-start-wrap` and the `ready` / `failed` classes when restyling.
