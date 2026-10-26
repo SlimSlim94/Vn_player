@@ -12,7 +12,26 @@ precision mediump float;
 #endif
 varying vec2 v; uniform sampler2D tA, tB, tD; uniform float mixT, t;
 uniform vec4 eA0, eA1, eB0, eB1; uniform float blink, talk, pivot, sway, lean, breathe, tilt, nod, glow, bright, desat, flash, alpha; uniform vec3 glowC;
-float eyeG(vec4 e, vec2 p){ if(e.z<=0.) return 0.; vec2 d=(p-e.xy)/vec2(e.z*1.5, e.w*2.6); return exp(-dot(d,d)*1.6); }
+// the glow in three layers (e = eye centre + half-size in sheet UV): the iris lit, a translucent veil over the whole eye,
+// and smoke that drifts out of the outer corner (dirx = which way is outward for this eye)
+float iris(vec4 e, vec2 p){ if(e.z<=0.) return 0.; vec2 d=(p-e.xy)/vec2(e.z*.62, e.w*.78); return exp(-dot(d,d)*2.4); }
+float veil(vec4 e, vec2 p){ if(e.z<=0.) return 0.; vec2 d=(p-e.xy)/vec2(e.z*1.18, e.w*1.42); return exp(-dot(d,d)*2.2); }
+float hash2(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233)))*43758.5453); }
+float vnoise(vec2 q){ vec2 i=floor(q), f=fract(q); f=f*f*(3.-2.*f); return mix(mix(hash2(i), hash2(i+vec2(1.,0.)), f.x), mix(hash2(i+vec2(0.,1.)), hash2(i+vec2(1.,1.)), f.x), f.y); }
+float fbm(vec2 q){ return vnoise(q)*.55 + vnoise(q*2.1+vec2(3.7,1.3))*.3 + vnoise(q*4.3+vec2(9.1,5.2))*.15; }
+float smoke(vec4 e, vec2 p, float dirx){
+  if(e.z<=0.) return 0.;
+  vec2 dir=normalize(vec2(dirx, -.5)); vec2 nrm=vec2(-dir.y, dir.x); vec2 rel=p-e.xy;
+  float uu=dot(rel, dir); float u=uu/e.z; float w=dot(rel, nrm)/e.w;
+  if(u<-1.6 || uu>.15 || abs(w)>8.) return 0.;
+  float drift=t*1.25; float grow=clamp(u*.3, 0., 1.);
+  w += sin(u*1.3 - drift*1.6 + e.x*40.)*.7*grow + sin(u*2.7 + drift*.9)*.25*grow;   // the wisp wavers more the further it has drifted
+  float width=2. + max(0.,u)*.6;
+  float across=exp(-w*w/(width*width)*1.5);
+  float along=smoothstep(-1.6, .2, u)*smoothstep(-.6, 1.2, u)*exp(-max(0.,u)*.16)*smoothstep(.15, .08, uu);   // from the corner outward, gone within ~8 eye-widths
+  float n=fbm(vec2(u*.5 - drift*.6, w*.4 + drift*.15) + e.xy*60.);
+  return across*along*(.12 + .88*smoothstep(.4, .72, n));
+}
 float eyeSpec(vec4 e, vec2 p){
   if(e.z<=0.) return 0.;
   vec2 c = e.xy + vec2(-e.z*.26, -e.w*.32);
@@ -36,11 +55,24 @@ void main(){
   a=lid(lid(a,tA,eA0,p),tA,eA1,p); b=lid(lid(b,tB,eB0,p),tB,eB1,p);
   vec4 c=mix(a,b,mixT);
   if(glow>0.){
-    float g=mix(eyeG(eA0,p)+eyeG(eA1,p), eyeG(eB0,p)+eyeG(eB1,p), mixT)*(1.-blink*.9);
+    float k=min(2.2, glow)*(.92+.08*sin(t*2.4));
+    // outward for each eye = away from the midpoint of the pair (a lone eye drifts to its own side)
+    float mA=eA1.z>0. ? (eA0.x+eA1.x)*.5 : eA0.x-.01; float mB=eB1.z>0. ? (eB0.x+eB1.x)*.5 : eB0.x-.01;
+    float ir=mix(iris(eA0,p)+iris(eA1,p), iris(eB0,p)+iris(eB1,p), mixT)*(1.-blink*.95);
+    float vl=mix(veil(eA0,p)+veil(eA1,p), veil(eB0,p)+veil(eB1,p), mixT)*(1.-blink*.8);
+    float sm=0.;
+    if(mixT<.999) sm+=(smoke(eA0,p,sign(eA0.x-mA+.0001))+smoke(eA1,p,sign(eA1.x-mA+.0001)))*(1.-mixT);
+    if(mixT>.001) sm+=(smoke(eB0,p,sign(eB0.x-mB+.0001))+smoke(eB1,p,sign(eB1.x-mB+.0001)))*mixT;
+    sm*=1.-blink*.35;
     float sp=mix(eyeSpec(eA0,p)+eyeSpec(eA1,p), eyeSpec(eB0,p)+eyeSpec(eB1,p), mixT)*(1.-blink*.95);
-    float k=glow*(.82+.18*sin(t*3.1));
-    c.rgb+=glowC*g*k + mix(vec3(1.), glowC, .25)*sp*min(1.1, .35+glow*.85)*c.a;
-    c.a=min(1., c.a+g*k*.45);
+    // 1. the veil: the eye seen through translucent gold (a tint, not a light)
+    float v1=clamp(vl, 0., 1.)*min(1., k)*.42*c.a; c.rgb=mix(c.rgb, glowC*c.a, v1); c.rgb+=glowC*vl*k*.12*c.a;
+    // 2. the iris: lit from inside, a small warm core
+    float ic=clamp(ir, 0., 1.); c.rgb+=(glowC*ic*.62 + vec3(1.,.95,.78)*ic*ic*.3)*k*c.a;
+    // 3. the smoke: thin wisps, drawn over the face and a little past the temple
+    float sa=clamp(sm, 0., 1.)*k*1.05; vec3 smC=mix(glowC, vec3(1.,.93,.62), .45);
+    c.rgb+=smC*sa; c.a=min(1., c.a+sa);
+    c.rgb+=mix(vec3(1.), glowC, .3)*sp*min(.9, .3+glow*.6)*c.a*(1.-blink);
   }
   if(c.a > .05){
     float dL = texture2D(tD, clamp(p - vec2(.007, 0.), 0., 1.)).r;
@@ -55,7 +87,7 @@ void main(){
   gl_FragColor=c*alpha; }`;
 
 const GLOW_RGB = { sean: [1, .82, .25], juri: [1, .82, .25], mirko: [1, .42, .48], momo: [1, .52, .78], midnight: [.92, .48, .96] };
-const GLOW_BASE = { sean: .75, juri: .75, mirko: .28, momo: .22, midnight: .32 };
+const GLOW_BASE = { sean: .82, juri: .75, mirko: .10, momo: .08, midnight: .12 };
 const now = () => performance.now() / 1000, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 
 export function createRig(frame, castEl) {
@@ -139,7 +171,13 @@ export function createRig(frame, castEl) {
             gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tB); gl.uniform1i(P.U.tB, 1);
             gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tD); gl.uniform1i(P.U.tD, 2);
             gl.uniform1f(P.U.mixT, mixT);
-            const E4 = (e, i) => e[i] || [0, 0, 0, 0];
+            const E4 = (e, i) => {
+                const v = e && e[i];
+                if (!v || v.length < 2) return [0, 0, 0, 0];
+                const w = v[2] || 0.022;
+                const h = v[3] || w * 0.65;
+                return [v[0], v[1], w, h];
+            };
             gl.uniform4fv(P.U.eA0, E4(A.eyes, 0)); gl.uniform4fv(P.U.eA1, E4(A.eyes, 1)); gl.uniform4fv(P.U.eB0, E4(B.eyes, 0)); gl.uniform4fv(P.U.eB1, E4(B.eyes, 1));
             const sw = (Math.sin(t * .55 + c.ph) * .6 + Math.sin(t * 1.31 + c.ph * 2) * .4) * .016 + c.talk * Math.sin(t * 9) * .005;
             gl.uniform1f(P.U.sway, sw); gl.uniform1f(P.U.lean, Math.sin(t * .37 + c.ph) * .006);

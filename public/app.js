@@ -16,6 +16,7 @@ const S = {
     mindWho: null, mindOpen: true, twEnd: 0,
     vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [], rig: null, rigDmg: {}, ov: null, portN: null, mix: true,   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
 };
+window.__vnp = S;
 
 import { esc, extractCues, inline, twWrap, plain, attr, words, titleCase, SONG, parse as parseText, parseUser, hudFields } from './parse.mjs';
 const parse = (mes, o = {}) => parseText(mes, { ...o, same: (x, y) => { const kx = keyOf(x), ky = keyOf(y); return kx || ky ? kx === ky : canon(x) === canon(y); } });
@@ -359,12 +360,21 @@ function renderCast() {
     S.rigDmg = Object.fromEntries(want.map((w) => [w.key, damageOf(w.key)]));
     if (S.ov) S.ov.update(want.map((w) => ({ key: w.key, speaking: w.speaking, react: [...$('#cast').children].find((a) => a.dataset.key === w.key)?.dataset.react, expr: exprAt(w.key, S.page), src: w.sprite.src, face: faceOf(w.sprite) })));
 }
+function syncOverlayScene() {
+    if (!S.ov?.setScene) return;
+    const w = $('#fx .weather')?.dataset?.type || null;
+    const where = ($('#where')?.textContent || S.scene?.label || S.hud?.where || '').trim();
+    const time = $('#frame')?.dataset?.time || 'day';
+    S.ov.setScene({ where, time, weather: w });
+}
 // the weather the writer sets (<weather type="rain"/>) stays over the frame for the rest of the reply
 function renderWeather() {
     const w = [...(S.meta?.weather || [])].reverse().find((x) => x.at <= S.page); const fx = $('#fx');
     const cur = fx.querySelector('.weather'); const type = w && ['rain', 'storm', 'snow', 'fog'].includes(w.type) ? w.type : null;
-    if (cur && cur.dataset.type === type) return; if (cur) cur.remove(); if (!type) return;
-    const d = document.createElement('div'); d.className = `weather ${type}`; d.dataset.type = type; fx.appendChild(d);
+    if (cur && cur.dataset.type === type) { syncOverlayScene(); return; }
+    if (cur) cur.remove();
+    if (type) { const d = document.createElement('div'); d.className = `weather ${type}`; d.dataset.type = type; fx.appendChild(d); }
+    syncOverlayScene();
 }
 function updateTimeGrade(hint) {
     const t = String(hint || '').toLowerCase();
@@ -383,12 +393,14 @@ function renderScene() {   // the plate for this page: the reply's <scene> cuts 
     const cuts = (S.meta?.scenes || []).filter((x) => x.bg); const lastCut = cuts[cuts.length - 1];
     $('#where').textContent = lastCut && lastCut.at > S.page ? (S.scene.label || S.hud?.where || '') : (S.hud?.where || S.scene.label || '');
     updateTimeGrade((sc?.time || '') + ' ' + (S.hud?.when || ''));
+    syncOverlayScene();
 }
 function renderBar() {   // day · time and the place come from the latest HUD; the scene label stands in until one exists
     let h = null; for (let k = S.cur; k >= 0 && !h; k--) { const m = S.messages[k]; if (m && !m.is_user) { const f = hudFields((m.mes.match(/<hud\b[^>]*>([\s\S]*?)<\/hud>/i) || [])[1] || ''); if (f.when || f.where) h = f; } }
     S.hud = h;
     $('#day').textContent = h?.when || 'The episode';
     updateTimeGrade((h?.when || '') + ' ' + (S.scene.label || ''));
+    syncOverlayScene();
     const m = S.messages[S.cur]; $('#take').textContent = m && !m.is_user ? (m.swipes > 1 ? `Take ${m.swipe_id + 1} / ${m.swipes}` : 'Take 1') : '';
     let latest = $('#btn-latest'); if (!latest) { latest = document.createElement('button'); latest.id = 'btn-latest'; latest.className = 'chip'; latest.type = 'button'; latest.textContent = 'Latest ›'; latest.onclick = () => { setMode('play'); show(S.messages.length - 1, 0); }; $('#scrub-row').appendChild(latest); }
     latest.hidden = S.cur >= S.messages.length - 1;
@@ -414,6 +426,13 @@ function playFx(cue) {
     if (e.flash) add('flash'); if (e.lines) add('lines'); if (e.sparks) add('sparks'); if (e.color || cue.color) add('vig', cue.color || e.color);
     if (cue.text) { const t = document.createElement('div'); t.className = 'text'; t.textContent = cue.text; if (cue.color) t.style.setProperty('--c', cue.color); fx.appendChild(t); setTimeout(() => t.remove(), 2000); }
     for (const k of ['shake', 'zoom', 'wobble']) if (e[k]) { frame.classList.remove(k); void frame.offsetWidth; frame.classList.add(k); setTimeout(() => frame.classList.remove(k), k === 'wobble' ? 1300 : 600); }
+    if (S.ov?.moodScene) {
+        if (cue.type === 'heart_eyes' || cue.type === 'blush') S.ov.moodScene('romance', { ms: 4600 });
+        else if (cue.type === 'sweat_drop' || cue.type === 'dizzy' || cue.type === 'deadpan') S.ov.moodScene('fluster', { ms: 4200, deadpan: cue.type !== 'dizzy' });
+        else if (cue.type === 'gloom' || cue.type === 'tears') S.ov.moodScene('dread', { ms: 4600 });
+        else if (cue.type === 'anger' || cue.type === 'fire' || cue.type === 'impact' || cue.type === 'shock') S.ov.moodScene('tension', { ms: 4200 });
+        else if (cue.type === 'sparkle') S.ov.moodScene('epiphany', { ms: 4400 });
+    }
 }
 function fxForPage() {
     const key = (t) => `${S.cur}:${S.messages[S.cur]?.swipe_id ?? 0}:${S.page}:${t}`;
@@ -644,7 +663,17 @@ function renderPage() {
 const PORT_RULES = [['cryjoy', 2, ['cryjoy', 'love']], ['tear', 3, ['cry']], ['gloom', 3, ['gloom', 'cry']], ['love', 2, ['love']], ['shock', 2, ['shock']], ['anger', 3, ['anger', 'stern']], ['menace', 2, ['menace', 'stern', 'anger']], ['proud', 3, ['proud']], ['sweat', 3, ['worry']], ['dread', 3, ['worry']], ['blush', 3, ['blush', 'shy']], ['fire', 3, ['fire', 'stern']], ['smug', 2, ['smug']], ['warm', 2, ['smile', 'happy']], ['laugh', 2, ['laugh', 'smile', 'happy']]];
 const ROMANCE_MOMENTS = new Set(['kiss', 'forehead', 'handhold', 'hand', 'cuddle', 'hug', 'embrace', 'comfort', 'cheek', 'chin']);
 const NO_ROMANCE = (a, b) => !a || !b || a === 'juri' || b === 'juri' || (a === 'midnight' && b === 'sean') || (a === 'sean' && b === 'midnight');
-function portraitFor(key, mood) { const have = S.assets?.portraits?.[key]?.types; if (!have) return null; for (const [m, min, types] of PORT_RULES) { if (mood.type !== m || mood.level < min) continue; const t = types.find((x) => have.includes(x)); if (t) return { type: t, lvl: m === 'tear' ? Math.min(3, mood.level - 1) : mood.level }; } return null; }
+const LOCAL_PORT_KEYS = new Set(['sean', 'momo', 'mirko', 'midnight']);
+const LOCAL_PORT_EYES = {};
+for (const k of LOCAL_PORT_KEYS) fetch(`/pixel/portrait/${k}/eyes.json`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) LOCAL_PORT_EYES[k] = d; }).catch(() => {});
+function portraitFor(key, mood) {
+    const have = LOCAL_PORT_KEYS.has(key)
+        ? (LOCAL_PORT_EYES[key] ? Object.keys(LOCAL_PORT_EYES[key]) : ['anger', 'blush', 'cry', 'cryjoy', 'love', 'proud', 'shock', 'smile'])
+        : S.assets?.portraits?.[key]?.types;
+    if (!have) return null;
+    for (const [m, min, types] of PORT_RULES) { if (mood.type !== m || mood.level < min) continue; const t = types.find((x) => have.includes(x)); if (t) return { type: t, lvl: m === 'tear' ? Math.min(3, mood.level - 1) : mood.level }; }
+    return null;
+}
 function stageBeats() {
     if (!S.ov) return; const idx = S.page, m = S.messages[S.cur], p = S.pages[idx]; if (!p) return;
     const key = (t) => `${S.cur}:${m?.swipe_id ?? 0}:${idx}:${t}`; const once = (t) => { const k = key(t); if (S.played.has(k)) return false; S.played.add(k); return true; };
@@ -656,14 +685,33 @@ function stageBeats() {
     if (!cut && ((fight?.name && keyOf(fight.who) === 'sean') || (fx && fx.type === 'lightning' && (speaker === 'sean' || onStage.includes('sean'))) || moods.some((x) => keyOf(x.who) === 'sean' && x.type === 'fire' && x.level >= 3))) cut = { mode: 'awakening', who: 'sean', quote: fight?.name || line };
     if (!cut && fight?.name && keyOf(fight.who)) cut = { mode: 'drama', who: keyOf(fight.who), quote: fight.name, sub: `⚔ ${fight.name.toUpperCase()}` };
     if (!cut) { const rage = moods.find((x) => ['anger', 'menace'].includes(x.type) && x.level >= 3 && keyOf(x.who)); if (rage) cut = { mode: 'drama', who: keyOf(rage.who), quote: line }; }
-    if (cut && onStage.includes(cut.who) && once('cutin')) { S.ov.cutin({ ...cut, ms: 2900 }); if (cut.mode === 'awakening') S.ov.awaken('sean', 6); else S.ov.surge(cut.who, 1.2); if (cut.mode === 'romance' && cut.partner) S.ov.duo([cut.who, cut.partner], 3.2); return; }
-    if (moment && ROMANCE_MOMENTS.has(moment.type) && onStage.length === 2 && once('duo')) S.ov.duo(onStage, 3);
+    if (cut && onStage.includes(cut.who) && once('cutin')) {
+        S.ov.cutin({ ...cut, ms: 2900 });
+        if (cut.mode === 'awakening') { S.ov.awaken('sean', 6); S.ov.moodScene?.('epiphany', { who: 'sean', ms: 5400 }); }
+        else { S.ov.surge(cut.who, 1.2); if (cut.mode === 'drama') S.ov.moodScene?.('tension', { who: cut.who, ms: 4800 }); }
+        if (cut.mode === 'romance' && cut.partner) { S.ov.duo([cut.who, cut.partner], 3.2); S.ov.moodScene?.('romance', { who: cut.who, ms: 5200 }); }
+        return;
+    }
+    if (moment && ROMANCE_MOMENTS.has(moment.type) && onStage.length === 2 && once('duo')) { S.ov.duo(onStage, 3); S.ov.moodScene?.('romance', { who: keyOf(moment.who) || onStage[0], ms: 4800 }); }
     for (const mo of moods) {
-        const k = keyOf(mo.who); if (!k || !onStage.includes(k)) continue; const pt = portraitFor(k, mo); if (!pt) continue;
+        const k = keyOf(mo.who); if (!k || !onStage.includes(k)) continue;
+        if (mo.level >= 2 && once('emote:' + k + ':' + mo.type)) {
+            S.ov.emote?.(k, mo.type);
+            if (['love', 'blush', 'warm', 'cryjoy'].includes(mo.type)) S.ov.moodScene?.('romance', { who: k, ms: 4500 });
+            else if (['sweat', 'shy'].includes(mo.type)) S.ov.moodScene?.('fluster', { who: k, ms: 4200, deadpan: mo.type === 'sweat' });
+            else if (['dread', 'gloom', 'tear'].includes(mo.type)) S.ov.moodScene?.('dread', { who: k, ms: 4500 });
+            else if (['anger', 'menace', 'fire'].includes(mo.type)) S.ov.moodScene?.('tension', { who: k, ms: 4400 });
+            else if (['proud', 'awe', 'shock'].includes(mo.type)) S.ov.moodScene?.('epiphany', { who: k, ms: 4400 });
+        }
+        const pt = portraitFor(k, mo); if (!pt) continue;
         const n = S.portN?.cur === S.cur && S.portN?.take === (m?.swipe_id ?? 0) ? S.portN : { cur: S.cur, take: m?.swipe_id ?? 0, n: 0, at: -9 };
         if (n.n >= 5 || (idx - n.at < 2 && pt.lvl < 3) || !once('port:' + k)) continue;
         S.portN = { ...n, n: n.n + 1, at: idx }; const box = [...$('#cast').children].find((a) => a.dataset.key === k); const side = box ? (parseFloat(box.style.getPropertyValue('--x')) < 50 ? 1 : -1) : (k === 'sean' ? -1 : 1);
-        S.ov.portrait({ key: k, type: pt.type, lvl: pt.lvl, side, ms: Math.min(2800, Math.max(1600, 900 + plain(p.text).length * 40)), src: `/st/pixel/portrait/${k}/${pt.type}.png`, color: ROSTER[k][1], name: ROSTER[k][0], eyes: S.assets?.portraits?.[k]?.eyes?.[pt.type] || null, glow: GLOW[k] ? (k === 'sean' || k === 'juri' ? '255,188,40' : GLOW[k][0]) : null });   // warmer than the stage glow: it sits over an amber iris
+        const isLocal = LOCAL_PORT_KEYS.has(k);
+        const src = isLocal ? `/pixel/portrait/${k}/${pt.type}.png` : `/st/pixel/portrait/${k}/${pt.type}.png`;
+        const stripSrc = isLocal ? `/pixel/portrait/${k}/${pt.type}_strip.png` : null;
+        const eyes = (isLocal && LOCAL_PORT_EYES[k]?.[pt.type]) || S.assets?.portraits?.[k]?.eyes?.[pt.type] || null;
+        S.ov.portrait({ key: k, type: pt.type, lvl: pt.lvl, side, ms: Math.min(2800, Math.max(1600, 900 + plain(p.text).length * 40)), src, stripSrc, color: ROSTER[k][1], name: ROSTER[k][0], eyes, glow: GLOW[k] ? (k === 'sean' || k === 'juri' ? '255,188,40' : GLOW[k][0]) : null });   // warmer than the stage glow: it sits over an amber iris
         if (pt.lvl >= 3) S.ov.surge(k, 1); break;
     }
 }
