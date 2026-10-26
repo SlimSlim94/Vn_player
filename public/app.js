@@ -278,8 +278,11 @@ function spriteFor(key, idx = S.page, pages = S.pages, meta = S.meta) {   // one
 function faceOf(sp) {   // where the face is on the sheet: the eye pair, else the character's average over its stems
     const e = sp?.eyes || []; const mid = (v) => ({ x: (v[0][0] + v[1][0]) / 2, y: (v[0][1] + v[1][1]) / 2, fd: Math.max(.04, Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1])) });
     if (e.length >= 2) return mid(e);
-    const pairs = Object.values(entryOf(sp.key, sp.look)?.eyes || {}).filter((v) => v && v.length >= 2).map(mid);
-    if (pairs.length) return { x: pairs.reduce((s, v) => s + v.x, 0) / pairs.length, y: pairs.reduce((s, v) => s + v.y, 0) / pairs.length, fd: pairs.reduce((s, v) => s + v.fd, 0) / pairs.length };
+    // no eyes on this stem: the median over every sheet of this character (the estimated sets hold a few wild pairs)
+    const all = Object.entries(INDEX()).filter(([k]) => k === sp.key || k.startsWith(sp.key + '@')).flatMap(([, e]) => Object.values(e?.eyes || {}));
+    const pairs = all.filter((v) => v && v.length >= 2).map(mid).filter((f) => f.fd > .05 && f.fd < .16 && f.y > .05 && f.y < .6);
+    const med = (arr) => { const a = [...arr].sort((p, q) => p - q); return a.length ? a[Math.floor(a.length / 2)] : null; };
+    if (pairs.length) return { x: med(pairs.map((f) => f.x)), y: med(pairs.map((f) => f.y)), fd: med(pairs.map((f) => f.fd)) };
     return { x: .5, y: .2, fd: .08 };
 }
 // a face crop for the avatars (the script, the telepathy banner, the cut-in): the sheet zoomed so the eyes sit in the box
