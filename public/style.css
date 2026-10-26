@@ -2144,3 +2144,19 @@ button.wide:hover {
 #btn-latest { margin-left: auto; height: 24px; padding: 0 10px; border-radius: 12px; font: 600 11.5px/1 var(--caps); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); background: rgba(127, 183, 255, .1); border: 1px solid rgba(127, 183, 255, .35); }
 #guide-form select { width: 100%; margin: 6px 0 10px; font: 15px var(--sans); color: var(--fg); background: var(--well); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 #guide-form textarea { width: 100%; }
+
+/* face-anchored, zoomed sprites (2026-10-26): the actor spans the frame; its square sheet is placed by --top / --sw from renderCast */
+#cast { overflow: hidden; }
+#cast[data-n] .actor, .actor { top: 0; bottom: 0; height: auto; width: var(--sw, 74%); }
+.actor .sprite { top: var(--top, 10%); bottom: auto; width: 100%; max-height: none; }
+.actor .actor-badge { top: calc(var(--top, 10%) + var(--sw, 300px) * var(--fy, .2) - 58px); }
+
+/* send spins and becomes Stop while the writer works */
+#btn-send.busy { position: relative; color: transparent; }
+#btn-send.busy svg { opacity: 0; }
+#btn-send.busy::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 2.5px solid rgba(4, 11, 20, .25); border-top-color: #040b14; animation: vnp-spin .9s linear infinite; }
+#btn-send.busy::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; transform: translate(-50%, -50%); background: #040b14; border-radius: 2px; }
+@keyframes vnp-spin { to { transform: rotate(360deg); } }
+/* voices n / m on the scrub row */
+#voices-pct { height: 22px; padding: 0 9px; margin-right: 8px; border-radius: 11px; font: 600 11px/1 var(--caps); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); background: rgba(127, 183, 255, .1); border: 1px solid rgba(127, 183, 255, .3); }
+#voices-pct.stalled { color: #fbbf24; border-color: rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .1); }

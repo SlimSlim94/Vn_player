@@ -270,7 +270,7 @@ function actorStageState(w, idx = S.page) {   // the floating badge on each acto
 // names are matched as the story writes them, capitalised ("Twice" the villain, not "knocked twice"); short tags also in caps (AFO)
 const NAME_RE = new Map(); for (const [k, [label, , names]] of Object.entries(ROSTER)) { const forms = new Set(); for (const n of [label, ...names]) { if (n.length < 3) continue; forms.add(n.replace(/(^|[\s-])([a-z])/g, (m, pre, c) => pre + c.toUpperCase())); if (n.length <= 4) forms.add(n.toUpperCase()); } NAME_RE.set(k, new RegExp(`\\b(?:${[...forms].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`)); }
 function namedOn(text) { const t = plain(text || ''); if (!t) return []; const hits = []; for (const [k, re] of NAME_RE) { if (!hasSet(k)) continue; const m = t.match(re); if (m) hits.push([m.index, k]); } return hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]); }
-const SLOTS = { 1: [50], 2: [28, 72], 3: [19, 50, 81] };
+const SLOTS = { 1: [50], 2: [28, 72], 3: [22, 50, 78] };
 function stageCast(idx = S.page, pages = S.pages, meta = S.meta) {
     const p = pages[idx]; const speaker = p?.kind === 'say' ? keyOf(p.who) : null;
     const out = []; const add = (k) => { if (k && hasSet(k) && !out.includes(k) && out.length < 3) out.push(k); };
@@ -328,6 +328,11 @@ function renderCast() {
         if (!badge) { badge = document.createElement('div'); badge.className = 'actor-badge'; a.appendChild(badge); }
         badge.innerHTML = `<span class="ab-ic">${st.icon}</span><span class="ab-who">${esc(w.name)}</span><span class="ab-lbl">${esc(st.label)}</span>`;
     });
+    // the sheets are placed by the face, not the feet: the eye line sits at the same height whatever the dialogue deck does
+    // below it, and the sheet is zoomed so a character fills the frame (lower body behind the deck, as a VN stages it)
+    const fw = $('#frame').clientWidth, fh = $('#frame').clientHeight; const z = { 1: 1.14, 2: .94, 3: .8 }[want.length] || .8;
+    const sw = Math.round(Math.min(fw * z, fh * 1.08)); const eyeAt = fh * (want.length === 1 ? .40 : .42);
+    for (const w of want) { const a = [...el.children].find((x) => x.dataset.key === w.key); if (!a) continue; const f = faceOf(w.sprite); a.style.setProperty('--sw', `${sw}px`); a.style.setProperty('--fy', String(f.y)); a.style.setProperty('--top', `${Math.round(eyeAt - f.y * sw)}px`); }
     // the camera leans toward the speaker's side
     const sp = want.find((w) => w.speaking); $('#frame').dataset.cam = sp ? (sp.x < 45 ? 'left' : sp.x > 55 ? 'right' : 'center') : 'center';
     $('#sub').style.bottom = '';
@@ -786,25 +791,38 @@ function listen() {
             case 'hello': if (ev.ready) refresh({ goto: 'last' }); else status('engine starting'); break;
             case 'engine': if (ev.state === 'ready') { status(''); refresh({ goto: 'last' }); } else if (ev.state === 'failed') status('engine failed'); break;
             case 'generation':
-                if (ev.state === 'started') { S.generating = true; handoffDone = false; S.streamFetched.clear(); $('#btn-send').disabled = true; $('#btn-stop').hidden = false; setMode('stream'); $('#script-text').innerHTML = '<p><span class="cursor"></span></p>'; status('writing'); clearAttach(); }
-                if (ev.state === 'ended' || ev.state === 'stopped') { S.generating = false; $('#btn-send').disabled = false; $('#btn-stop').hidden = true; if (S.mode === 'stream') { status(''); setMode('play'); } }
+                if (ev.state === 'started') { S.generating = true; handoffDone = false; S.streamFetched.clear(); setBusy(true); setMode('stream'); $('#script-text').innerHTML = '<p><span class="cursor"></span></p>'; status('writing'); clearAttach(); }
+                if (ev.state === 'ended' || ev.state === 'stopped') { S.generating = false; setBusy(false); if (S.mode === 'stream') { status(''); setMode('play'); } }
                 break;
             case 'stream': if (S.mode === 'stream') renderScript(ev.text); break;
             case 'message':
-                if (ev.state === 'rendered' || ev.state === 'swiped') {
-                    S.generating = false; $('#btn-send').disabled = false; $('#btn-stop').hidden = true;
+                if (ev.state === 'swiped' && !S.generating) {   // another take of the same reply: show it now, voices load as the pages play
+                    await refresh({ goto: Number(ev.id), push: true }); setMode('play'); show(Number(ev.id), 0, { push: false }); prefetchAll(S.pages);
+                } else if (ev.state === 'rendered' || ev.state === 'swiped') {
+                    S.generating = false; setBusy(false);
                     await refresh({ goto: Number(ev.id), push: true });
                     handoffDone = false; setMode('wait'); renderScript(); prefetchAll(S.pages); onReady();
                 }
                 if (ev.state === 'user' || ev.state === 'deleted') await refresh(ev.state === 'deleted' ? { goto: 'last' } : {});
                 break;
             case 'chat': if (ev.state === 'changed') refresh({ goto: 'last' }); break;
-            case 'voices': if (ev.state === 'progress' && S.mode === 'wait') status(`voices ${Math.max(readyCount(), ev.done)} / ${ev.total}`); if (ev.state === 'ready' && S.mode === 'wait') { prefetchAll(S.pages); onReady(); } break;
+            case 'voices': S.voicesProg = { i: ev.i, state: ev.state, done: ev.done || 0, failed: ev.failed || 0, total: ev.total || 0, at: Date.now() }; renderVoicesChip(); if (ev.state === 'progress' && S.mode === 'wait') status(`voices ${Math.max(readyCount(), ev.done)} / ${ev.total}`); if (ev.state === 'ready' && S.mode === 'wait') { prefetchAll(S.pages); onReady(); } break;
             default: break;
         }
     };
     es.onerror = () => status('reconnecting');
 }
+// the send button spins while the writer works and becomes Stop
+function setBusy(on) { const b = $('#btn-send'); b.classList.toggle('busy', on); b.setAttribute('aria-label', on ? 'Stop the writer' : 'Send'); b.disabled = false; $('#btn-stop').hidden = !on; }
+// voices n / m on the scrub row while the PC renders the latest reply; a long silence is called out with a retry
+function renderVoicesChip() {
+    let c = $('#voices-pct'); if (!c) { c = document.createElement('button'); c.id = 'voices-pct'; c.type = 'button'; c.className = 'chip'; c.onclick = () => { if (c.dataset.stalled) { post('/api/voices/prerender'); c.textContent = 'voices · retrying'; delete c.dataset.stalled; } }; $('#scrub-row').insertBefore(c, $('#take')); }
+    const v = S.voicesProg; const last = S.messages.length - 1;
+    if (!v || v.i !== last || v.state === 'ready' || !v.total) { c.hidden = true; return; }
+    const stalled = Date.now() - v.at > 75000; c.hidden = false; c.classList.toggle('stalled', stalled); if (stalled) c.dataset.stalled = '1'; else delete c.dataset.stalled;
+    c.textContent = stalled ? `voices ${v.done} / ${v.total} · stalled, tap to retry` : `voices ${v.done}${v.failed ? ` (${v.failed} failed)` : ''} / ${v.total}`;
+}
+setInterval(renderVoicesChip, 15000);
 const post = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) });
 const slash = (cmd) => post('/api/slash', { cmd });
 
@@ -852,8 +870,8 @@ for (const el of [$('#frame'), $('#script')]) {
     el.addEventListener('touchstart', (e) => { const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: Date.now() }; }, { passive: true });
     el.addEventListener('touchend', (e) => {
         if (!t0) return; const t = e.changedTouches[0]; const dx = t.clientX - t0.x, dy = t.clientY - t0.y; const dt = Date.now() - t0.at; t0 = null;
-        if (dt > 700 || Math.abs(dx) < 70 || Math.abs(dy) > 50 || S.generating) return;
-        post('/api/swipe', { dir: dx < 0 ? 'right' : 'left' });
+        if (dt > 700 || Math.abs(dx) < 100 || Math.abs(dy) > 50 || S.generating) return;
+        takeStep(dx < 0 ? 'right' : 'left', { gesture: true });
     }, { passive: true });
 }
 $('#btn-read').onclick = () => { if (S.mode === 'read') { setMode('play'); show(S.cur, S.page, { push: false }); } else if (S.mode === 'play') { renderScript(); setMode('read'); } };
@@ -890,17 +908,26 @@ window.addEventListener('keydown', (e) => {
 });
 $('#btn-auto').onclick = () => { S.auto = !S.auto; renderAuto(); if (S.auto) { if (S.mode !== 'play') { setMode('play'); show(S.cur, S.page, { push: false }); } else if (!S.audio) nextPage(); } else clearTimeout(S.autoTimer); };
 $('#opt-auto').onclick = () => $('#btn-auto').click();
-$('#btn-take-prev').onclick = () => post('/api/swipe', { dir: 'left' });
-$('#btn-take-next').onclick = () => post('/api/swipe', { dir: 'right' });
+function takeStep(dir, { gesture = false } = {}) {
+    const last = S.messages.length - 1, m = S.messages[last]; if (!m || m.is_user) { status('no reply to swipe'); setTimeout(() => status(''), 1800); return; }
+    if (S.cur !== last) { status('takes are on the latest reply'); setTimeout(() => status(''), 1800); return; }
+    const cur = m.swipe_id ?? 0, n = m.swipes || 1;
+    if (dir === 'left') { if (cur <= 0) { status('first take'); setTimeout(() => status(''), 1500); return; } post('/api/swipe', { dir: 'left' }); return; }
+    if (cur < n - 1) { post('/api/swipe', { dir: 'right' }); return; }
+    if (gesture) { status(`last take (${n}); use ›› for a new one`); setTimeout(() => status(''), 2200); return; }
+    confirmBar(`Write a new take? (${n} so far)`, () => post('/api/swipe', { dir: 'right' }));
+}
+$('#btn-take-prev').onclick = () => takeStep('left');
+$('#btn-take-next').onclick = () => takeStep('right');
 $('#btn-regen').onclick = () => confirmBar('Regenerate the last reply?', () => post('/api/regenerate'));
 $('#btn-del').onclick = () => {
-    const last = S.messages[S.messages.length - 1], prev = S.messages[S.messages.length - 2];
-    const n = last && !last.is_user && prev?.is_user ? 2 : 1;
-    confirmBar(n === 2 ? 'Delete the last exchange (your line and the reply)?' : 'Delete the last message?', async () => { await slash(`/del ${n}`); setTimeout(() => refresh({ goto: 'last' }), 1200); });
+    const last = S.messages[S.messages.length - 1]; if (!last) return;
+    confirmBar(last.is_user ? 'Delete your last line?' : `Delete the last reply (${last.name || 'the writer'})? Your line before it stays.`, async () => { await slash('/del 1'); setTimeout(() => refresh({ goto: 'last' }), 1200); });
 };
 $('#btn-stop').onclick = () => post('/api/stop');
 $('#btn-send').onclick = async () => {
-    const t = $('#input').value.trim(); if ((!t && !S.attach) || S.generating) return;
+    if (S.generating) { post('/api/stop'); status('stopping'); return; }
+    const t = $('#input').value.trim(); if (!t && !S.attach) return;
     $('#input').value = ''; $('#input').style.height = ''; await post('/api/send', { text: t || '(image)' });
 };
 $('#input').addEventListener('input', function () { this.style.height = 'auto'; this.style.height = Math.min(120, this.scrollHeight) + 'px'; });
@@ -1018,6 +1045,7 @@ $('#file-pick').onchange = async function () {
 };
 function clearAttach() { S.attach = null; $('#attach-row').hidden = true; $('#attach-thumb').removeAttribute('src'); }
 $('#attach-clear').onclick = clearAttach;
+window.addEventListener('resize', () => { if (S.cur >= 0) renderCast(); });
 window.addEventListener('popstate', (e) => { const st = e.state; if (st && typeof st.cur === 'number' && S.messages[st.cur]) { if (S.mode !== 'play') setMode('play'); show(st.cur, st.page, { push: false }); } });
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#opt-install').hidden = false; });
