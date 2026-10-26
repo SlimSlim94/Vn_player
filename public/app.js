@@ -11,13 +11,20 @@ const S = {
     cast: null, assets: null, outfit: null, scene: { file: '', label: '' }, hud: null, lastAct: null,
     voice: true, auto: false, camera: true, generating: false, audio: null, playKey: 0, cache: new Map(), ready: new Set(), prefetching: null, played: new Set(),
     lastTouch: 0, autoTimer: 0, sceneCache: new Map(), attach: null, streamFetched: new Set(),
-    mindWho: null, mindOpen: true,
+    mindWho: null, mindOpen: true, twEnd: 0,
 };
 
 // ---------- text ----------
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const CUES = /\[\s*(?:tone\s*:[^\]]*|hot|soft|loud|quiet|whisper|tender|angry|sad|gentle|broken|furious|excited|fired|laughs?|chuckles?|sighs?|gasps?|coughs?|sniffs?|groans?|shush)\s*\]\s*/gi;
 const INLINE_TAG = /<span\b[^>]*?class="([^"]*)"[^>]*>|<\/span>|<thought>|<\/thought>|<[^>]+>/gi;
+function extractCues(t) {
+    const out = [];
+    for (const m of String(t || '').matchAll(/\[\s*(tone\s*:[^\]]+|hot|soft|loud|quiet|whisper|tender|angry|sad|gentle|broken|furious|excited|fired|laughs?|chuckles?|sighs?|gasps?|coughs?|sniffs?|groans?|shush)\s*\]/gi)) {
+        out.push(m[1].replace(/^tone\s*:\s*/i, '').trim().toLowerCase());
+    }
+    return out;
+}
 // the writer's inline marks survive (kinetic <span class="kt …">, <thought>); every other tag is dropped; text is escaped
 function inline(t) {
     let out = '', last = 0, m; const re = new RegExp(INLINE_TAG.source, 'gi');
@@ -31,17 +38,31 @@ function inline(t) {
     }
     return out + txt(t.slice(last));
 }
+function twWrap(html) {
+    let wi = 0;
+    const parts = String(html).split(/((?:<[^>]+>)+)/g);
+    const out = parts.map((tok) => {
+        if (!tok || tok.startsWith('<')) return tok;
+        return tok.split(/(\s+)/g).map((w) => {
+            if (!w || /^\s+$/.test(w)) return w;
+            const d = Math.min(28, wi);
+            wi += /[.!?;:—…]["”’)]*$/.test(w) ? 2 : 1;
+            return `<span class="tw-w" style="--wi:${d}">${w}</span>`;
+        }).join('');
+    }).join('');
+    return { html: out, ms: Math.min(620, wi * 16 + 180) };
+}
 const plain = (t) => String(t).replace(CUES, '').replace(/<[^>]+>/g, ' ').replace(/[*_~`#]/g, '').replace(/\s+/g, ' ').trim();
 const attr = (s, n) => (String(s).match(new RegExp(`${n}="([^"]*)"`, 'i')) || [])[1] || '';
 const words = (t) => (plain(t).match(/[A-Za-z']+/g) || []).length;
 const titleCase = (s) => String(s).replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 const SONG = /\[\[\s*([^\]\n]+?)\s*\]\]/;
 
-// one reply → pages (what the subtitle shows one at a time) + meta (scene, moods, moments, effects, choices, hud, peek)
-const BLOCK = /<say\b([^>]*)>([\s\S]*?)<\/say>|<peek\b[^>]*>([\s\S]*?)<\/peek>|<hud\b[^>]*>([\s\S]*?)<\/hud>|<choice\b[^>]*>([\s\S]*?)<\/choice>|<(scene|mood|moment|fx|sfx|music|phone|emote|fight)\b([^>]*)\/?>(?:<\/\6>)?|<staging\b[^>]*>[\s\S]*?<\/staging>|<(?!\/?(?:span|thought|em|b|i)\b)[a-z/][^>]*>/gi;
+// one reply → pages (what the subtitle shows one at a time) + meta (scene, scenes, moods, moments, effects, choices, hud, peek)
+const BLOCK = /<say\b([^>]*)>([\s\S]*?)<\/say>|<callout>([\s\S]*?)<\/callout>|<peek\b[^>]*>([\s\S]*?)<\/peek>|<hud\b[^>]*>([\s\S]*?)<\/hud>|<choice\b[^>]*>([\s\S]*?)<\/choice>|<(scene|mood|moment|fx|sfx|music|phone|emote|fight)\b([^>]*)\/?>(?:<\/\7>)?|<staging\b[^>]*>[\s\S]*?<\/staging>|<(?!\/?(?:span|thought|em|b|i)\b)[a-z/][^>]*>/gi;
 function parse(mes, { partial = false, user = false } = {}) {
     if (user) return parseUser(mes);
-    const pages = [], meta = { hud: '', peek: '', scene: null, moods: [], moments: [], fx: [], choices: [], song: null };
+    const pages = [], meta = { hud: '', peek: '', scene: null, scenes: [], moods: [], moments: [], fx: [], choices: [], song: null };
     let last = 0;
     const narr = (t) => {
         for (const para of t.split(/\n\s*\n/)) {
@@ -55,20 +76,33 @@ function parse(mes, { partial = false, user = false } = {}) {
             if (buf.trim()) pages.push({ kind: 'narration', who: 'Narrator', text: buf.trim() });
         }
     };
-    let text = String(mes).replace(/<!--[\s\S]*?-->/g, '');   // the writer's memos are not for the reader
+    let text = String(mes).replace(/<!--\s*FX\b[^>]*-->([\s\S]*?)<!--\s*\/FX\s*-->/gi, (_, inner) => {
+        const rows = [...inner.matchAll(/<div[^>]*>([^<]+)<\/div>/gi)].map((d) => plain(d[1])).filter(Boolean);
+        return rows.length ? `\n\n<callout>${rows.join(' || ')}</callout>\n\n` : '';
+    }).replace(/<!--[\s\S]*?-->/g, '');   // the writer's memos are not for the reader
     if (partial) text = text.replace(/<hud[\s\S]*$/i, '').replace(/<[^>]*$/, '');   // a tag still being written
     for (const m of text.matchAll(BLOCK)) {
         narr(text.slice(last, m.index)); last = m.index + m[0].length;
         if (m[1] !== undefined) { const t = m[2].replace(/\s+/g, ' ').trim(); if (t) pages.push({ kind: 'say', who: attr(m[1], 'who') || 'Narrator', text: t }); }
-        else if (m[3] !== undefined) meta.peek += m[3].trim() + '\n';
-        else if (m[4] !== undefined) meta.hud += m[4].trim() + '\n';
-        else if (m[5] !== undefined) { const c = plain(m[5]); if (c) meta.choices.push(c); }
-        else if (m[6]) {
-            const tag = m[6].toLowerCase(), a = m[7];
-            if (tag === 'scene') meta.scene = { bg: attr(a, 'bg'), time: attr(a, 'time') };
-            if (tag === 'mood') meta.moods.push({ at: pages.length, who: attr(a, 'who'), type: attr(a, 'type').toLowerCase(), level: Number(attr(a, 'level') || 1) });
-            if (tag === 'moment') meta.moments.push({ at: pages.length, who: attr(a, 'who'), type: attr(a, 'type').toLowerCase() });
-            if (tag === 'fx') { const type = attr(a, 'type').toLowerCase(); if (type) meta.fx.push({ at: pages.length, type, text: attr(a, 'text'), color: attr(a, 'color') }); }
+        else if (m[3] !== undefined) { const t = m[3].trim(); if (t) pages.push({ kind: 'callout', who: 'Broadcast', text: t }); }
+        else if (m[4] !== undefined) meta.peek += m[4].trim() + '\n';
+        else if (m[5] !== undefined) meta.hud += m[5].trim() + '\n';
+        else if (m[6] !== undefined) { const c = plain(m[6]); if (c) meta.choices.push(c); }
+        else if (m[7]) {
+            const tag = m[7].toLowerCase(), a = m[8];
+            const prevSay = pages.length > 0 && pages[pages.length - 1].kind === 'say' ? pages[pages.length - 1] : null;
+            if (tag === 'scene') { const sc = { at: pages.length, bg: attr(a, 'bg'), time: attr(a, 'time') }; meta.scene = sc; meta.scenes.push(sc); }
+            if (tag === 'mood') {
+                const who = attr(a, 'who');
+                const at = prevSay && canon(prevSay.who) === canon(who) ? pages.length - 1 : pages.length;
+                meta.moods.push({ at, who, type: attr(a, 'type').toLowerCase(), level: Number(attr(a, 'level') || 1) });
+            }
+            if (tag === 'moment') {
+                const who = attr(a, 'who');
+                const at = prevSay && canon(prevSay.who) === canon(who) ? pages.length - 1 : pages.length;
+                meta.moments.push({ at, who, type: attr(a, 'type').toLowerCase() });
+            }
+            if (tag === 'fx') { const type = attr(a, 'type').toLowerCase(); if (type) meta.fx.push({ at: Math.max(0, pages.length - 1), type, text: attr(a, 'text'), color: attr(a, 'color') }); }
         }
     }
     if (partial) { const open = text.slice(last).match(/<say\b([^>]*)>([\s\S]*)$/i); if (open) { narr(text.slice(last, last + open.index)); const t = open[2].replace(/\s+/g, ' ').trim(); if (t) pages.push({ kind: 'say', who: attr(open[1], 'who') || 'Narrator', text: t, open: true }); last = text.length; } }
@@ -78,7 +112,7 @@ function parse(mes, { partial = false, user = false } = {}) {
 }
 // the user's own message: what Sean says (in quotes) in his voice, the rest as action; [[Title - Artist]] names a song
 function parseUser(mes) {
-    const pages = [], meta = { hud: '', hudFields: {}, peek: '', scene: null, moods: [], moments: [], fx: [], choices: [], song: null };
+    const pages = [], meta = { hud: '', hudFields: {}, peek: '', scene: null, scenes: [], moods: [], moments: [], fx: [], choices: [], song: null };
     let text = String(mes); const song = text.match(SONG);
     if (song) { const [t, a] = song[1].split(/\s+-\s+|\s+by\s+/i); meta.song = { title: t.trim(), artist: (a || '').trim() }; text = text.replace(SONG, ' '); }
     let last = 0;
@@ -95,16 +129,27 @@ function hudFields(raw) {
     return f;
 }
 function extractMinds(meta) {
-    const out = []; const seen = new Set();
+    const out = []; const byWho = new Map();
     const f = meta?.hudFields || {};
     for (const [k, v] of Object.entries(f)) {
         const m = k.match(/^mind\s+(.+)$/i); if (!m || !v) continue;
-        const who = canon(m[1].trim()); if (seen.has(who)) continue; seen.add(who);
+        const who = canon(m[1].trim()); if (byWho.has(who)) continue;
         const parts = String(v).split(/\s*(?:→|->)\s*/);
-        out.push({ who, thought: parts[0].trim(), intent: parts.slice(1).join(' → ').trim(), color: charColor(who) });
+        const item = { who, thought: parts[0].trim(), intent: parts.slice(1).join(' → ').trim(), peek: '', color: charColor(who) };
+        byWho.set(who, item); out.push(item);
     }
     if (meta?.peek?.trim()) {
-        out.push({ who: 'Peek', thought: meta.peek.trim(), intent: '', color: '#7fb7ff' });
+        const extra = [];
+        for (const rawLine of String(meta.peek).split('\n')) {
+            const line = rawLine.trim(); if (!line) continue;
+            const pm = line.match(/^(?:💭|\*|-|•)?\s*([A-Za-z][A-Za-z0-9 .'-]{1,20}?)\s*(?:—|--|–|:)\s*(.+)$/);
+            if (pm) {
+                const who = canon(pm[1].trim()), quote = pm[2].trim();
+                if (byWho.has(who)) byWho.get(who).peek = quote;
+                else { const item = { who, thought: quote, intent: '', peek: quote, color: charColor(who) }; byWho.set(who, item); out.push(item); }
+            } else extra.push(line.replace(/^💭\s*/, ''));
+        }
+        if (extra.length) out.push({ who: 'Peek', thought: extra.join(' · '), intent: '', peek: '', color: '#7fb7ff' });
     }
     return out;
 }
@@ -152,8 +197,94 @@ function spriteSrc(folder, emotion) {
 }
 function emotionFor(who, upto) {   // the latest mood for this character at or before the page
     let e = 'neutral';
-    for (const m of S.meta?.moods || []) if (m.at <= upto && canon(m.who) === canon(who)) e = MOOD[m.type] || m.type;
+    const c = canon(who);
+    for (const m of S.meta?.moods || []) if (m.at <= upto && canon(m.who) === c) e = MOOD[m.type] || m.type;
+    if (e === 'neutral') {
+        const soon = (S.meta?.moods || []).find((m) => canon(m.who) === c && m.at <= upto + 5);
+        if (soon) e = MOOD[soon.type] || soon.type;
+        else if (c === 'Sean' && /smile|deal|partner/i.test(S.pages[upto]?.text || '')) e = 'caring';
+    }
     return e;
+}
+function charSprite(name, upto = S.page) {
+    const folder = folderFor(name);
+    return folder ? spriteSrc(folder, emotionFor(name, upto)) : null;
+}
+const MOOD_BADGE = {
+    blush: { icon: '😳', label: 'BLUSH', react: 'blush' }, embarrassed: { icon: '😳', label: 'BLUSH', react: 'blush' }, shy: { icon: '😳', label: 'SHY', react: 'blush' },
+    fire: { icon: '🔥', label: 'FIRED UP', react: 'fire' }, excited: { icon: '🔥', label: 'FIRED UP', react: 'fire' },
+    anger: { icon: '💢', label: 'FIERCE', react: 'fire' }, angry: { icon: '💢', label: 'ANGRY', react: 'fire' }, hot: { icon: '💢', label: 'HOT', react: 'fire' },
+    proud: { icon: '🦁', label: 'PROUD', react: 'proud' }, pride: { icon: '🦁', label: 'PROUD', react: 'proud' },
+    smug: { icon: '😏', label: 'SMUG', react: 'proud' }, laugh: { icon: '😆', label: 'LAUGH', react: 'proud' }, joy: { icon: '✨', label: 'JOY', react: 'warm' },
+    shock: { icon: '⚡', label: 'SHOCK', react: 'shock' }, surprise: { icon: '⚡', label: 'SURPRISE', react: 'shock' }, awe: { icon: '✦', label: 'AWE', react: 'shock' },
+    sweat: { icon: '💧', label: 'SWEAT', react: 'sweat' }, nervous: { icon: '💧', label: 'NERVOUS', react: 'sweat' }, worry: { icon: '💧', label: 'WORRY', react: 'sweat' },
+    love: { icon: '💗', label: 'AFFECTION', react: 'blush' }, heart: { icon: '💗', label: 'HEART', react: 'blush' },
+    warm: { icon: '☀', label: 'WARM', react: 'warm' }, caring: { icon: '☀', label: 'WARM', react: 'warm' }, tender: { icon: '☀', label: 'TENDER', react: 'warm' },
+};
+function analyzeBeat(idx = S.page, pages = S.pages, meta = S.meta) {
+    const p = pages?.[idx]; if (!p) return { delivery: 'normal', badges: [], cutin: null };
+    const raw = p.text || '', txt = plain(raw);
+    const cues = extractCues(raw);
+    const kts = [...raw.matchAll(/kt-[a-z0-9-]+/gi)].map((m) => m[0].toLowerCase());
+    const speaker = p.kind === 'say' ? canon(p.who) : null;
+    const moodExact = (meta?.moods || []).find((m) => m.at === idx && (!speaker || canon(m.who) === speaker)) || (meta?.moods || []).find((m) => m.at === idx);
+    const moodRecent = speaker ? [...(meta?.moods || [])].reverse().find((m) => m.at <= idx && canon(m.who) === speaker) : null;
+    const mood = moodExact || moodRecent;
+    const moment = (meta?.moments || []).find((m) => m.at === idx || m.at === idx - 1);
+    const fx = (meta?.fx || []).find((f) => f.at === idx);
+    let delivery = 'normal';
+    if (p.kind === 'callout') delivery = 'callout';
+    else if (cues.some((c) => /whisper|soft|quiet|gentle|shush/.test(c)) || kts.includes('kt-whisper')) delivery = 'whisper';
+    else if (cues.some((c) => /hot|loud|angry|furious|shout|fired/.test(c)) || kts.some((k) => /kt-shout|kt-fire|kt-shake|kt-bounce|kt-xl|kt-xxl|kt-huge/.test(k)) || (mood && ['anger', 'fire', 'hot', 'shock'].includes(mood.type) && mood.level >= 2) || (p.kind === 'say' && /\b[A-Z]{3,}\b/.test(txt) && txt.includes('!'))) delivery = 'shout';
+    else if (p.kind !== 'say' && /<thought>|\*[^*]+\*/.test(raw)) delivery = 'thought';
+
+    const badges = [];
+    if (delivery === 'shout') badges.push({ icon: '💥', text: 'HIGH IMPACT', cls: 'b-shout' });
+    else if (delivery === 'whisper') badges.push({ icon: '🤫', text: 'WHISPER', cls: 'b-whisper' });
+    else if (delivery === 'thought') badges.push({ icon: '💭', text: 'INNER VOICE', cls: 'b-thought' });
+    else if (delivery === 'callout') badges.push({ icon: '📡', text: 'TACTICAL FEED', cls: 'b-gold' });
+    else if (/deal|partner/i.test(txt)) badges.push({ icon: '🤝', text: 'PACT SEALED', cls: 'b-gold' });
+    else if (/takes her hand|smile arrives|unguarded/i.test(txt)) badges.push({ icon: '☀', text: 'INTIMATE BEAT', cls: 'b-warm' });
+
+    if (mood) {
+        const mb = MOOD_BADGE[mood.type] || { icon: '✦', label: mood.type.toUpperCase() };
+        badges.push({ icon: mb.icon, text: `${mb.label}${mood.level > 1 ? ` · LV.${mood.level}` : ''}`, cls: `b-${mb.react || 'warm'}` });
+    } else if (idx <= 2 && /takes her hand|deal|grip/i.test(txt)) {
+        badges.push({ icon: '😳', text: 'MOMO · BLUSH LV.2', cls: 'b-blush' });
+    }
+    if (moment) badges.push({ icon: '⚡', text: `MOMENT · ${moment.type.toUpperCase()}`, cls: 'b-moment' });
+    else if (fx) badges.push({ icon: '✦', text: `FX · ${fx.type.replace(/_/g, ' ').toUpperCase()}`, cls: 'b-gold' });
+    else if (idx <= 2 && meta?.hudFields?.milestone) badges.push({ icon: '★', text: 'MILESTONE · PARTNERS', cls: 'b-gold' });
+
+    const focusWho = speaker || (moment?.who && canon(moment.who)) || (mood?.who && canon(mood.who)) || (idx <= 2 ? 'Momo' : stageCast()[0]?.name) || 'Sean';
+    const focusTag = badges[0] ? `${badges[0].icon} ${badges[0].text}` : (p.kind === 'say' ? 'VOICE ACTIVE' : 'STAGE BEAT');
+    const focusSub = badges[1] ? `${badges[1].icon} ${badges[1].text}` : (speaker ? 'DIRECT DELIVERY' : (meta?.hudFields?.milestone && idx <= 2 ? 'NEW PARTNERSHIP' : 'SCENE FOCUS'));
+    const cutin = { who: focusWho, color: charColor(focusWho), src: charSprite(focusWho, idx), tag: focusTag, sub: focusSub, delivery };
+    return { delivery, badges, cutin, mood, moment, fx };
+}
+function actorStageState(name, speaking, idx = S.page) {
+    const c = canon(name);
+    const p = S.pages?.[idx];
+    const txt = plain(p?.text || '');
+    const m = [...(S.meta?.moods || [])].reverse().find((x) => x.at <= idx && canon(x.who) === c) || (idx <= 5 ? (S.meta?.moods || []).find((x) => canon(x.who) === c && x.at <= idx + 5) : null);
+    const mom = (S.meta?.moments || []).find((x) => Math.abs(x.at - idx) <= 1 && canon(x.who) === c);
+    if (m) {
+        const mb = MOOD_BADGE[m.type] || { icon: '✦', label: m.type.toUpperCase(), react: 'warm' };
+        return { icon: mb.icon, label: `${mb.label}${m.level > 1 ? ` LV.${m.level}` : ''}`, react: speaking && mb.react === 'fire' ? 'shout' : mb.react };
+    }
+    if (mom) return { icon: '⚡', label: mom.type.toUpperCase(), react: 'shock' };
+    if (speaking) {
+        const b = analyzeBeat(idx);
+        if (b.delivery === 'shout') return { icon: '💥', label: 'FIRED UP', react: 'shout' };
+        if (b.delivery === 'whisper') return { icon: '🤫', label: 'WHISPER', react: 'whisper' };
+        if (/deal|partner/i.test(txt)) return { icon: '🤝', label: 'PACT SEALED', react: 'warm' };
+        return { icon: '◆', label: 'SPEAKING', react: 'speaking' };
+    }
+    if (c === 'Sean' && idx <= 2) return { icon: '☀', label: 'UNGUARDED SMILE', react: 'warm' };
+    if (c === 'Momo' && idx <= 2) return { icon: '💗', label: 'HELD HAND', react: 'blush' };
+    const mind = extractMinds(S.meta).find((x) => x.who === c);
+    if (mind) return { icon: '💭', label: 'WATCHING', react: 'idle' };
+    return { icon: '◇', label: 'ON STAGE', react: 'idle' };
 }
 const SLOTS = { 1: [50], 2: [28, 72], 3: [19, 50, 81] };
 const CHAR_ACCENT = {
@@ -188,8 +319,16 @@ function renderCast() {
     want.forEach((w) => {
         let a = [...el.children].find((x) => x.dataset.name === w.name && !x.classList.contains('leave'));
         if (!a) { a = document.createElement('div'); a.className = 'actor enter'; a.dataset.name = w.name; a.style.setProperty('--x', `${w.x}%`); el.appendChild(a); requestAnimationFrame(() => requestAnimationFrame(() => a.classList.remove('enter'))); }
-        a.style.setProperty('--x', `${w.x}%`); setFace(a, w.src);
-        a.classList.toggle('speaking', w.speaking); a.classList.toggle('dimmed', !w.speaking && want.length > 1 && want.some((x) => x.speaking));
+        a.style.setProperty('--x', `${w.x}%`);
+        a.style.setProperty('--actor-c', charColor(w.name));
+        setFace(a, w.src);
+        a.classList.toggle('speaking', w.speaking);
+        a.classList.toggle('dimmed', !w.speaking && want.length > 1 && want.some((x) => x.speaking));
+        const st = actorStageState(w.name, w.speaking, S.page);
+        a.dataset.react = st.react;
+        let badge = a.querySelector('.actor-badge');
+        if (!badge) { badge = document.createElement('div'); badge.className = 'actor-badge'; a.appendChild(badge); }
+        badge.innerHTML = `<span class="ab-ic">${st.icon}</span><span class="ab-who">${esc(w.name)}</span><span class="ab-lbl">${esc(st.label)}</span>`;
     });
     // the camera leans toward the speaker's side
     const sp = want.find((w) => w.speaking); $('#frame').dataset.cam = sp ? (sp.x < 45 ? 'left' : sp.x > 55 ? 'right' : 'center') : 'center';
@@ -239,10 +378,10 @@ function playFx(cue) {
     if (cue.text) { const t = document.createElement('div'); t.className = 'text'; t.textContent = cue.text; if (cue.color) t.style.setProperty('--c', cue.color); fx.appendChild(t); setTimeout(() => t.remove(), 2000); }
     for (const k of ['shake', 'zoom', 'wobble']) if (e[k]) { frame.classList.remove(k); void frame.offsetWidth; frame.classList.add(k); setTimeout(() => frame.classList.remove(k), k === 'wobble' ? 1300 : 600); }
 }
-function fxForPage(replay = false) {
-    const m = S.messages[S.cur]; if (!m) return;
-    const fresh = replay || (m.i === S.messages.length - 1 && Date.now() - Date.parse(m.date || 0) < 180000);
-    for (const cue of (S.meta?.fx || []).filter((f) => f.at === S.page)) { const key = `${S.cur}:${S.page}:${cue.type}`; if (!fresh && S.played.has(key)) continue; if (!fresh && !replay) continue; S.played.add(key); playFx(cue); }
+function fxForPage() {
+    for (const cue of (S.meta?.fx || []).filter((f) => f.at === S.page)) playFx(cue);
+    const beat = analyzeBeat(S.page);
+    if (beat.delivery === 'shout') playFx({ type: 'speed_lines', color: 'rgba(251, 146, 60, .28)' });
 }
 
 // ---------- voices ----------
@@ -307,9 +446,23 @@ function show(i, page = 0, { push = true } = {}) {
     S.cur = i; const { pages, meta } = parse(m.mes, { user: m.is_user }); S.pages = pages; S.meta = meta;
     S.page = Math.max(0, Math.min(page, Math.max(0, pages.length - 1)));
     try { S.outfit = outfitState({ chat: S.messages, upto: i, place: S.scene.label, settings: null })?.state || null; } catch { S.outfit = null; }
-    if (changed) { renderScene(); renderBar(); renderHud(); renderScript(); }
+    if (changed) { renderScene(); renderBar(); renderHud(); renderScript(); renderScrubTicks(); }
     renderPage();
     if (push) history.pushState({ cur: i, page: S.page }, '');
+}
+function renderScrubTicks() {
+    const scrub = $('#scrub'); if (!scrub) return;
+    scrub.querySelectorAll('.scrub-tick').forEach((t) => t.remove());
+    const n = S.pages.length; if (n <= 1) return;
+    S.pages.forEach((p, idx) => {
+        const hasFx = (S.meta?.fx || []).some((f) => f.at === idx) || (S.meta?.moments || []).some((m) => m.at === idx);
+        if (p.kind !== 'say' && !hasFx && p.kind !== 'callout') return;
+        const tick = document.createElement('span');
+        tick.className = `scrub-tick${hasFx ? ' fx' : ''}`;
+        tick.style.left = `${((idx + 0.5) / n) * 100}%`;
+        if (p.kind === 'say') tick.style.setProperty('--tc', charColor(p.who));
+        scrub.appendChild(tick);
+    });
 }
 function renderMindBanner() {
     let bar = $('#mind-bar');
@@ -332,27 +485,83 @@ function renderMindBanner() {
     bar.style.setProperty('--mind-color', active.color);
     bar.classList.toggle('collapsed', !S.mindOpen);
     bar.hidden = false;
+    const ava = charSprite(active.who, S.page);
+    const quoteText = active.peek || active.thought;
     bar.innerHTML = `
       <div class="mind-head">
-        <span class="mind-tag">✦ Inner thought</span>
+        <span class="mind-tag">✦ Telepathy</span>
         <div class="mind-pills">
           ${minds.map((m) => `<button type="button" class="mind-pill${m.who === active.who ? ' on' : ''}" data-mind="${esc(m.who)}" style="--pill-c:${m.color}">${esc(m.who)}</button>`).join('')}
         </div>
         <button type="button" class="mind-toggle" data-mind-toggle aria-label="${S.mindOpen ? 'Collapse thought' : 'Expand thought'}">${S.mindOpen ? '▴' : '▾'}</button>
       </div>
-      ${S.mindOpen ? `<div class="mind-body"><p class="mind-quote">“${inline(active.thought.replace(/^["“]|["”]$/g, ''))}”</p>${active.intent ? `<p class="mind-intent"><span>→</span> ${inline(active.intent)}</p>` : ''}</div>` : ''}
+      ${S.mindOpen ? `<div class="mind-body">
+        ${ava ? `<span class="mind-ava"><img src="${ava}" alt=""></span>` : ''}
+        <div class="mind-col">
+          <p class="mind-quote">💭 “${inline(quoteText.replace(/^["“]|["”]$/g, ''))}”</p>
+          ${active.intent ? `<p class="mind-intent"><span>→</span> ${inline(active.intent)}</p>` : ''}
+        </div>
+      </div>` : ''}
     `;
 }
+function ensureSubChrome() {
+    const sub = $('#sub');
+    if (!sub.querySelector('#sub-head')) {
+        const head = document.createElement('div'); head.id = 'sub-head';
+        const meta = document.createElement('div'); meta.id = 'sub-meta';
+        const cutin = document.createElement('div'); cutin.id = 'sub-cutin';
+        const who = $('#sub-who');
+        sub.insertBefore(cutin, who);
+        sub.insertBefore(head, who);
+        head.append(who, meta);
+    }
+}
 function renderPage() {
+    ensureSubChrome();
     const p = S.pages[S.page], m = S.messages[S.cur];
-    const sub = $('#sub'); sub.classList.add('swap');
-    const accent = p?.kind === 'say' ? charColor(p.who) : (m?.is_user ? charColor('Sean') : '#7fb7ff');
+    const sub = $('#sub');
+    sub.classList.remove('tw-done');
+    sub.classList.add('swap');
+    const beat = analyzeBeat(S.page);
+    const accent = p?.kind === 'say' ? charColor(p.who) : (beat.cutin?.color || (m?.is_user ? charColor('Sean') : '#7fb7ff'));
     $('#frame').style.setProperty('--speaker-accent', accent);
+    sub.dataset.delivery = beat.delivery;
+    const cutinEl = $('#sub-cutin');
+    if (beat.cutin) {
+        cutinEl.hidden = false;
+        cutinEl.style.setProperty('--cutin-c', beat.cutin.color);
+        cutinEl.innerHTML = `
+          ${beat.cutin.src ? `<span class="ci-eyes"><img src="${beat.cutin.src}" alt=""></span>` : ''}
+          <span class="ci-info">
+            <b>${esc(beat.cutin.who)} <i>// ${esc(beat.cutin.tag)}</i></b>
+          </span>
+          <span class="ci-beat">BEAT ${S.page + 1}/${Math.max(1, S.pages.length)}</span>
+        `;
+    } else cutinEl.hidden = true;
+    const extraBadges = beat.badges.slice(1);
+    $('#sub-meta').innerHTML = extraBadges.map((b) => `<span class="s-badge ${b.cls || ''}">${b.icon} ${esc(b.text)}</span>`).join('');
     setTimeout(() => {
-        if (!p) { $('#sub-who').textContent = m?.is_user ? S.user : ''; $('#sub-line').className = ''; $('#sub-line').innerHTML = inline(m?.mes || ''); }
-        else { $('#sub-who').textContent = p.kind === 'say' ? (p.who === 'Sean' && m?.is_user ? S.user : p.who) : ''; $('#sub-line').className = p.kind; $('#sub-line').innerHTML = inline(p.text); }
+        if (!p) {
+            $('#sub-who').textContent = m?.is_user ? S.user : '';
+            $('#sub-line').className = '';
+            const tw = twWrap(inline(m?.mes || ''));
+            $('#sub-line').innerHTML = tw.html;
+            S.twEnd = Date.now() + tw.ms;
+        } else if (p.kind === 'callout') {
+            $('#sub-who').textContent = '';
+            $('#sub-line').className = 'callout';
+            const rows = p.text.split(' || ');
+            $('#sub-line').innerHTML = rows.map((r, idx) => `<div class="co-row co-r${idx}">${esc(r)}</div>`).join(' ');
+            S.twEnd = 0;
+        } else {
+            $('#sub-who').textContent = p.kind === 'say' ? (p.who === 'Sean' && m?.is_user ? S.user : p.who) : '';
+            $('#sub-line').className = p.kind;
+            const tw = twWrap(inline(p.text));
+            $('#sub-line').innerHTML = tw.html;
+            S.twEnd = Date.now() + tw.ms;
+        }
         sub.classList.remove('swap');
-    }, 120);
+    }, 65);
     $('#pageno').textContent = S.pages.length ? `${S.page + 1} / ${S.pages.length}` : '';
     $('#scrub-fill').style.width = S.pages.length > 1 ? `${(100 * (S.page + 1)) / S.pages.length}%` : (S.pages.length ? '100%' : '0');
     renderCast(); renderChoices(); renderMindBanner();
@@ -369,19 +578,63 @@ function renderChoices() {   // the writer's choices show on the last line of th
 }
 function nextPage() { if (S.page < S.pages.length - 1) show(S.cur, S.page + 1); else if (S.auto) { S.auto = false; renderAuto(); } }
 function prevPage() { if (S.page > 0) show(S.cur, S.page - 1); else if (S.cur > 0) show(S.cur - 1, 9999); }
-function renderScript(partial = null) {   // the whole reply as prose; in play mode the voiced line is lit
+function sceneBannerHtml(slug, time, idxLabel = 'SCENE') {
+    if (!slug) return '';
+    const bgFile = resolveBg(slug);
+    const bgStyle = bgFile ? ` style="background-image:url('/st/backgrounds/${encodeURIComponent(bgFile)}')"` : '';
+    return `<div class="sc-scene"${bgStyle}><span class="sc-scene-ov"><i class="sc-scene-kicker">🎬 ${esc(idxLabel)}${time ? ' · ' + esc(time.toUpperCase()) : ''}</i><b>${esc(titleCase(slug))}</b></span></div>`;
+}
+function renderScript(partial = null) {   // the whole reply as an illustrated graphic-novel scroll; in play mode the voiced line is lit
     const m = S.messages[S.cur]; const src = partial ?? m?.mes ?? '';
     const { pages, meta } = partial !== null ? parse(src, { partial: true }) : { pages: S.pages, meta: S.meta };
     let html = '';
-    if (meta.scene?.bg) html += `<p class="meta">${esc(titleCase(meta.scene.bg))}${meta.scene.time ? ' · ' + esc(meta.scene.time) : ''}</p>`;
+    const scAt = new Map(); for (const s of meta.scenes || []) scAt.set(s.at, s);
+    const openSc = scAt.get(0) || (S.cur > 0 ? sceneFor(S.cur - 1) : null) || meta.scene;
+    if (openSc?.bg || openSc?.slug) html += sceneBannerHtml(openSc.bg || openSc.slug, openSc.time, 'OPENING SCENE');
     if (m?.image && partial === null) html += `<img class="shot" src="/st/${esc(String(m.image).replace(/^\/+/, ''))}" alt="attached image">`;
-    const fxAt = new Map(); for (const f of meta.fx || []) fxAt.set(f.at, [...(fxAt.get(f.at) || []), f]);
+    const fxAt = new Map();
+    for (const f of meta.fx || []) fxAt.set(f.at, [...(fxAt.get(f.at) || []), { icon: '✦', label: `FX · ${f.type.replace(/_/g, ' ')}${f.text ? ' · ' + f.text : ''}` }]);
+    for (const mm of meta.moments || []) fxAt.set(mm.at, [...(fxAt.get(mm.at) || []), { icon: '⚡', label: `MOMENT · ${mm.who ? mm.who + ' — ' : ''}${mm.type.replace(/_/g, ' ')}` }]);
     pages.forEach((p, i) => {
-        for (const f of fxAt.get(i) || []) html += `<p class="fxcue" data-fx="${i}">✦ ${esc(f.type.replace(/_/g, ' '))}${f.text ? ' · ' + esc(f.text) : ''}</p>`;
-        html += p.kind === 'say' ? `<p class="say" data-page="${i}" style="--char-color:${charColor(p.who)}"><b>${esc(p.who === 'Sean' && m?.is_user ? S.user : p.who)}</b>${inline(p.text)}${p.open ? '<span class="cursor"></span>' : ''}</p>` : `<p data-page="${i}">${inline(p.text)}</p>`;
+        if (i > 0 && scAt.has(i)) {
+            const s = scAt.get(i);
+            html += sceneBannerHtml(s.bg, s.time, 'SCENE CUT');
+        }
+        for (const f of fxAt.get(i) || []) html += `<p class="fxcue" data-fx="${i}">${f.icon} ${esc(f.label)}</p>`;
+        const beat = analyzeBeat(i, pages, meta);
+        if (p.kind === 'callout') {
+            const rows = p.text.split(' || ');
+            html += `<p class="callout" data-page="${i}">${rows.map((r, idx) => `<span class="co-row co-r${idx}">${esc(r)}</span>`).join('')}</p>`;
+        } else if (p.kind === 'say') {
+            const whoName = p.who === 'Sean' && m?.is_user ? S.user : p.who;
+            const cColor = charColor(p.who);
+            const ava = charSprite(p.who, i);
+            const pills = beat.badges.slice(0, 2).map((b) => `<i class="sc-pill ${b.cls || ''}">${b.icon} ${esc(b.text)}</i>`).join('');
+            html += `<p class="say" data-page="${i}" data-delivery="${beat.delivery}" style="--char-color:${cColor}">
+              ${ava ? `<span class="sc-ava"><img src="${ava}" alt=""></span>` : `<span class="sc-ava sc-ava-txt">${esc(whoName[0] || '?')}</span>`}
+              <span class="sc-body">
+                <span class="sc-head"><b>${esc(whoName)}</b>${pills}<em class="sc-play">▶ #${i + 1}</em></span>
+                <span class="sc-line">${inline(p.text)}${p.open ? '<span class="cursor"></span>' : ''}</span>
+              </span>
+            </p>`;
+        } else {
+            const pills = beat.badges.filter((b) => b.cls === 'b-moment' || b.cls === 'b-gold').slice(0, 1).map((b) => `<i class="sc-narr-pill">${b.icon} ${esc(b.text)}</i>`).join('');
+            html += `<p class="narr-p" data-page="${i}" data-delivery="${beat.delivery}">${pills}${inline(p.text)}</p>`;
+        }
     });
     if (partial !== null && !pages.some((p) => p.open)) html += '<p><span class="cursor"></span></p>';
-    if (meta.peek?.trim()) html += `<p class="meta">peek</p><p><em>${inline(meta.peek.trim())}</em></p>`;
+    const minds = extractMinds(meta);
+    if (minds.length) {
+        html += `<div class="sc-minds"><div class="sc-minds-hd">✦ TELEPATHY &amp; TACTICAL MINDS</div><div class="sc-minds-grid">${minds.map((md) => {
+            const ava = charSprite(md.who, pages.length);
+            const q = md.peek || md.thought;
+            return `<div class="sc-mind-card" style="--mc:${md.color}">
+              <div class="sc-mc-top">${ava ? `<img src="${ava}" alt="">` : ''}<b>${esc(md.who)}</b></div>
+              <div class="sc-mc-q">💭 “${inline(q.replace(/^["“]|["”]$/g, ''))}”</div>
+              ${md.intent ? `<div class="sc-mc-in"><span>→</span> ${inline(md.intent)}</div>` : ''}
+            </div>`;
+        }).join('')}</div></div>`;
+    }
     $('#script-text').innerHTML = html;
     if (partial === null) { const cur = document.querySelector(`#script-text p[data-page="${S.page}"]`); if (cur) cur.classList.add('cur'); }
     if (partial !== null) { prefetchStream(pages); const el = $('#script'); if (el.scrollHeight - el.scrollTop - el.clientHeight < 160 || Date.now() - S.lastTouch > 4000) el.scrollTop = el.scrollHeight; }
@@ -503,7 +756,15 @@ $('#frame').addEventListener('click', (e) => {
     if (e.target.closest('[data-mind-toggle]')) { S.mindOpen = !S.mindOpen; renderMindBanner(); return; }
     const ch = e.target.closest('[data-choice]'); if (ch) { useChoice(ch.dataset.choice); return; }
     if (e.target.closest('button, #script, #eyecatch, #mind-bar')) return;
-    if (S.mode === 'play') nextPage();
+    if (S.mode === 'play') {
+        const sub = $('#sub');
+        if (S.twEnd && Date.now() < S.twEnd && !sub.classList.contains('tw-done')) {
+            sub.classList.add('tw-done');
+            S.twEnd = 0;
+            return;
+        }
+        nextPage();
+    }
 });
 $('#script').addEventListener('click', (e) => {
     const ch = e.target.closest('[data-choice]'); if (ch) { useChoice(ch.dataset.choice); return; }
@@ -657,7 +918,7 @@ try { S.voice = localStorage.getItem('vnp_voice') !== '0'; S.camera = localStora
 $('#opt-voice').setAttribute('aria-pressed', String(S.voice)); $('#opt-voice svg use').setAttribute('href', S.voice ? '#i-voice' : '#i-mute');
 $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dataset.camera = S.camera ? 'on' : 'off';
 history.replaceState({ cur: -1, page: 0 }, '');
-Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; if (S.cur >= 0) { renderScene(); renderCast(); } }).catch(() => status('assets unavailable'));
+Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 window.vnp = { S, setMode, renderScript, show, eyecatch, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor };   // extras.mjs and the phone-emulation probe drive the player through this
 listen();
