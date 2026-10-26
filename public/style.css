@@ -2086,7 +2086,8 @@ button.wide:hover {
 @keyframes vnp-actpose { from { transform: translateX(-50%) scale(1.06); } to { transform: translateX(-50%) scale(1); } }
 /* face crops: the sheet zoomed on the eyes (inline left/top/size from the index) */
 .face { position: relative; overflow: hidden; }
-.face img { position: absolute; max-width: none; max-height: none; object-fit: fill !important; object-position: 0 0 !important; transform: none !important; }
+.face img { position: absolute; left: 50% !important; top: 50% !important; width: auto !important; max-width: none; max-height: none; object-fit: unset !important; object-position: 0 0 !important; transform: translate(var(--ax, -50%), var(--ay, -50%)) !important; }
+#sub-cutin .ci-eyes.face img { transform: translate(var(--ax, -50%), var(--ay, -50%)) skewX(10deg) !important; }   /* the stripe is skewed; the face is not */
 /* weather the writer sets */
 #fx .weather { position: absolute; inset: 0; pointer-events: none; }
 #fx .weather.rain, #fx .weather.storm {
