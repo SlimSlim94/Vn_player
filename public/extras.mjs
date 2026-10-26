@@ -154,27 +154,63 @@ async function showCodex(name) {
 
 // ---- injuries editor (in the HUD sheet) and the phone's replies / memory ----
 document.addEventListener('vnp:sheet', async (e) => {
-    if (e.detail === '#sheet-hud') await injuryForm();
+    if (e.detail === '#sheet-hud') await injuriesPanel();
     if (e.detail === '#sheet-phone') augmentPhone();
 });
 let parts = null;
-async function injuryForm() {
-    const sheet = $('#sheet-hud'); if (sheet.querySelector('#injury-form')) return;
-    try { parts = await api('injuryParts'); } catch { return; }
+// where on the body a plain description lands (the sentry's parts), and which side the words name
+const PART_WORDS = [['arm', /\b(?:arm|wrist|hand|elbow|shoulder|finger|knuckle)s?\b/i], ['ribs', /\b(?:rib|ribs|chest|side|torso|stomach|gut)\b/i], ['leg', /\b(?:leg|knee|ankle|foot|feet|thigh|shin|hip)s?\b/i], ['nose', /\bnose\b|nosebleed/i], ['mouth', /\b(?:lip|mouth|jaw|teeth|tooth)\b/i], ['face', /\b(?:eye|cheek|face|brow|forehead|temple|head)\b/i]];
+const partOf = (t) => (PART_WORDS.find(([, re]) => re.test(t)) || ['dust'])[0];
+const sideOf = (t) => /\bleft\b/i.test(t) ? 'left' : /\bright\b/i.test(t) ? 'right' : '';
+async function injuriesPanel() {
+    const sheet = $('#sheet-hud'); sheet.querySelector('#injury-panel')?.remove();
+    try { parts = parts || await api('injuryParts'); } catch { return; }
+    const id = lastReply(); let cur = {}; try { cur = await api('injuries', id) || {}; } catch { /* none */ }
     const who = ['Sean', ...(V().S.castInfo || []).map((c) => c.name).filter((n) => !/narrator/i.test(n))];
-    sheet.insertAdjacentHTML('beforeend', `<h3>Record an injury</h3><p class="quiet">What you set here is what the writer carries forward (the continuity sentry).</p>
+    let cards = '';
+    for (const [key, byPart] of Object.entries(cur)) {
+        let name = key; try { name = await api('injuryName', key); } catch { /* key */ }
+        for (const [part, x] of Object.entries(byPart)) {
+            cards += `<div class="ex-inj" data-key="${esc(key)}" data-part="${esc(part)}"><b>${esc(name)}</b><span>${esc([x.side, part].filter(Boolean).join(' '))} · level ${x.lvl}</span><em>${esc(parts.desc?.[part]?.[x.lvl] || '')}${x.note && !/^(?:set in the panel|healed)/i.test(x.note) ? ' — ' + esc(x.note) : ''}</em>
+              <div class="ex-actions"><button type="button" data-heal="${Math.max(0, x.lvl - 1)}">Heal a bit</button><button type="button" data-heal="0">Healed</button></div></div>`;
+        }
+    }
+    sheet.insertAdjacentHTML('beforeend', `<div id="injury-panel"><h3>Injuries</h3><p class="quiet">Only what you record here counts; the writer is told this list before every reply until it heals.</p>
+      ${cards || '<p class="quiet">Nobody is hurt.</p>'}
+      <h3>Record an injury</h3>
       <form id="injury-form"><div class="ex-grid"><select id="inj-who" aria-label="Who">${who.map((n) => `<option>${esc(n)}</option>`).join('')}</select>
-      <select id="inj-part" aria-label="Part">${parts.parts.map((p) => `<option value="${p}">${esc(p)}</option>`).join('')}</select>
-      <select id="inj-lvl" aria-label="Level"><option value="0">healed</option><option value="1">1 · light</option><option value="2" selected>2 · real</option><option value="3">3 · severe</option></select>
-      <select id="inj-side" aria-label="Side"><option value="">either side</option><option>left</option><option>right</option></select></div>
-      <input id="inj-note" placeholder="Note (optional): what happened" aria-label="Note">
-      <div class="row"><button type="submit" class="wide">Record</button></div><p class="quiet ex-note" id="inj-note-out" hidden></p></form>`);
+      <div class="seg ex-seg" id="inj-sev"><button type="button" data-lvl="1">light</button><button type="button" data-lvl="2" class="on">real</button><button type="button" data-lvl="3">serious</button></div></div>
+      <input id="inj-note" placeholder="What happened (e.g. twisted his left ankle on the drop)" aria-label="What happened">
+      <div class="row"><button type="submit" class="wide">Record</button></div><p class="quiet ex-note" id="inj-note-out" hidden></p></form></div>`);
+    $('#inj-sev').onclick = (ev) => { const b = ev.target.closest('[data-lvl]'); if (!b) return; $('#inj-sev').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
+    $('#injury-panel').addEventListener('click', async (ev) => {
+        const b = ev.target.closest('[data-heal]'); if (!b) return; const card = b.closest('.ex-inj');
+        try { await api('injuryRecord', [{ key: card.dataset.key, part: card.dataset.part, lvl: Number(b.dataset.heal), note: Number(b.dataset.heal) ? 'healing (player)' : 'healed (player)' }], id); await V().refresh(); await injuriesPanel(); }
+        catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); }
+    });
     $('#injury-form').onsubmit = async (ev) => {
-        ev.preventDefault();
-        try { const key = await api('injuryKey', $('#inj-who').value); await api('injuryRecord', [{ key, part: $('#inj-part').value, lvl: Number($('#inj-lvl').value), side: $('#inj-side').value, note: $('#inj-note').value.trim() }], lastReply()); note($('#inj-note-out'), 'Recorded.'); await V().refresh(); }
+        ev.preventDefault(); const text = $('#inj-note').value.trim(); if (!text) { $('#inj-note').focus(); return; }
+        const lvl = Number($('#inj-sev .on')?.dataset.lvl || 2);
+        try { const key = await api('injuryKey', $('#inj-who').value); if (!key) throw new Error('unknown character'); await api('injuryRecord', [{ key, part: partOf(text), lvl, side: sideOf(text), note: text }], id); $('#inj-note').value = ''; await V().refresh(); await injuriesPanel(); }
         catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); }
     };
 }
+// the story day: VN-FX's clock outranks the writer's HUD when they disagree, and a tap on the day corrects it
+let clockAt = 0, clockNow = null;
+async function dayBar() {
+    const el = $('#day'); if (!el) return;
+    if (Date.now() - clockAt > 8000) { try { clockNow = await api('clock'); clockAt = Date.now(); } catch { return; } }
+    if (!clockNow?.today) return;
+    const raw = el.dataset.raw ?? el.textContent; el.dataset.raw = raw;
+    const m = raw.match(/\bday\s+(\d+)/i);
+    el.textContent = m && Number(m[1]) !== clockNow.today ? raw.replace(/\bday\s+\d+/i, `Day ${clockNow.today}`) : (!m && raw && raw !== 'The episode' ? `Day ${clockNow.today} · ${raw}` : raw);
+    if (clockNow.pending) el.textContent += ` → day ${clockNow.next} next`;
+    if (!el.dataset.clock) { el.dataset.clock = '1'; el.setAttribute('role', 'button'); el.title = 'Tap to correct the story day'; el.onclick = async () => {
+        const v = prompt(`Story day for the current scene (the writer is told the clock before every reply)`, String(clockNow?.today || 1)); if (v == null) return;
+        const d = Number(v); if (!(d >= 1)) return; try { clockNow = await api('clockSetToday', d); clockAt = Date.now(); delete el.dataset.raw; await V().refresh(); dayBar(); } catch (e) { V().status('clock: ' + e.message); setTimeout(() => V().status(''), 2500); }
+    }; }
+}
+document.addEventListener('vnp:bar', () => { dayBar().catch(() => {}); });
 function augmentPhone() {
     const sheet = $('#sheet-phone'); const body = $('#phone-body'); if (body.querySelector('.ex-phone-tools')) return;
     let at = -1; for (let k = V().S.cur; k >= 0 && at < 0; k--) if (V().S.messages[k]?.phone) at = k;

@@ -205,3 +205,11 @@
   color: var(--accent-ink);
 }
 .ex-reply button svg { width: 17px; height: 17px; }
+
+/* injuries: the current state as cards with heal controls */
+.ex-inj { padding: 10px 14px; margin: 6px 0; border-radius: 14px; background: rgba(14, 19, 30, .65); border: 1px solid var(--seam); }
+.ex-inj b { font-family: var(--caps); font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--fg); margin-right: 8px; }
+.ex-inj span { color: var(--accent); font-size: 13px; }
+.ex-inj em { display: block; font-style: normal; color: var(--fg2); font-size: 13.5px; margin-top: 3px; }
+#inj-sev { height: 40px; } #inj-sev button { flex: 1; }
+#day[role="button"] { cursor: pointer; }

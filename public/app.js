@@ -373,6 +373,7 @@ function renderBar() {   // day · time and the place come from the latest HUD; 
     const m = S.messages[S.cur]; $('#take').textContent = m && !m.is_user ? (m.swipes > 1 ? `Take ${m.swipe_id + 1} / ${m.swipes}` : 'Take 1') : '';
     let latest = $('#btn-latest'); if (!latest) { latest = document.createElement('button'); latest.id = 'btn-latest'; latest.className = 'chip'; latest.type = 'button'; latest.textContent = 'Latest ›'; latest.onclick = () => { setMode('play'); show(S.messages.length - 1, 0); }; $('#scrub-row').appendChild(latest); }
     latest.hidden = S.cur >= S.messages.length - 1;
+    document.dispatchEvent(new CustomEvent('vnp:bar'));   // extras.mjs corrects the day from the story clock
     const n = recallItems().length; const chip = $('#btn-recall'); chip.hidden = !n; chip.textContent = `${n} recalled`;
     const ph = m?.phone; const pc = $('#btn-phone'); pc.hidden = !ph; if (ph) pc.querySelector('span').textContent = String((ph.texts || []).filter((t) => !t.me).length || (ph.feed?.length || 0));
     // the song named in the user's latest line stays "now playing" on the frame until the next one
@@ -729,10 +730,10 @@ function renderHud() {
     // VN-FX's bookkeeping, read from the engine: injuries, inner-thought notes, minds, milestones, offscreen moves
     const st = S.story || {}; let extra = '';
     const section = (title, arr, fmt) => { const list = (Array.isArray(arr) ? arr : (arr && typeof arr === 'object' ? Object.values(arr).flat() : [])).filter((x) => x && (typeof x === 'object' || (typeof x === 'string' && x.length > 3))); if (!list.length) return; extra += `<h3>${title}</h3>` + list.slice(-12).map((x) => `<div class="item">${fmt(x)}</div>`).join(''); };
-    section('Injuries', st.injuries, (x) => `<b>${esc(x.who || x.key || '')}</b>${esc([x.part, x.side, x.lvl != null ? 'level ' + x.lvl : '', x.note].filter(Boolean).join(' · '))}${x.day ? ` <i>day ${esc(x.day)}</i>` : ''}`);
+    // injuries: the current state is drawn by extras.mjs (with heal controls), not the sentry's history
     section('Inner thoughts queued', (st.inner || []).filter((x) => !x.used), (x) => `<b>${esc(x.who || '')}</b>${esc(x.text || x.raw || '')}`);
     section('Minds', st.minds, (x) => typeof x === 'string' ? esc(x) : `<b>${esc(x.who || x.name || '')}</b>${esc(x.text || x.note || x.mind || JSON.stringify(x))}`);
-    section('Milestones', st.milestones, (x) => typeof x === 'string' ? esc(x) : `<b>${esc(x.who || x.pair || '')}</b>${esc(x.text || x.title || x.note || JSON.stringify(x))}`);
+    section('Milestones', (st.milestones?.list || []).filter((x) => x && typeof x === 'object'), (x) => `<b>${esc(x.who || '—')}</b>${esc(x.text || '')}${x.day ? ` <i>day ${esc(x.day)}${x.flashback ? ' · flashback' : ''}</i>` : ''}`);
     section('Offscreen', st.offscreen, (x) => typeof x === 'string' ? esc(x) : `<b>${esc(x.who || '')}</b>${esc(x.text || x.move || x.note || JSON.stringify(x))}`);
     $('#story-extra').innerHTML = extra;
 }
