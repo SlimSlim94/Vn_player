@@ -3,6 +3,7 @@
 // while it streams, readable whole), the eyecatch between replies, the bars (HUD, transport, input) and the sheets over them.
 import { outfitState } from './outfits.mjs';
 import { createRig } from './rig.mjs';
+import { createOverlay } from './overlay.mjs';
 
 const $ = (s) => document.querySelector(s);
 const BREEZE = `http://${location.hostname}:8004`;
@@ -13,7 +14,7 @@ const S = {
     voice: true, auto: false, camera: true, generating: false, audio: null, playKey: 0, cache: new Map(), ready: new Set(), prefetching: null, played: new Set(),
     lastTouch: 0, autoTimer: 0, sceneCache: new Map(), attach: null, streamFetched: new Set(),
     mindWho: null, mindOpen: true, twEnd: 0,
-    vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [], rig: null, rigDmg: {},   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
+    vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [], rig: null, rigDmg: {}, ov: null, portN: null,   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
 };
 
 // ---------- text ----------
@@ -389,16 +390,17 @@ function stageCast(idx = S.page, pages = S.pages, meta = S.meta) {
     const out = []; const add = (k) => { if (k && hasSet(k) && !out.includes(k) && out.length < 3) out.push(k); };
     add(speaker); namedOn(p?.text).forEach(add);
     const mm = (meta?.moments || []).find((m) => m.at === idx); if (mm) add(keyOf(mm.who));
-    for (let j = idx - 1; j >= Math.max(0, idx - 2) && out.length < 3; j--) { const q = pages[j]; if (q?.kind === 'say') add(keyOf(q.who)); namedOn(q?.text).forEach(add); }
-    const live = pages === S.pages && idx === S.page;
+    // people seen in the last two beats stay while there is room: whoever stood on those pages (remembered per page, computed on demand)
+    const live = pages === S.pages && idx === S.page; const hist = pages === S.pages ? (S.stageHist ||= {}) : null;
+    for (let j = idx - 1; j >= Math.max(0, idx - 2) && out.length < 3; j--) { const q = pages[j]; if (q?.kind === 'say') add(keyOf(q.who)); namedOn(q?.text).forEach(add); (hist && (hist[j] || (hist[j] = stageCast(j, pages, meta).map((c) => c.key))) || []).forEach(add); }
     // a pronoun on the page is whoever of that kind was last on stage ("takes her hand" with Momo up keeps Momo up)
     const recent = [...(live ? S.lastStage || [] : []), ...(S.seedStage || [])]; const fem = new Set(S.cast?.female || []);
-    const t = plain(p?.text || ''); if (/(?:she|her|hers)/i.test(t)) add(recent.find((k) => fem.has(k))); if (/(?:he|him|his)/i.test(t)) add(recent.find((k) => !fem.has(k) && k !== 'sean'));
+    const t = plain(p?.text || ''); if (/(?:she|her|hers)/i.test(t)) add(recent.find((k) => fem.has(k))); if (/(?:he|him|his)/i.test(t)) add(recent.find((k) => !fem.has(k)));   // the writer narrates Sean in the third person too
     if (idx <= 1) (S.seedStage || []).forEach(add);   // the reply opens with whoever ended the last one
     let list = out.length ? out : (live ? S.lastStage || [] : []);
     const order = S.stageOrder || [];
     list = [...list].sort((a, b) => (a === 'sean' ? -1 : b === 'sean' ? 1 : ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99)));
-    if (live) { S.lastStage = list; S.stageOrder = [...new Set([...order, ...list])]; }
+    if (hist) hist[idx] = list; if (live) { S.lastStage = list; S.stageOrder = [...new Set([...order, ...list])]; }
     let xs = SLOTS[list.length] || [50]; if (mm && list.length === 2) xs = [38, 62];   // a moment between two: they close the distance
     return list.map((k, i) => ({ key: k, name: ROSTER[k][0], speaking: k === speaker, x: xs[i], sprite: spriteFor(k, idx, pages, meta) })).filter((c) => c.sprite);
 }
@@ -445,6 +447,7 @@ function renderCast() {
     $('#sub').style.bottom = '';
     if (S.rig) S.rig.update(want.map((w) => ({ key: w.key, sprite: w.sprite, speaking: w.speaking, react: [...$('#cast').children].find((a) => a.dataset.key === w.key)?.dataset.react, flash: damageOf(w.key) > (S.rigDmg?.[w.key] || 0) })));
     S.rigDmg = Object.fromEntries(want.map((w) => [w.key, damageOf(w.key)]));
+    if (S.ov) S.ov.update(want.map((w) => ({ key: w.key, speaking: w.speaking, react: [...$('#cast').children].find((a) => a.dataset.key === w.key)?.dataset.react, expr: exprAt(w.key, S.page), src: w.sprite.src, face: faceOf(w.sprite) })));
 }
 // the weather the writer sets (<weather type="rain"/>) stays over the frame for the rest of the reply
 function renderWeather() {
@@ -565,6 +568,7 @@ function setMode(mode) {
 function show(i, page = 0, { push = true } = {}) {
     const m = S.messages[i]; if (!m) return;
     const changed = i !== S.cur;
+    if (changed || S.stageHistKey !== `${i}:${m.swipe_id ?? 0}`) { S.stageHist = {}; S.stageHistKey = `${i}:${m.swipe_id ?? 0}`; }
     if (changed) { S.mindWho = null; S.seedStage = seedStage(i); S.lastStage = null; }
     S.cur = i; const { pages, meta } = parse(m.mes, { user: m.is_user }); S.pages = pages; S.meta = meta;
     S.page = Math.max(0, Math.min(page, Math.max(0, pages.length - 1)));
@@ -693,7 +697,36 @@ function renderPage() {
     renderCast(); renderChoices(); renderMindBanner();
     document.querySelectorAll('#script-text p.cur').forEach((el) => el.classList.remove('cur'));
     const cur = document.querySelector(`#script-text p[data-page="${S.page}"]`); if (cur) cur.classList.add('cur');
-    if (S.mode === 'play') { fxForPage(); speak(p); }
+    if (S.mode === 'play') { fxForPage(); stageBeats(); speak(p); }
+}
+// VN-FX's cut-ins, from the markup: the pixel-art portrait cards on a strong mood (pixel-stage PORT_RULES: at most five a reply,
+// not on two pages running unless level 3) and the eye-stripe story cut-in on a climactic beat (ST fires these from its lab;
+// here a tender moment, a locked gaze, Sean's lightning or a named special, a level-3 rage). Auras surge with them.
+const PORT_RULES = [['cryjoy', 2, ['cryjoy', 'love']], ['tear', 3, ['cry']], ['gloom', 3, ['gloom', 'cry']], ['love', 2, ['love']], ['shock', 2, ['shock']], ['anger', 3, ['anger', 'stern']], ['menace', 2, ['menace', 'stern', 'anger']], ['proud', 3, ['proud']], ['sweat', 3, ['worry']], ['dread', 3, ['worry']], ['blush', 3, ['blush', 'shy']], ['fire', 3, ['fire', 'stern']], ['smug', 2, ['smug']], ['warm', 2, ['smile', 'happy']], ['laugh', 2, ['laugh', 'smile', 'happy']]];
+const ROMANCE_MOMENTS = new Set(['kiss', 'forehead', 'handhold', 'hand', 'cuddle', 'hug', 'embrace', 'comfort', 'cheek', 'chin']);
+const NO_ROMANCE = (a, b) => !a || !b || a === 'juri' || b === 'juri' || (a === 'midnight' && b === 'sean') || (a === 'sean' && b === 'midnight');
+function portraitFor(key, mood) { const have = S.assets?.portraits?.[key]?.types; if (!have) return null; for (const [m, min, types] of PORT_RULES) { if (mood.type !== m || mood.level < min) continue; const t = types.find((x) => have.includes(x)); if (t) return { type: t, lvl: m === 'tear' ? Math.min(3, mood.level - 1) : mood.level }; } return null; }
+function stageBeats() {
+    if (!S.ov) return; const idx = S.page, m = S.messages[S.cur], p = S.pages[idx]; if (!p) return;
+    const key = (t) => `${S.cur}:${m?.swipe_id ?? 0}:${idx}:${t}`; const once = (t) => { const k = key(t); if (S.played.has(k)) return false; S.played.add(k); return true; };
+    const onStage = stageCast(idx).map((c) => c.key); const speaker = p.kind === 'say' ? keyOf(p.who) : null; const line = p.kind === 'say' ? plain(p.text) : '';
+    const moods = (S.meta?.moods || []).filter((x) => x.at === idx); const moment = (S.meta?.moments || []).find((x) => x.at === idx); const fx = (S.meta?.fx || []).find((f) => f.at === idx); const fight = (S.meta?.fights || []).find((f) => f.at === idx);
+    let cut = null;
+    if (moment && ROMANCE_MOMENTS.has(moment.type)) { const who = keyOf(moment.who); const partner = onStage.find((k) => k !== who); if (who && partner && !NO_ROMANCE(who, partner)) cut = { mode: 'romance', who, partner, quote: line }; }
+    else if (moment?.type === 'gaze' && onStage.length >= 2) { const who = keyOf(moment.who) || speaker || onStage[0]; cut = { mode: 'dualgaze', who, partner: onStage.find((k) => k !== who), quote: line }; }
+    if (!cut && ((fight?.name && keyOf(fight.who) === 'sean') || (fx && fx.type === 'lightning' && (speaker === 'sean' || onStage.includes('sean'))) || moods.some((x) => keyOf(x.who) === 'sean' && x.type === 'fire' && x.level >= 3))) cut = { mode: 'awakening', who: 'sean', quote: fight?.name || line };
+    if (!cut && fight?.name && keyOf(fight.who)) cut = { mode: 'drama', who: keyOf(fight.who), quote: fight.name, sub: `⚔ ${fight.name.toUpperCase()}` };
+    if (!cut) { const rage = moods.find((x) => ['anger', 'menace'].includes(x.type) && x.level >= 3 && keyOf(x.who)); if (rage) cut = { mode: 'drama', who: keyOf(rage.who), quote: line }; }
+    if (cut && onStage.includes(cut.who) && once('cutin')) { S.ov.cutin({ ...cut, ms: 2900 }); if (cut.mode === 'awakening') S.ov.awaken('sean', 6); else S.ov.surge(cut.who, 1.2); if (cut.mode === 'romance' && cut.partner) S.ov.duo([cut.who, cut.partner], 3.2); return; }
+    if (moment && ROMANCE_MOMENTS.has(moment.type) && onStage.length === 2 && once('duo')) S.ov.duo(onStage, 3);
+    for (const mo of moods) {
+        const k = keyOf(mo.who); if (!k || !onStage.includes(k)) continue; const pt = portraitFor(k, mo); if (!pt) continue;
+        const n = S.portN?.cur === S.cur && S.portN?.take === (m?.swipe_id ?? 0) ? S.portN : { cur: S.cur, take: m?.swipe_id ?? 0, n: 0, at: -9 };
+        if (n.n >= 5 || (idx - n.at < 2 && pt.lvl < 3) || !once('port:' + k)) continue;
+        S.portN = { ...n, n: n.n + 1, at: idx }; const box = [...$('#cast').children].find((a) => a.dataset.key === k); const side = box ? (parseFloat(box.style.getPropertyValue('--x')) < 50 ? 1 : -1) : (k === 'sean' ? -1 : 1);
+        S.ov.portrait({ key: k, type: pt.type, lvl: pt.lvl, side, ms: Math.min(2800, Math.max(1600, 900 + plain(p.text).length * 40)), src: `/st/pixel/portrait/${k}/${pt.type}.png`, color: ROSTER[k][1], name: ROSTER[k][0], eyes: S.assets?.portraits?.[k]?.eyes?.[pt.type] || null, glow: GLOW[k] ? (k === 'sean' || k === 'juri' ? '255,188,40' : GLOW[k][0]) : null });   // warmer than the stage glow: it sits over an amber iris
+        if (pt.lvl >= 3) S.ov.surge(k, 1); break;
+    }
 }
 function renderChoices() {   // the writer's choices show on the last line of the reply (and at the end of the script)
     const list = S.meta?.choices || []; const last = S.page === S.pages.length - 1;
@@ -1047,8 +1080,9 @@ $('#opt-voice').setAttribute('aria-pressed', String(S.voice)); $('#opt-voice svg
 $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dataset.camera = S.camera ? 'on' : 'off';
 history.replaceState({ cur: -1, page: 0 }, '');
 try { S.rig = localStorage.getItem('vnp_rig') === '0' ? null : createRig($('#frame'), $('#cast')); } catch { S.rig = null; }
+try { S.ov = createOverlay($('#frame'), $('#cast'), { colorOf: (k) => ROSTER[k]?.[1], labelOf: (k) => ROSTER[k]?.[0] }); } catch { S.ov = null; }
 if (S.rig) $('#frame').classList.add('rig'); $('#opt-rig').setAttribute('aria-pressed', String(!!S.rig));
 Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-window.vnp = { S, setMode, renderScript, show, eyecatch, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor, keyOf, spriteFor, stageCast, avatarHtml, analyzeBeat };   // extras.mjs and the phone-emulation probe drive the player through this
+window.vnp = { S, setMode, renderScript, show, eyecatch, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor, keyOf, spriteFor, stageCast, avatarHtml, analyzeBeat, stageBeats };   // extras.mjs and the phone-emulation probe drive the player through this
 listen();
