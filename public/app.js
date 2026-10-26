@@ -435,8 +435,10 @@ function readyCount() { return S.pages.filter((p) => S.ready.has(pageKey(p))).le
 async function speak(page) {
     const my = ++S.playKey; stopAudio(); clearTimeout(S.autoTimer);
     if (!page) return;
-    if (!S.voice || !S.cast) { if (S.auto) S.autoTimer = setTimeout(nextPage, Math.min(9000, 1500 + plain(page.text).length * 45)); return; }
-    const next = S.pages[S.page + 1]; if (next) fetchAudio(next).catch(() => {});
+    // your own message: only what Sean says (in quotes) is voiced; the action around it is read, not narrated (VN-FX never read the user's input aloud)
+    const silent = (pg) => S.messages[S.cur]?.is_user && pg.kind !== 'say';
+    if (!S.voice || !S.cast || silent(page)) { if (S.auto) S.autoTimer = setTimeout(nextPage, Math.min(9000, 1500 + plain(page.text).length * 45)); return; }
+    const next = S.pages[S.page + 1]; if (next && !silent(next)) fetchAudio(next).catch(() => {});
     let url; try { url = await fetchAudio(page); } catch { if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 1500 + plain(page.text).length * 45); return; }
     if (my !== S.playKey) return;
     const a = S.mix ? mixAudio() : new Audio(); a.src = url; S.audio = a;
