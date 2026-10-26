@@ -1,0 +1,44 @@
+/* The dock: translucent emoji launchers on the left edge of the frame (DESIGN.md "check1") */
+#dock { position: absolute; left: 8px; top: 36%; z-index: 6; display: flex; flex-direction: column; gap: 6px; transition: transform .35s var(--ease), opacity .35s var(--ease); }
+#dock .dock-btn { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .14); background: rgba(8, 11, 18, .42); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; opacity: .72; display: grid; place-items: center; padding: 0; transition: opacity .2s, transform .2s; }
+#dock .dock-btn span { font-size: 17px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8)); }
+#dock .dock-btn:active { transform: scale(.92); opacity: 1; }
+#dock .dock-badge { position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #040b14; font: 700 9.5px/15px var(--caps); letter-spacing: .04em; text-align: center; box-shadow: 0 0 0 2px rgba(8, 11, 18, .9); }
+#dock-tab { position: absolute; left: -8px; top: -2px; width: 14px; height: calc(100% + 4px); border: 0; border-radius: 0 8px 8px 0; background: rgba(127, 183, 255, .18); color: var(--accent); font: 700 12px/1 var(--caps); padding: 0; opacity: 0; pointer-events: none; }
+#dock.idle { transform: translateX(-34px); opacity: .55; }
+#dock.idle .dock-btn { pointer-events: none; }
+#dock.idle #dock-tab { opacity: 1; pointer-events: auto; left: 34px; width: 16px; }
+#frame.dim #dock, #script:not([hidden]) ~ #dock { opacity: 0; pointer-events: none; }
+@media (min-width: 600px) { #dock { left: 12px; } #dock .dock-btn { width: 38px; height: 38px; } }
+
+/* the add-on sheets */
+.dk-card { padding: 12px 14px; margin: 8px 0; border-radius: 14px; background: rgba(14, 19, 30, .65); border: 1px solid var(--seam); color: var(--fg2); font-size: 14.5px; line-height: 1.45; }
+.dk-card p { margin: 5px 0; }
+.dk-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dk-head b { font-family: var(--caps); font-size: 15px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--fg); }
+.dk-head button { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; padding: 0; font-size: 13px; }
+.dk-tag { font: 600 11px/1 var(--caps); letter-spacing: .14em; text-transform: uppercase; font-style: normal; color: var(--mute); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--seam); }
+.dk-tag.hot { color: #fbbf24; border-color: rgba(251, 191, 36, .45); }
+.dk-tag.ok { color: #34d399; border-color: rgba(52, 211, 153, .45); }
+.dk-move { color: var(--fg); font-size: 15px; }
+.dk-row b { display: inline-block; width: 22px; }
+.dk-danger { color: #fb7185 !important; border-color: rgba(251, 113, 133, .45) !important; }
+.dk-inner.live { border-color: rgba(127, 183, 255, .45); }
+.dk-eps { display: grid; gap: 6px; margin: 6px 0 10px; }
+.dk-ep { display: flex; gap: 10px; align-items: baseline; width: 100%; height: auto; padding: 9px 12px; border-radius: 12px; text-align: left; }
+.dk-ep b { font-family: var(--caps); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+.dk-ep span { color: var(--fg2); font-size: 14px; }
+.dk-day { margin: 10px 0 4px; }
+.dk-day > i { display: block; font: 700 12px/1 var(--caps); letter-spacing: .18em; text-transform: uppercase; color: var(--accent); margin: 8px 0 6px; font-style: normal; }
+.dk-ms { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; padding: 8px 10px; margin: 4px 0; border-radius: 12px; background: rgba(14, 19, 30, .55); border: 1px solid var(--seam); font-size: 14px; }
+.dk-ms b { font-family: var(--caps); letter-spacing: .1em; text-transform: uppercase; color: var(--fg); font-size: 12.5px; padding-top: 2px; }
+.dk-ms span { color: var(--fg2); }
+.dk-ms em { font-style: normal; color: var(--mute); font-size: 12px; }
+.dk-ms button { width: 26px; height: 26px; border-radius: 50%; padding: 0; font-size: 12px; }
+.dk-clock { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--seam); }
+.dk-clock span { color: var(--fg2); }
+.dk-step { display: flex; align-items: center; gap: 10px; }
+.dk-step b { font-family: var(--caps); font-size: 20px; letter-spacing: .1em; text-transform: uppercase; color: var(--fg); min-width: 82px; text-align: center; }
+.dk-step button { width: 36px; height: 36px; border-radius: 50%; padding: 0; font-size: 18px; }
+#inj-sev { height: 40px; } #inj-sev button { flex: 1; }
+.dk-card .ex-actions { margin-top: 8px; }

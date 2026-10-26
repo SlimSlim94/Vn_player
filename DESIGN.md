@@ -262,6 +262,10 @@ Load-bearing on top of the contract above: `.actor[data-key][data-look][data-rea
 
 **Away from the phone** (same day): the text pipeline moved to `public/parse.mjs` (shared by `app.js` and the server, so page splits and voice keys agree). `voices.mjs` renders every line of a new reply or take through Breeze on the PC the moment it lands (`afterEvent` in `server.js`, three lanes) and caches it in `voices/` (700 files, oldest out); the phone fetches `POST /api/voice {who, kind, text}` instead of calling Breeze, so a closed app loses nothing. SSE `voices` events (`started | progress {done, failed, total} | ready`) drive the "voices n / m" status; `GET /api/voices/status`, `POST /api/voices/prerender` (re-run for the last reply). `push.mjs` holds VAPID keys and subscriptions in `push.json`; `GET /api/push/key`, `POST /api/push/subscribe {subscription, prefs: {reply, voices}}`, `/api/push/unsubscribe`, `/api/push/test`; `sw.js` shows the notice only when no player window is visible and focuses or opens the app on tap. Push needs a secure origin: the server also listens on https 8443 when `certs/tailscale.crt` + `.key` exist (`tailscale cert … seanieboom.tail909428.ts.net`); the phone then uses `https://seanieboom.tail909428.ts.net:8443/`. Menu: `<h3>Away from the phone</h3>` with `#opt-notify`, `#opt-notify-voices`, `#opt-notify-test`, `#notify-note`; prefs in `localStorage.vnp_notify`.
 
+**Guided moves and navigation** (same day): `POST /api/guided {kind: response|regen|continue, text, member}` runs Guided Generations' moves in the engine without its popups (`engine.guided`: the extension's own prompt, role and depth from its settings as an ephemeral `/inject`, then `/trigger` for the member, the regenerate button, or `/continue`). Quick sheet entry "Guide the writer" opens `#guide-form` (`#guide-text`, `#guide-who` filled from `S.members` with the only unmuted member preselected, buttons `[data-guided]`). Next at the end of a reply steps into the following reply; `#btn-latest` (created in `renderBar` on `#scrub-row`) shows whenever the player is behind the last message. Menu "Play over music" is `#opt-mix` (`localStorage.vnp_mix`).
+
+**Play feedback round** (same day): sprites are placed by the face (`renderCast` sets `--sw`, `--top`, `--fy` per actor: the eye line sits at 40–42% of the frame whatever the deck height; the sheet is zoomed 1.14 / .94 / .8 of the frame width for 1 / 2 / 3 actors; `.actor` spans the frame and the `.sprite` square takes `--top`). Takes: `takeStep(dir)` moves between existing takes at once (a `swiped` event shows the take in play mode, no voice hand-off); the ›› button on the last take asks "Write a new take?" through `#confirm`; a stage flick never writes. `#voices-pct` (created on `#scrub-row`) shows the PC's `voices` progress for the latest reply and turns amber with "tap to retry" after 75 s of silence. `#btn-del` deletes only the last message (`/del 1`). `#btn-send.busy` is the spinner-and-stop state while the writer works (`setBusy`).
+
 ---
 
 ### Cast Nexus (`#sheet-rel` 3D Orbital Telemetry & Docked Bond Inspector — Idea #5B Refined)
@@ -333,7 +337,52 @@ Every coordinate in the 3D constellation has semantic meaning derived from `api(
 - **Fit the phone.** `#nx-stage` 360px + lenses + a full inspector overflows an 87vh sheet on a 915px phone once the keyboard or the address bar is up: make `#nx-inspect` collapsible (header row always visible, meters/quote/footer fold) and let `#nx-stage` shrink to 300px when the sheet is under 760px tall.
 - **Where it lives.** The sheet is built by `extras.mjs` at runtime, so this work edits `extras.mjs` and `extras.css` (not only `index.html` / `style.css` / `app.js`); keep the ids in section 4, keep `window.vnp.avatarHtml` for faces, and keep the bridge calls (`api('relations')`, `api('codex', name)`) as the only data path. The numbers are purely visual unless VN-FX's "Tell the AI the current relationship read" option is on, so the inspector must not claim they drive the story.
 
-#### 4. Preserving the Engine & Probe Contract
+#### 4. Preserving the Engine & Probe Contract (Cast Nexus)
 - Keep `#sheet-rel`, `#rel-title`, `#rel-main`, `#rel-update`, `#rel-note`, `#rel-list`, `#rel-links`, and `#rel-codex` intact in DOM.
 - Insert `#rel-nexus` inside `#rel-main` above `#rel-list`. When any lens other than `☰ List` is active, `#rel-nexus` is visible and `#rel-list` / `#rel-links` are collapsed (`hidden`); clicking `☰ List` hides `#rel-nexus` and shows `#rel-list` / `#rel-links`.
 - All `[data-codex="<Name>"]` buttons (both in `.nx-codex-btn` and `.ex-rel` cards) trigger the existing `#sheet-rel` click delegate to open `showCodex(name)`.
+
+---
+
+## check1 — the add-on dock and its screens (2026-10-26)
+
+The player's add-ons each have their own screen, reached from a **dock** of small translucent emoji launchers on the left edge of the frame (`public/dock.mjs`, `public/dock.css`). Every screen is built from live VN-FX data through the engine bridge (`/api/vnfx`) and every control writes back, so nothing on them is static text. Argon: restyle freely inside the rules below; the ids, `data-*` hooks and bridge calls are the contract.
+
+### The dock (`#dock`)
+- A vertical column of 34px round buttons (`.dock-btn[data-tool]`, emoji inside `<span>`, a count in `.dock-badge`), left 8px, top 36% of the frame, frosted (`backdrop-filter: blur(6px)`, 42% ink, 72% opacity). Six seconds after the last touch it slides to a 16px tab (`#dock.idle`, `#dock-tab`) so the stage stays clean; any touch on the frame wakes it. Hidden under Read mode and the script view.
+- Order and purpose: 💡 Plot Muse · 🕵 Offscreen (badge = unread proposals) · 🎭 Scene Moves · 💞 Bonds · 🩹 Injuries (badge = people hurt) · 📜 Chronicle · 💭 Inner thoughts (badge = notes waiting for the next reply) · 🕒 Story clock · 📱 Sean's phone · 🧠 HUD & memories (badge = memories recalled this turn).
+- Badges refresh on every `vnp:bar` (each bar render) and the offscreen poll (45 s).
+
+### 🕵 Offscreen (`#sheet-offscreen`)
+*What it is:* VN-FX's planner proposes what off-screen people do between scenes (every few replies, or on request); approved moves ride in the writer's notes until the player marks them surfaced.
+*Layout:* intro line; an "actor (optional)" input with a 🕵 propose button (`#off-actor`, `#off-go`, note `#off-note`); **Proposed · waiting for you** cards; **Approved · waiting to surface** cards. A card (`.dk-card.dk-off[data-id]`): actor in caps, a `soon`/`later` tag (`.dk-tag.hot` for soon), the move in the lead type (`.dk-move`), 🎯 why, 👁 visible sign, then actions `[data-off=approve|reroll|veto]` or `[data-off=surfaced|drop]`. Empty states say what to do.
+*Bridge:* `offscreen`, `offscreenSeen`, `offscreenPropose(actor)`, `offscreenAct(id, act)`.
+
+### 📜 Chronicle (`#sheet-chronicle`)
+*What it is:* the episode cards and the milestone journal ("first time …" moments the writer is reminded of).
+*Layout:* **Episodes** as tappable rows (`.dk-ep[data-i]`: `Ep n` in caps + title; tapping jumps the stage there); **Milestones** grouped by story day, newest day first (`.dk-day > i` day label; `.dk-ms[data-id]` = who · text · `flashback` / `yours` tags · ✕ `[data-ms-del]`); **Add a milestone** (`#ms-form`: who select + text).
+*Bridge:* `milestones`, `milestoneAdd(who, text)`, `milestoneRemove(id)`. Days come from VN-FX's clock, not from the writer's text.
+
+### 💭 Inner thoughts (`#sheet-inner`)
+*What it is:* private directions for one character's next thoughts; the side model sharpens the wording; the writer sees it once.
+*Layout:* cards newest first (`.dk-card.dk-inner[data-id]`, `.live` while unused): who, a `next reply` (hot) or `used in #n` tag, the sharpened text, "you wrote: …" underneath when it differs, ✕ `[data-inner-del]`; then **Queue the thought** (`#inner-form`: who select without Sean + text; runs `/think who: text`).
+*Bridge:* `innerRemove(id)`; the queue itself arrives with `state.story.inner`.
+
+### 🕒 Story clock (`#sheet-clock`)
+*What it is:* VN-FX's day counter, told to the writer before every reply.
+*Layout:* two rows (`.dk-clock`): "This scene is **Day n**" with − / + (`[data-clock=today]`), "The next scene starts **Day n**" with − / + (`[data-clock=next]`, a time skip); a line when a skip is pending; the writer's own HUD line for comparison; a flashback note when the last reply is one. The top bar's day (`#day`) is corrected from this clock and taps open a quick prompt (extras.mjs `dayBar`).
+*Bridge:* `clock`, `clockSetToday(day)`, `clockSetNext(day)`.
+
+### 🩹 Injuries (`#sheet-injuries`)
+*What it is:* the continuity sentry's record. Manual only (VN-FX `sentryManual` is on): the prose never adds injuries; the writer is told the list before every reply.
+*Layout:* current injuries as cards (`.dk-card.dk-inj[data-key][data-part]`: who, `left arm · serious` tag (hot at level 3), the sentry's description, your note; actions **Heal a bit** / **Healed** `[data-heal=n]`), "Nobody is hurt." when empty; **Record an injury** (`#injury-form`: who select, severity segment `#inj-sev` light/real/serious, one plain-words field `#inj-note`; the body part and side are read from the words: wrist→arm, ankle→leg, "left"…).
+*Bridge:* `injuries(mesId)`, `injuryParts`, `injuryKey`, `injuryName`, `injuryRecord(entries, mesId)`.
+
+### Existing screens the dock also opens
+💡 `#sheet-muse` (Plot Muse: horizon/count/focus, idea cards with Use/Pin, the pinned list), 🎭 `#sheet-moves` (Scene Moves), 💞 `#sheet-rel` (Bonds: the list today; the Cast Nexus above is the planned 3D view, not built yet), 📱 `#sheet-phone`, 🧠 `#sheet-hud` (now only the writer's HUD fields, the peek and the memories recalled this turn).
+
+### Rules for restyling
+- Keep the sheet ids, the `data-*` attributes and the form ids above; the handlers in `dock.mjs` bind to them. New looks go in `dock.css` (and `extras.css` for the older sheets).
+- The dock must stay reachable with one thumb on a phone and must not cover the speaking character's face: left edge only, never over `#sub`.
+- A screen opens with its data already loaded or a one-line "Loading…"; every action re-renders from the bridge, never from local guesses.
+- Badges are counts of things that need the player (unread proposals, live thoughts, people hurt, memories recalled); do not badge decoration.

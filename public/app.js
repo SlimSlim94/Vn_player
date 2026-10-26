@@ -731,10 +731,7 @@ function renderHud() {
     const st = S.story || {}; let extra = '';
     const section = (title, arr, fmt) => { const list = (Array.isArray(arr) ? arr : (arr && typeof arr === 'object' ? Object.values(arr).flat() : [])).filter((x) => x && (typeof x === 'object' || (typeof x === 'string' && x.length > 3))); if (!list.length) return; extra += `<h3>${title}</h3>` + list.slice(-12).map((x) => `<div class="item">${fmt(x)}</div>`).join(''); };
     // injuries: the current state is drawn by extras.mjs (with heal controls), not the sentry's history
-    section('Inner thoughts queued', (st.inner || []).filter((x) => !x.used), (x) => `<b>${esc(x.who || '')}</b>${esc(x.text || x.raw || '')}`);
-    section('Minds', st.minds, (x) => typeof x === 'string' ? esc(x) : `<b>${esc(x.who || x.name || '')}</b>${esc(x.text || x.note || x.mind || JSON.stringify(x))}`);
-    section('Milestones', (st.milestones?.list || []).filter((x) => x && typeof x === 'object'), (x) => `<b>${esc(x.who || '—')}</b>${esc(x.text || '')}${x.day ? ` <i>day ${esc(x.day)}${x.flashback ? ' · flashback' : ''}</i>` : ''}`);
-    section('Offscreen', st.offscreen, (x) => typeof x === 'string' ? esc(x) : `<b>${esc(x.who || '')}</b>${esc(x.text || x.move || x.note || JSON.stringify(x))}`);
+    // milestones, inner thoughts and offscreen moves have their own sheets on the dock (dock.mjs)
     $('#story-extra').innerHTML = extra;
 }
 function renderLog() {

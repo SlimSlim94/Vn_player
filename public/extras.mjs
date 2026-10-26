@@ -154,7 +154,7 @@ async function showCodex(name) {
 
 // ---- injuries editor (in the HUD sheet) and the phone's replies / memory ----
 document.addEventListener('vnp:sheet', async (e) => {
-    if (e.detail === '#sheet-hud') await injuriesPanel();
+    // injuries live on the dock now (dock.mjs → #sheet-injuries)
     if (e.detail === '#sheet-phone') augmentPhone();
 });
 let parts = null;
