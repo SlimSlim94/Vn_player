@@ -2149,7 +2149,7 @@ button.wide:hover {
 #cast { overflow: hidden; }
 #cast[data-n] .actor, .actor { top: 0; bottom: 0; height: auto; width: var(--sw, 74%); }
 .actor .sprite { top: var(--top, 10%); bottom: auto; width: 100%; max-height: none; }
-.actor .actor-badge { top: calc(var(--top, 10%) + var(--sw, 300px) * var(--fy, .2) - 58px); }
+.actor .actor-badge { top: max(4px, calc(var(--top, 10%) + var(--sw, 300px) * var(--head, .05) - 30px)); }   /* just above the hair (the sheet's measured top edge) */
 
 /* send spins and becomes Stop while the writer works */
 #btn-send.busy { position: relative; color: transparent; }

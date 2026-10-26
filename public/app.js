@@ -298,6 +298,14 @@ function seedStage(i) {   // who stood on the stage when the previous reply ende
     }
     return [];
 }
+// where the sheet's drawing starts (the top of the hair), measured once per image on a small canvas: the badges hang just above it
+const HEAD = new Map();
+function headOf(src, cb) {
+    if (HEAD.has(src)) { const v = HEAD.get(src); if (v != null) cb(v); return; }
+    HEAD.set(src, null); const im = new Image(); im.decoding = 'async';
+    im.onload = () => { try { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let row = 64; for (let y = 0; y < 64 && row === 64; y++) for (let xx = 0; xx < 64; xx++) if (d[(y * 64 + xx) * 4 + 3] > 40) { row = y; break; } const v = row / 64; HEAD.set(src, v); cb(v); } catch { HEAD.set(src, .05); cb(.05); } };
+    im.onerror = () => { HEAD.set(src, .05); cb(.05); }; im.src = src;
+}
 function setFace(holder, src) {   // crossfade the expression: the new face loads under, then swaps on top
     const [top, under] = [holder.querySelector('img:not(.under)'), holder.querySelector('img.under')];
     if (!top) { const img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; img.src = src; holder.appendChild(img); const u = document.createElement('img'); u.className = 'under'; u.alt = ''; holder.appendChild(u); return; }
@@ -332,7 +340,7 @@ function renderCast() {
     // below it, and the sheet is zoomed so a character fills the frame (lower body behind the deck, as a VN stages it)
     const fw = $('#frame').clientWidth, fh = $('#frame').clientHeight; const z = { 1: 1.14, 2: .94, 3: .8 }[want.length] || .8;
     const sw = Math.round(Math.min(fw * z, fh * 1.08)); const eyeAt = fh * (want.length === 1 ? .40 : .42);
-    for (const w of want) { const a = [...el.children].find((x) => x.dataset.key === w.key); if (!a) continue; const f = faceOf(w.sprite); a.style.setProperty('--sw', `${sw}px`); a.style.setProperty('--fy', String(f.y)); a.style.setProperty('--top', `${Math.round(eyeAt - f.y * sw)}px`); }
+    for (const w of want) { const a = [...el.children].find((x) => x.dataset.key === w.key); if (!a) continue; const f = faceOf(w.sprite); a.style.setProperty('--sw', `${sw}px`); a.style.setProperty('--fy', String(f.y)); a.style.setProperty('--top', `${Math.round(eyeAt - f.y * sw)}px`); if (!a.style.getPropertyValue('--head')) a.style.setProperty('--head', String(Math.max(0, f.y - .2))); headOf(w.sprite.src, (h) => a.style.setProperty('--head', String(h))); }
     // the camera leans toward the speaker's side
     const sp = want.find((w) => w.speaking); $('#frame').dataset.cam = sp ? (sp.x < 45 ? 'left' : sp.x > 55 ? 'right' : 'center') : 'center';
     $('#sub').style.bottom = '';
