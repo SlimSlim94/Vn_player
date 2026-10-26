@@ -2,6 +2,7 @@
 // owns the phone screen: the frame (background plate + cast + subtitle + effects), the script (the whole reply, rolling in
 // while it streams, readable whole), the eyecatch between replies, the bars (HUD, transport, input) and the sheets over them.
 import { outfitState } from './outfits.mjs';
+import { createRig } from './rig.mjs';
 
 const $ = (s) => document.querySelector(s);
 const BREEZE = `http://${location.hostname}:8004`;
@@ -12,7 +13,7 @@ const S = {
     voice: true, auto: false, camera: true, generating: false, audio: null, playKey: 0, cache: new Map(), ready: new Set(), prefetching: null, played: new Set(),
     lastTouch: 0, autoTimer: 0, sceneCache: new Map(), attach: null, streamFetched: new Set(),
     mindWho: null, mindOpen: true, twEnd: 0,
-    vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [],   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
+    vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [], rig: null, rigDmg: {},   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
 };
 
 // ---------- text ----------
@@ -270,10 +271,10 @@ function actPoseFor(key, idx, pages = S.pages, meta = S.meta) {
 function spriteFor(key, idx = S.page, pages = S.pages, meta = S.meta) {   // one character's picture for a page
     if (!hasSet(key)) return null;
     const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = look === 'classic' ? 'classic_act' : 'act';
-    if (act && INDEX()[`${key}@${actLook}`]?.emos?.[act]) { const e = INDEX()[`${key}@${actLook}`]; const stem = e.emos[act]; return { key, look: actLook, stem, src: bigUrl(key, actLook, stem), eyes: e.eyes?.[stem] || [] }; }
+    if (act && INDEX()[`${key}@${actLook}`]?.emos?.[act]) { const e = INDEX()[`${key}@${actLook}`]; const stem = e.emos[act]; return { key, look: actLook, stem, src: bigUrl(key, actLook, stem), eyes: e.eyes?.[stem] || [], est: !!e.est?.[stem] }; }
     const entry = entryOf(key, look); const stem = stemOf(entry, exprAt(key, idx, pages, meta)); if (!stem) return null;
     const used = entry === INDEX()[key] ? null : look;
-    return { key, look: used, stem, src: bigUrl(key, used, stem), eyes: entry.eyes?.[stem] || [] };
+    return { key, look: used, stem, src: bigUrl(key, used, stem), eyes: entry.eyes?.[stem] || [], est: !!entry.est?.[stem] };
 }
 function faceOf(sp) {   // where the face is on the sheet: the eye pair, else the character's average over its stems
     const e = sp?.eyes || []; const mid = (v) => ({ x: (v[0][0] + v[1][0]) / 2, y: (v[0][1] + v[1][1]) / 2, fd: Math.max(.04, Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1])) });
@@ -442,6 +443,8 @@ function renderCast() {
     // the camera leans toward the speaker's side
     const sp = want.find((w) => w.speaking); $('#frame').dataset.cam = sp ? (sp.x < 45 ? 'left' : sp.x > 55 ? 'right' : 'center') : 'center';
     $('#sub').style.bottom = '';
+    if (S.rig) S.rig.update(want.map((w) => ({ key: w.key, sprite: w.sprite, speaking: w.speaking, react: [...$('#cast').children].find((a) => a.dataset.key === w.key)?.dataset.react, flash: damageOf(w.key) > (S.rigDmg?.[w.key] || 0) })));
+    S.rigDmg = Object.fromEntries(want.map((w) => [w.key, damageOf(w.key)]));
 }
 // the weather the writer sets (<weather type="rain"/>) stays over the frame for the rest of the reply
 function renderWeather() {
@@ -544,11 +547,11 @@ async function speak(page) {
     let url; try { url = await fetchAudio(page); } catch { if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 1500 + plain(page.text).length * 45); return; }
     if (my !== S.playKey) return;
     const a = new Audio(url); S.audio = a;
-    $('#sub').classList.add('voicing');
-    a.onended = () => { $('#sub').classList.remove('voicing'); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
-    a.play().catch(() => { $('#sub').classList.remove('voicing'); });
+    $('#sub').classList.add('voicing'); S.rig?.talking(true);
+    a.onended = () => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
+    a.play().catch(() => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); });
 }
-function stopAudio() { $('#sub')?.classList.remove('voicing'); if (S.audio) { S.audio.pause(); S.audio = null; } }
+function stopAudio() { $('#sub')?.classList.remove('voicing'); S.rig?.talking(false); if (S.audio) { S.audio.pause(); S.audio = null; } }
 
 // ---------- modes & rendering ----------
 function setMode(mode) {
@@ -959,6 +962,8 @@ $('#input').addEventListener('input', function () { this.style.height = 'auto'; 
 $('#input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#btn-send').click(); });
 $('#opt-voice').onclick = () => { S.voice = !S.voice; $('#opt-voice').setAttribute('aria-pressed', String(S.voice)); $('#opt-voice svg use').setAttribute('href', S.voice ? '#i-voice' : '#i-mute'); if (!S.voice) stopAudio(); try { localStorage.setItem('vnp_voice', S.voice ? '1' : '0'); } catch { /* ignore */ } };
 $('#opt-camera').onclick = () => { S.camera = !S.camera; $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dataset.camera = S.camera ? 'on' : 'off'; try { localStorage.setItem('vnp_camera', S.camera ? '1' : '0'); } catch { /* ignore */ } };
+$('#opt-rig').onclick = () => { const on = !(S.rig?.on); if (!S.rig) { try { S.rig = createRig($('#frame'), $('#cast')); } catch { S.rig = null; } if (!S.rig) { $('#menu-note').textContent = 'WebGL is not available on this device.'; return; } renderCast(); }
+    S.rig.on = on; S.rig.canvas.hidden = !on; $('#frame').classList.toggle('rig', on); $('#opt-rig').setAttribute('aria-pressed', String(on)); try { localStorage.setItem('vnp_rig', on ? '1' : '0'); } catch { /* ignore */ } };
 $('#opt-continue').onclick = () => { closeSheets(); slash('/continue'); };
 $('#opt-edit-last').onclick = () => { for (let k = S.messages.length - 1; k >= 0; k--) if (!S.messages[k].is_user) { openEdit(k); return; } };
 $('#opt-phone').onclick = () => openPhone();
@@ -1041,6 +1046,8 @@ try { S.voice = localStorage.getItem('vnp_voice') !== '0'; S.camera = localStora
 $('#opt-voice').setAttribute('aria-pressed', String(S.voice)); $('#opt-voice svg use').setAttribute('href', S.voice ? '#i-voice' : '#i-mute');
 $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dataset.camera = S.camera ? 'on' : 'off';
 history.replaceState({ cur: -1, page: 0 }, '');
+try { S.rig = localStorage.getItem('vnp_rig') === '0' ? null : createRig($('#frame'), $('#cast')); } catch { S.rig = null; }
+if (S.rig) $('#frame').classList.add('rig'); $('#opt-rig').setAttribute('aria-pressed', String(!!S.rig));
 Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 window.vnp = { S, setMode, renderScript, show, eyecatch, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor, keyOf, spriteFor, stageCast, avatarHtml, analyzeBeat };   // extras.mjs and the phone-emulation probe drive the player through this
