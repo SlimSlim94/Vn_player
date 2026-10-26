@@ -1,0 +1,171 @@
+// The ENGINE: a headless SillyTavern tab driven with Playwright. Everything the story needs from ST (prompt
+// assembly, lorebooks, Qvink / Memory Books / VectFox, VN-FX's repair + injections, swipes, saving) keeps running
+// in that tab; the player only talks to this wrapper.
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import YAML from 'yaml';
+
+const SAVE_ROUTES = /\/api\/(?:chats\/(?:group\/)?save|settings\/save|worldinfo\/edit)/;
+
+export class Engine {
+    constructor({ st, url, groupId, groupName = '', readonly = false, onEvent = () => {} }) {
+        Object.assign(this, { st, url, groupId, groupName, readonly, onEvent, page: null, browser: null, ready: false, busy: false });
+    }
+
+    async start() {
+        const cfg = YAML.parse(fs.readFileSync(`${this.st}/config.yaml`, 'utf8'));
+        const creds = cfg.basicAuthMode ? { username: String(cfg.basicAuthUser.username), password: String(cfg.basicAuthUser.password) } : undefined;
+        this.browser = await chromium.launch({ channel: 'chrome', headless: true });
+        const context = await this.browser.newContext({ httpCredentials: creds, ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 } });
+        // VN-FX reads this flag and keeps only its engine duties (no voices, stage or effects in this tab)
+        await context.addInitScript(() => { try { localStorage.setItem('vnfx_engine', '1'); } catch { /* ignore */ } });
+        this.page = await context.newPage();
+        this.page.on('pageerror', (e) => this.onEvent({ type: 'pageerror', text: String(e.message).slice(0, 300) }));
+        this.page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) this.onEvent({ type: 'console', text: m.text().slice(0, 300) }); });
+        if (this.readonly) await this.page.route(SAVE_ROUTES, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+        await this.page.exposeFunction('vnpEvent', (ev) => this.onEvent(ev));
+        await this.page.goto(this.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        await this.page.waitForSelector('#rm_print_characters_block .character_select, #rm_print_characters_block .group_select', { state: 'attached', timeout: 90000 });
+        await this.page.waitForTimeout(2500);
+        await this.installListeners();
+        await this.selectGroup();
+        this.ready = true;
+        this.onEvent({ type: 'engine', state: 'ready' });
+    }
+
+    async installListeners() {
+        await this.page.evaluate(() => {
+            const ctx = SillyTavern.getContext();
+            const { eventSource: es, eventTypes: et } = ctx;
+            const send = (ev) => { try { window.vnpEvent(ev); } catch { /* ignore */ } };
+            es.on(et.GENERATION_STARTED, (type) => send({ type: 'generation', state: 'started', kind: type }));
+            es.on(et.STREAM_TOKEN_RECEIVED, (text) => send({ type: 'stream', text: String(text ?? '') }));
+            es.on(et.MESSAGE_RECEIVED, (id) => send({ type: 'message', state: 'received', id }));
+            es.on(et.CHARACTER_MESSAGE_RENDERED, (id) => send({ type: 'message', state: 'rendered', id }));
+            es.on(et.USER_MESSAGE_RENDERED, (id) => send({ type: 'message', state: 'user', id }));
+            es.on(et.GENERATION_ENDED, () => send({ type: 'generation', state: 'ended' }));
+            es.on(et.GENERATION_STOPPED, () => send({ type: 'generation', state: 'stopped' }));
+            es.on(et.MESSAGE_SWIPED, (id) => send({ type: 'message', state: 'swiped', id }));
+            es.on(et.MESSAGE_DELETED, () => send({ type: 'message', state: 'deleted' }));
+            es.on(et.CHAT_CHANGED, () => send({ type: 'chat', state: 'changed' }));
+        });
+    }
+
+    async selectGroup() {
+        if (!this.groupId) return;
+        const clicked = await this.page.evaluate((s) => { const el = document.querySelector(s); if (!el) return false; el.click(); return true; }, `.group_select[grid="${this.groupId}"]`);
+        if (!clicked) {   // the list is lazy on a fresh load: open the group by name through ST's own command
+            const name = this.groupName || (await this.page.evaluate((id) => SillyTavern.getContext().groups?.find((g) => g.id === id)?.name, this.groupId));
+            if (!name) throw new Error(`group ${this.groupId} unknown to ST`);
+            await this.page.evaluate(async (n) => { const ctx = SillyTavern.getContext(); await ctx.executeSlashCommandsWithOptions(`/go ${n}`); }, name);
+        }
+        await this.page.waitForFunction(() => document.querySelectorAll('#chat .mes').length > 0, null, { timeout: 60000 });
+        await this.page.waitForTimeout(1500);
+    }
+
+    /** The whole chat as the player needs it (raw message text: the player parses the VN markup itself). */
+    async state() {
+        return this.page.evaluate(() => {
+            const ctx = SillyTavern.getContext();
+            const group = ctx.groups?.find((g) => g.id === ctx.groupId);
+            const cm = ctx.extensionSettings?.connectionManager;
+            const profile = cm?.profiles?.find((p) => p.id === cm.selectedProfile)?.name ?? null;
+            return {
+                chatId: ctx.chatId, groupName: group?.name ?? ctx.name2, user: ctx.name1, profile,
+                profiles: (cm?.profiles || []).map((p) => p.name),
+                members: (group?.members || []).map((a) => ctx.characters?.find((c) => c.avatar === a)?.name).filter(Boolean),
+                cast: (group?.members || []).map((a) => ({ name: ctx.characters?.find((c) => c.avatar === a)?.name, avatar: a, muted: (group.disabled_members || []).includes(a) })).filter((c) => c.name),
+                recall: String(ctx.extensionPrompts?.['3_vectfox']?.value || ''),   // what VectFox recalled for the latest turn
+                // VN-FX's bookkeeping (the engine tab keeps it current): episodes, inner-thought notes, injuries, minds, milestones, offscreen moves
+                story: (() => { const md = ctx.chatMetadata || {}; const pick = (k) => md[k] ?? null; return { episodes: pick('vnfx_episodes')?.list ?? null, inner: pick('vnfx_inner')?.list ?? null, injuries: pick('vnfx_injuries')?.hist ?? null, minds: pick('vnfx_minds'), milestones: pick('vnfx_milestones'), offscreen: pick('vnfx_offscreen') }; })(),
+                generating: !!document.querySelector('#mes_stop:not([style*="display: none"])') && $('#mes_stop').is(':visible'),
+                messages: (ctx.chat || []).map((m, i) => ({
+                    i, is_user: !!m.is_user, is_system: !!m.is_system, name: m.name, mes: m.mes ?? '',
+                    swipe_id: m.swipe_id ?? 0, swipes: Array.isArray(m.swipes) ? m.swipes.length : 1, date: m.send_date ?? null,
+                    phone: m.extra?.vnfx_phone && (m.extra.vnfx_phone.texts?.length || m.extra.vnfx_phone.feed) ? { texts: m.extra.vnfx_phone.texts || [], feed: m.extra.vnfx_phone.feed || null, at: m.extra.vnfx_phone.at || '' } : null,
+                    image: m.extra?.image || null,
+                })),
+            };
+        });
+    }
+
+    async send(text) {
+        return this.page.evaluate((t) => {
+            const ta = document.querySelector('#send_textarea'); if (!ta) return 'no textarea';
+            ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true }));
+            document.querySelector('#send_but')?.click();
+            return 'sent';
+        }, String(text));
+    }
+
+    async swipe(dir) {
+        return this.page.evaluate((d) => { const b = document.querySelector(`.last_mes .swipe_${d === 'left' ? 'left' : 'right'}`); if (!b) return 'no swipe button'; b.click(); return 'ok'; }, dir);
+    }
+
+    async regenerate() {
+        return this.page.evaluate(() => { const b = document.querySelector('#option_regenerate'); if (!b) return 'no regenerate'; b.click(); return 'ok'; });
+    }
+
+    /** Edit any message in place (all of ST's listeners hear it, and the chat is saved). */
+    async edit(i, text) {
+        return this.page.evaluate(async ([i, text]) => {
+            const ctx = SillyTavern.getContext(); const m = ctx.chat?.[i]; if (!m) return 'no message';
+            m.mes = text; if (Array.isArray(m.swipes) && m.swipe_id != null && m.swipes[m.swipe_id] != null) m.swipes[m.swipe_id] = text;
+            await ctx.eventSource.emit(ctx.eventTypes.MESSAGE_EDITED, i); ctx.updateMessageBlock(i, m); await ctx.eventSource.emit(ctx.eventTypes.MESSAGE_UPDATED, i); await ctx.saveChat();
+            return 'ok';
+        }, [Number(i), String(text)]);
+    }
+
+    /** Attach an image (data URL) to the next message the way ST's own paperclip does. */
+    async attach(dataUrl, name = 'image.png') {
+        return this.page.evaluate(async ([dataUrl, name]) => {
+            const input = document.querySelector('#file_form_input'); if (!input) return 'no file input';
+            const blob = await (await fetch(dataUrl)).blob(); const dt = new DataTransfer(); dt.items.add(new File([blob], name, { type: blob.type || 'image/png' }));
+            input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+            return 'attached';
+        }, [dataUrl, name]);
+    }
+
+    /** Let the writer draft the user's line: ST's /impersonate fills its own box; the text comes back and the box is cleared. */
+    async impersonate(hint = '') {
+        return this.page.evaluate(async (hint) => {
+            const ctx = SillyTavern.getContext();
+            await ctx.executeSlashCommandsWithOptions('/impersonate ' + hint);
+            const ta = document.querySelector('#send_textarea'); const text = ta?.value || '';
+            if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+            return text;
+        }, String(hint || ''));
+    }
+
+    /** Mute / unmute a group member (ST's own group edit route). */
+    async mute(name, on) {
+        return this.page.evaluate(async ([name, on]) => {
+            const ctx = SillyTavern.getContext(); const g = ctx.groups?.find((x) => x.id === ctx.groupId); if (!g) return 'no group';
+            const ch = ctx.characters?.find((c) => c.name === name && g.members.includes(c.avatar)); if (!ch) return 'no member';
+            g.disabled_members = (g.disabled_members || []).filter((a) => a !== ch.avatar); if (on) g.disabled_members.push(ch.avatar);
+            const r = await fetch('/api/groups/edit', { method: 'POST', headers: ctx.getRequestHeaders(), body: JSON.stringify(g) });
+            return r.ok ? 'ok' : 'save failed ' + r.status;
+        }, [String(name), !!on]);
+    }
+
+    /** A whitelisted slash command run by ST itself (profile switch, continue, delete, inner-thought notes, force a speaker). */
+    async slash(cmd) {
+        const c = String(cmd || '').trim();
+        if (!/^\/(profile|continue|del|swipes-swipe|impersonate|think|trigger)\b/.test(c)) return 'refused';
+        return this.page.evaluate(async (x) => { const r = await SillyTavern.getContext().executeSlashCommandsWithOptions(x); return r?.pipe ?? 'ok'; }, c);
+    }
+
+    /** VN-FX's bridge in the engine tab (window.vnfxApi): Plot Muse, Scene Moves, relations, injuries, the phone. */
+    async api(fn, args = []) {
+        return this.page.evaluate(async ([fn, args]) => {
+            const f = window.vnfxApi?.[fn]; if (!f) return { error: `no api ${fn}` };
+            try { return { result: await f(...(Array.isArray(args) ? args : [])) }; } catch (e) { return { error: String(e?.message || e) }; }
+        }, [String(fn), args]);
+    }
+
+    async stop() {
+        return this.page.evaluate(() => { document.querySelector('#mes_stop')?.click(); return 'ok'; });
+    }
+
+    async close() { try { await this.browser?.close(); } catch { /* ignore */ } }
+}

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>VN Player</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden aria-hidden="true">
+  <symbol id="i-read" viewBox="0 0 24 24"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11v16H5.5A2.5 2.5 0 0 0 3 21zM13 3h5.5A2.5 2.5 0 0 1 21 5.5V21a2.5 2.5 0 0 0-2.5-2H13z"/></symbol>
+  <symbol id="i-hud" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M7 9h10M7 12.5h7M7 16h5"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><path d="M9 5v4M15 10v4M7 15v4"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-take-prev" viewBox="0 0 24 24"><path d="M12 5l-7 7 7 7M19 5l-7 7 7 7"/></symbol>
+  <symbol id="i-take-next" viewBox="0 0 24 24"><path d="M12 5l7 7-7 7M5 5l7 7-7 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+  <symbol id="i-regen" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9l5 6M21 9l-5 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2 2 0 0 0-4-4L4 16z"/><path d="M13 7l4 4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 16l5-5 4 4 3-3 4 4"/><circle cx="16" cy="9" r="1.5"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+</svg>
+
+<header id="bar-top">
+  <div id="row-a"><span id="day">Loading</span>
+  <div id="topbtns">
+    <button id="btn-recall" class="chip" hidden aria-label="Memories recalled this turn"></button>
+    <button id="btn-phone" class="chip" hidden aria-label="Sean's phone"><svg><use href="#i-phone"/></svg><span></span></button>
+    <button id="btn-read" aria-label="Read the whole reply" aria-pressed="false"><svg><use href="#i-read"/></svg></button>
+    <button id="btn-hud" aria-label="HUD"><svg><use href="#i-hud"/></svg></button>
+    <button id="btn-log" aria-label="Story log"><svg><use href="#i-log"/></svg></button>
+    <button id="btn-menu" aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
+  </div></div>
+  <b id="where">the episode</b>
+</header>
+
+<main id="frame" aria-label="Scene">
+  <div class="plate" id="plate-a"></div>
+  <div class="plate" id="plate-b"></div>
+  <div id="cast"></div>
+  <div id="fx"></div>
+  <div id="nowplaying" hidden><svg><use href="#i-note"/></svg><span></span></div>
+  <div id="sub"><div id="sub-who"></div><div id="sub-line"></div><div id="choices" hidden></div></div>
+  <div id="eyecatch" hidden><div id="ec-title"></div><div class="rule"></div><div id="ec-sub"></div></div>
+  <section id="script" hidden aria-label="The whole reply">
+    <div id="script-text"></div>
+    <div id="script-choices" hidden></div>
+    <div id="script-foot"><button id="btn-resume"><svg><use href="#i-play"/></svg><span>Play from the top</span></button></div>
+  </section>
+  <div id="status" hidden></div>
+</main>
+
+<footer id="bar-bot">
+  <div id="scrub-row"><span id="pageno"></span><span id="take" aria-live="polite"></span></div>
+  <div id="scrub" role="progressbar" aria-label="Position in the reply"><i id="scrub-fill"></i></div>
+  <div id="transport">
+    <button id="btn-regen" class="danger" aria-label="Regenerate the reply"><svg><use href="#i-regen"/></svg></button>
+    <div class="group">
+      <button id="btn-take-prev" aria-label="Previous take"><svg><use href="#i-take-prev"/></svg></button>
+      <button id="btn-take-next" aria-label="Next take"><svg><use href="#i-take-next"/></svg></button>
+    </div>
+    <div class="group">
+      <button id="btn-prev" aria-label="Previous line"><svg><use href="#i-prev"/></svg></button>
+      <button id="btn-auto" aria-label="Auto play" aria-pressed="false"><svg><use href="#i-play"/></svg></button>
+      <button id="btn-next" aria-label="Next line"><svg><use href="#i-next"/></svg></button>
+      <button id="btn-stop" aria-label="Stop" hidden><svg><use href="#i-stop"/></svg></button>
+    </div>
+    <button id="btn-del" class="danger" aria-label="Delete the last exchange"><svg><use href="#i-trash"/></svg></button>
+  </div>
+  <div id="attach-row" hidden><img id="attach-thumb" alt=""><span id="attach-name"></span><button id="attach-clear" aria-label="Remove the image"><svg><use href="#i-close"/></svg></button></div>
+  <div id="row-input">
+    <button id="btn-quick" aria-label="Quick inputs"><svg><use href="#i-plus"/></svg></button>
+    <textarea id="input" rows="1" placeholder="Sean does, says…" aria-label="Your line"></textarea>
+    <button id="btn-send" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+  </div>
+  <div id="confirm" hidden><span id="confirm-text"></span><button id="confirm-yes">Yes</button><button id="confirm-no">No</button></div>
+  <input id="file-pick" type="file" accept="image/*" hidden>
+</footer>
+
+<section id="sheet-hud" class="sheet" hidden aria-label="HUD">
+  <div class="head"><b>HUD</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <dl id="hud-list"></dl>
+  <h3>Peek</h3><p id="peek-text" class="quiet"></p>
+  <h3>Recalled this turn</h3><div id="recall-text" class="quiet"></div>
+  <div id="story-extra"></div>
+</section>
+
+<section id="sheet-log" class="sheet" hidden aria-label="Story log">
+  <div class="head"><b>Story log</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div id="episodes"></div>
+  <div id="log-list"></div>
+</section>
+
+<section id="sheet-menu" class="sheet" hidden aria-label="Menu">
+  <div class="head"><b>Player</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div class="row"><span>Voices</span><button id="opt-voice" class="toggle" aria-pressed="true"><svg><use href="#i-voice"/></svg></button></div>
+  <div class="row"><span>Auto play</span><button id="opt-auto" class="toggle" aria-pressed="false"><svg><use href="#i-play"/></svg></button></div>
+  <div class="row"><span>Camera motion</span><button id="opt-camera" class="toggle" aria-pressed="true"><svg><use href="#i-image"/></svg></button></div>
+  <div class="row"><span>Reading size</span><div class="seg"><button data-size="s">A</button><button data-size="m" class="on">A</button><button data-size="l">A</button></div></div>
+  <h3>Reply</h3>
+  <div class="row"><button id="opt-continue" class="wide">Continue the last reply</button></div>
+  <div class="row"><button id="opt-edit-last" class="wide">Edit the last reply</button></div>
+  <div class="row"><button id="opt-phone" class="wide">Sean's phone</button></div>
+  <h3>Cast</h3>
+  <p class="quiet">Mute a character so the writer doesn't voice them; Speak makes them answer next.</p>
+  <div id="cast-list"></div>
+  <h3>Writer</h3>
+  <div id="profiles"></div>
+  <div class="row"><button id="opt-install" class="wide" hidden>Install on this phone</button></div>
+  <p class="quiet" id="menu-note"></p>
+</section>
+
+<section id="sheet-quick" class="sheet" hidden aria-label="Quick inputs">
+  <div class="head"><b>Your move</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div id="quick-list"></div>
+  <form id="think-form" hidden>
+    <h3>Inner thought</h3>
+    <p class="quiet">A private direction for one character's next thoughts. The side model sharpens it; the writer sees it once.</p>
+    <input id="think-who" placeholder="Who (Momo, Midnight…)" aria-label="Who">
+    <textarea id="think-note" rows="2" placeholder="What they're quietly thinking…" aria-label="Note"></textarea>
+    <div class="row"><button type="submit" class="wide">Send the thought</button></div>
+  </form>
+</section>
+
+<section id="sheet-edit" class="sheet" hidden aria-label="Edit">
+  <div class="head"><b id="edit-title">Edit</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <p class="quiet">The raw text, tags included. Saved straight into the story.</p>
+  <textarea id="edit-text" rows="12" aria-label="Message text"></textarea>
+  <div class="row"><button id="edit-save" class="wide">Save</button></div>
+</section>
+
+<section id="sheet-phone" class="sheet" hidden aria-label="Sean's phone">
+  <div class="head"><b>Sean's phone</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div id="phone-body"></div>
+</section>
+
+<script type="module" src="app.js"></script>
+<script type="module" src="extras.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+// VN-Reaction-FX: one outfit state per character, shared by the SillyTavern sprites and the Godot stage (notes §23).
+//
+// The story decides what people wear. The latest explicit cue for a character anywhere in the chat wins and sticks
+// until the story changes it ("still in his costume" keeps the costume at home; "changed into a hoodie" is casual
+// until a later cue). A cue only expires when the story clearly moves to a new day. Where there is no cue at all,
+// the place decides: home means casual, anywhere else the character's main set (hero). Manual pins in the
+// settings (outfitPins, plus the older userOutfit / momoOutfit) override the detector per character.
+//
+//   outfitState({ chat, upto, place, settings }) -> { sean: 'hero'|'casual'|'vigilante'|'gown'|'sleep', momo: ..., ... }
+//
+// Outfits: hero (the main sprite set: costume for Sean, pro gear for Mirko/Midnight, the normal sprites for Momo and
+// Juri), casual, vigilante (Sean's masked look, Momo's matching black-and-purple), gown (hospital), sleep (pyjamas).
+
+export const OUTFITS = ['hero', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless', 'classic'];   // shirtless: Sean only; classic: Momo's original red costume (2026-10-18)
+// who is tracked: the roster key, how the prose names them, and which outfits they own art for
+const GENDER = { sean: 'm', juri: 'm', momo: 'f', mirko: 'f', midnight: 'f' };
+export const TRACKED = {
+    sean: { who: /\b(?:Sean|Boom|Kasura)\b/i, has: ['hero', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless'] },
+    momo: { who: /\b(?:Momo|Yaoyorozu|Creati)\b/i, has: ['hero', 'classic', 'casual', 'vigilante', 'gown', 'sleep'] },
+    mirko: { who: /\b(?:Mirko|Rumi|Usagiyama)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
+    midnight: { who: /\b(?:Midnight|Nemuri|Kayama)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
+    juri: { who: /\b(?:Juri|Violet-Two|Violet Two)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
+};
+// the cues, most specific first; each regex runs over one paragraph and the match nearest after a name wins
+const CUES = [
+    ['vigilante', /\b(?:skull[- ]?mask|pulls? (?:up |on )?(?:his|her|the) (?:hood|mask)|vigilante (?:gear|outfit|clothes|suit|costume)|masked up|mask on|(?:matching|black[- ]and[- ]purple) (?:outfit|gear|costume|suit)|(?:outfit|gear|costume|suit) (?:that )?match(?:es|ing) (?:his|Sean['’]s|Boom['’]s)|star armband)\b/i],
+    ['gown', /\b(?:hospital gown|paper gown|patient gown|(?:in|into|wearing) (?:a|the|his|her) gown|gowned)\b/i],
+    ['sleep', /\b(?:pajamas|pyjamas|pjs|nightgown|nightshirt|sleep(?:wear| clothes| shirt| pants)|(?:changed|changes|dressed) for bed|(?:boxers|shorts) and (?:a |an )?(?:t-shirt|tee|tank)|bed clothes)\b/i],
+    ['shirtless', /\b(?:shirtless|bare[- ]chest(?:ed)?|(?:takes?|took|pulls?|pulled|strips?|stripped|peels?|peeled) (?:off )?his (?:shirt|tee|t-shirt|hoodie)(?: off)?)\b/i],
+    ['casual', /\b(?:(?:black|dark|grey|gray|navy|charcoal|business|tailored|three-piece|pant|plain|borrowed) suit|suit jacket|blazer|sweater|cardigan|blouse|button[- ](?:down|up) shirt|dress shirt|slacks|sundress|(?:a|her|the|navy|black|red|white|summer|cocktail|evening) dress|kimono|yukata|turtleneck|hoodie|bomber|sweats|sweatpants|sweatshirt|t-shirt|tee shirt|tee|tank top|jeans|joggers|track pants|flannel|civvies|street clothes|plain clothes|casual (?:clothes|wear)|off[- ]duty clothes|(?:changes?|changed|changing) (?:clothes|into (?!(?:his|her|the) (?:costume|gear|uniform|suit)))|out of (?:his|her|the) (?:costume|mask|gear|uniform|suit|leotard)|mask off|hood off|(?:costume|mask|gear) (?:comes|came) off)\b/i],
+    ['hero', /\b(?:hero (?:costume|gear|suit|outfit)|(?:his|her) costume|suits? up|suited up|costume on|in (?:full )?costume|(?:red|hero) leotard|(?:school|U\.?A\.?) uniform|in uniform|(?:his|her|the) (?:cape|gi) (?:on|back on)|back in (?:his|her) (?:costume|gear)|hadn['’]t changed|still (?:in|wearing) (?:his|her|the) (?:costume|gear|uniform|suit))\b/i],
+];
+// the story moves to another day: cues before this point stop being "the same scene"
+const NEW_DAY = /\b(?:the (?:next|following) (?:morning|day)|next morning|the morning after|(?:two|three|several|a few|\d+) days? later|that morning|dawn (?:broke|came)|sunrise)\b/i;
+// hypotheticals, plans and memories are not cues ("she might as well wear my hoodie", "he'll change later"); a plain
+// "later" or "after" is not one ("After practice, Momo changed into a hoodie" is a real change of clothes)
+const SENT_BREAKS = ['. ', '? ', '! ', '." ', '?" ', '!" ', '.” ', '?” ', '!” ', '</say>'];
+const OFF_WORD = /\b(?:if|unless|would|could|should|might|will|won't|going to|gonna|plans? to|wants? to|needs? to|about to|used to|had worn|imagin\w*|remember\w*|dream\w*|wish\w*)\b|'(?:ll|d)\b/i;
+
+// the story's day, from a scene tag's time ("Wednesday, 10:17 PM", "Day 12, 23:40", a date) or the HUD "when:" line
+const DAY_RE = /\b((?:mon|tues|wednes|thurs|fri|satur|sun)day|day \d+|\d{4}-\d{2}-\d{2}|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2})\b/i;
+// the story's clock from the latest scene tag, as an hour 0-23 (null when none): a clock that jumps back by more than
+// six hours (11:54 PM -> 7:10 AM) is the next day even when the tag names no weekday
+export function hourOf(mes) {
+    const t = String(mes || '');
+    const tag = [...t.matchAll(/<scene\b[^>]*\btime\s*=\s*"([^"]*)"/gi)].pop();
+    if (!tag) return null;
+    const m = tag[1].match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+    if (m) return (Number(m[1]) % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0);
+    const m24 = tag[1].match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
+    return m24 ? Number(m24[1]) : null;
+}
+export function dayOf(mes) {
+    const t = String(mes || '');
+    const tags = [...t.matchAll(/<scene\b[^>]*\btime\s*=\s*"([^"]*)"/gi)].map(x => x[1]);
+    const hud = t.match(/<hud>[\s\S]*?\b(?:when|time)\s*[:：]\s*(.+?)\s*$/im);
+    for (const src of [...tags.reverse(), hud ? hud[1] : '']) { const d = src.match(DAY_RE); if (d) return d[1].toLowerCase(); }
+    return '';
+}
+let cache = { key: '', state: null, cues: null };
+
+function paragraphs(mes) { return String(mes || '').replace(/<hud>[\s\S]*?<\/hud>/gi, '').split(/\n\s*\n/); }
+
+// the last explicit cue per character, scanning the whole chat (swipes and deletes stay correct)
+export function scanCues(chat, upto) {
+    const found = {};         // key -> { outfit, at: [mesIdx, para], text }
+    let carry = null;         // a paragraph about one person carries into the next when that one names nobody
+    let day = '';             // the story's day from the scene tags: a new day retires old cues
+    let lastHour = null;
+    for (let i = 0; i <= upto && i < chat.length; i++) {
+        const m = chat[i];
+        // every message with text counts (user lines and the Narrator's replies alike; nothing is skipped by flag)
+        if (!m || typeof m.mes !== 'string' || !m.mes.trim()) continue;
+        const d = dayOf(m.mes);
+        const h = hourOf(m.mes);
+        if ((d && day && d !== day) || (h != null && lastHour != null && h < lastHour - 6)) for (const k of Object.keys(found)) found[k].stale = true;
+        if (d) day = d;
+        if (h != null) lastHour = h;
+        for (const para of paragraphs(m.mes)) {
+            // (a "next morning" in the prose is usually someone remembering; the scene tags carry the real clock)
+            const names = [];
+            for (const [k, t] of Object.entries(TRACKED)) for (const hit of para.matchAll(new RegExp(t.who.source, 'gi'))) names.push([hit.index, k]);
+            names.sort((a, b) => a[0] - b[0]);
+            const only = new Set(names.map(n => n[1])).size === 1 ? names[0][1] : null;
+            if (only) carry = only;
+            // every cue in the paragraph, in reading order: the last one about a person is what they wear now
+            const hits = [];
+            for (const [outfit, re] of CUES) for (const hit of para.matchAll(new RegExp(re.source, 'gi'))) hits.push([hit.index, outfit, hit[0]]);
+            hits.sort((a, b) => a[0] - b[0]);
+            for (const [at, outfit, text] of hits) {
+                // the sentence the cue sits in (a quoted line before it is another sentence: "I'll walk you." She stands,
+                // turtleneck... is a real turtleneck)
+                const sentStart = Math.max(0, ...SENT_BREAKS.map(b => { const i = para.lastIndexOf(b, at); return i < 0 ? 0 : i + b.length; }));
+                const before = para.slice(Math.max(sentStart, at - 40), at);
+                if (OFF_WORD.test(before)) continue;
+                // whose cue: the nearest name before it in the paragraph, else the paragraph's only subject,
+                // else the subject carried from the previous paragraph
+                let who = null;
+                // "his hospital gown" after "Mirko's lap" is Juri's, not Mirko's: the pronoun's gender filters the names
+                // the pronoun may be part of the cue itself ("his costume", "her hero costume") or sit just before it
+                const lead = text.match(/^(his|her)\b/i);
+                const pron = lead || before.slice(-14).match(/\b(his|her)\b(?![^.]*\b(his|her)\b)/i);
+                const g = pron ? (pron[1].toLowerCase() === 'his' ? 'm' : 'f') : null;
+                // the sentence's subject wins: "Juri sits between Midnight and Momo, wrapped in a hoodie" is Juri's hoodie
+                for (const [nat, k] of names) if (nat >= sentStart && nat <= sentStart + 4 && nat < at && (!g || GENDER[k] === g)) who = k;
+                if (!who) for (const [nat, k] of names) if (nat < at && (!g || GENDER[k] === g)) who = k;
+                // with a pronoun's gender known: only a name of that gender before the cue, else the carried subject if it
+                // fits, else nobody ("his costume" next to Mirko is someone else's; "the boy ... his gown" is the carried Juri)
+                if (!who && g) { const fit = [...new Set(names.filter(n => n[0] < at).map(n => n[1]))].filter(k => GENDER[k] === g); if (fit.length === 1) who = fit[0]; }
+                if (!who && g && carry && GENDER[carry] === g) who = carry;
+                if (!who && !g) who = only || (names.length ? null : carry);
+                if (!who || !TRACKED[who].has.includes(outfit)) continue;
+                found[who] = { outfit, at: i, text, stale: false, para: para.slice(Math.max(0, at - 60), at + 30).replace(/\s+/g, ' ') };
+            }
+            if (names.length && !only) carry = null;
+        }
+    }
+    return found;
+}
+
+// the place decides only when the story never said: home is casual, anywhere else the main set
+const HOME = /\b(?:common room|dorm|apartment|momo['’]?s? room|sean['’]?s? room|bedroom|kitchen|heights alliance|lounge|dining|living room)\b/i;
+const BEDS = /\b(?:hospital|icu|ward|clinic|infirmary|recovery (?:room|girl)|med bay|medical)\b/i;
+export function placeDefault(key, place) {
+    const p = String(place || '');
+    if (BEDS.test(p) && key === 'sean') return 'hero';           // a visitor; the patient gets a cue ("gown") from the prose
+    if (HOME.test(p)) return 'casual';
+    return 'hero';
+}
+
+export function pinOf(key, settings) {
+    const s = settings || {};
+    const pins = s.outfitPins || {};
+    let v = pins[key] || 'auto';
+    if (key === 'sean' && (!pins.sean || pins.sean === 'auto')) v = s.userOutfit || 'auto';
+    if (key === 'momo' && (!pins.momo || pins.momo === 'auto')) v = s.momoOutfit === 'normal' ? 'hero' : (s.momoOutfit === 'vigilante' ? 'vigilante' : 'auto');
+    return OUTFITS.includes(v) ? v : 'auto';
+}
+
+// the state for everyone tracked (and the cue behind it, for the panel)
+export function outfitState({ chat = [], upto = null, place = '', settings = null } = {}) {
+    const last = upto == null ? chat.length - 1 : Math.min(upto, chat.length - 1);
+    const key = `${last}:${String(chat[last]?.mes || '').length}:${place}`;
+    const cues = cache.key === key && cache.cues ? cache.cues : scanCues(chat, last);
+    cache = { key, cues, state: null };
+    const state = {}, why = {};
+    for (const k of Object.keys(TRACKED)) {
+        const pin = pinOf(k, settings);
+        if (pin !== 'auto') { state[k] = pin; why[k] = 'pinned'; continue; }
+        const c = cues[k];
+        if (c && !c.stale) { state[k] = c.outfit; why[k] = `"${c.text}" (#${c.at})`; continue; }
+        // a cue retired by a new day still holds while the place agrees with it (a patient stays in the gown while the
+        // scene is still a hospital; a hoodie stays while still at home)
+        if (c && c.stale) {
+            const home = HOME.test(place), beds = BEDS.test(place);
+            const keep = (c.outfit === 'gown' && beds) || (c.outfit === 'casual' && home) || (c.outfit === 'sleep' && (home || beds)) || ((c.outfit === 'hero' || c.outfit === 'vigilante') && !home && !beds);
+            if (keep) { state[k] = c.outfit; why[k] = `"${c.text}" (#${c.at}, earlier day, place agrees)`; continue; }
+        }
+        state[k] = placeDefault(k, place);
+        why[k] = c?.stale ? `new day after "${c.text}" → ${place ? 'place' : 'default'}` : (place ? `place: ${place}` : 'default');
+        // a stale cue of the same kind the place would give anyway keeps its wording
+    }
+    // Momo's hero look is her ORIGINAL red costume (user 2026-10-18: "for now I'd like all sprites to be her original")
+    // until she becomes Sean's partner and gets a new outfit: then settings.momoHeroLook = 'partner' brings back the
+    // black-and-purple hero set. The matching vigilante outfit stays its own cue either way.
+    if (state.momo === 'hero' && settings?.momoHeroLook !== 'partner') state.momo = 'classic';
+    return { state, why };
+}
+
+// a one-line readout for the settings panel / console
+export function describe(st) { return Object.entries(st.state).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v}`).join(' · '); }

@@ -1,0 +1,5 @@
+ANSWER: {"optionId":"model-pick","steer":"","html":".impeccable/decision/pick.html","comp":".impeccable/mocks/decision/pick.png","buildPath":"code","buildPathFlipped":false}
+CHOSEN COMP: the decision comp at that path is compositional option one. On a comp-led build pass it to build-phase start as --decision-comp <that path>, and the comp round adds two variations beside it where it stands; on a code-led build it returns at the finish review as the critique reference. Never regenerate it from scratch.
+CHOSEN SKETCH: the HTML sketch at that path is the composition the user picked. Build the real surface to match its arrangement, palette, type and density, lifting markup where it fits; it is a fixed first-viewport thumbnail, so the build owes the responsive page, the content below the fold and every state it skipped. The finish review audits the build against it.
+BUILD PATH: code (the round’s recorded default). Code-led: no comp is owed; a comp that already rendered rides at the finish review as the critique reference, and the ambition lives in the direction contract.
+wait-exit=0

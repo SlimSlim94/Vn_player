@@ -1,0 +1,101 @@
+// VN Player server: serves the phone player and bridges it to the headless SillyTavern engine (engine.mjs).
+//   node server.js            (READONLY=1 blocks chat/settings saves in the engine tab: tests while ST is open elsewhere)
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Engine } from './engine.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.VNP_PORT) || 8010;
+const ST = process.env.VNP_ST || 'C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging';
+const ST_URL = process.env.VNP_ST_URL || 'http://127.0.0.1:8000/';
+const GROUP = process.env.VNP_GROUP || '1792128267185';   // "Rajin Boom"
+const READONLY = process.env.READONLY === '1';
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+
+const clients = new Set();           // SSE connections
+const recent = [];                   // last events, replayed to a client that connects mid-reply
+function broadcast(ev) {
+    const line = `data: ${JSON.stringify({ t: Date.now(), ...ev })}\n\n`;
+    if (ev.type !== 'stream') console.log('[engine]', JSON.stringify(ev).slice(0, 160));
+    recent.push(line); if (recent.length > 50) recent.shift();
+    for (const res of clients) { try { res.write(line); } catch { clients.delete(res); } }
+}
+
+// ---- ST assets: backgrounds and sprites are read straight from ST's data folder (index) and proxied with ST's basic auth (files) ----
+import YAML from 'yaml';
+const DATA = `${ST}/data/default-user`;
+const stCfg = YAML.parse(fs.readFileSync(`${ST}/config.yaml`, 'utf8'));
+const stAuth = stCfg.basicAuthMode ? 'Basic ' + Buffer.from(`${stCfg.basicAuthUser.username}:${stCfg.basicAuthUser.password}`).toString('base64') : null;
+let assetsCache = null;
+function assets() {
+    if (assetsCache && Date.now() - assetsCache.at < 60000) return assetsCache.data;
+    const backgrounds = fs.readdirSync(`${DATA}/backgrounds`).filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
+    const sprites = {};
+    for (const d of fs.readdirSync(`${DATA}/characters`, { withFileTypes: true })) {
+        if (!d.isDirectory()) continue;
+        const files = fs.readdirSync(`${DATA}/characters/${d.name}`).filter((f) => /\.(webp|png|gif)$/i.test(f));
+        if (files.length) sprites[d.name] = files;
+    }
+    let bg = {};
+    try { bg = JSON.parse(fs.readFileSync(`${DATA}/settings.json`, 'utf8')).extension_settings?.vn_scene_backgrounds || {}; } catch { /* no map */ }
+    const data = { backgrounds, bgMap: bg.generated || {}, bgAliases: bg.aliases || '', sprites };
+    assetsCache = { at: Date.now(), data }; return data;
+}
+function proxySt(req, res, p) {
+    if (!/^\/(backgrounds|characters|user)\//.test(p) || p.includes('..')) { res.writeHead(404); return res.end(); }
+    const u = new URL(p, ST_URL);
+    const up = http.request({ host: u.hostname, port: u.port, path: u.pathname, method: 'GET', headers: { ...(stAuth ? { Authorization: stAuth } : {}), 'If-None-Match': req.headers['if-none-match'] || '' } }, (r) => {
+        res.writeHead(r.statusCode, { 'Content-Type': r.headers['content-type'] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400', ...(r.headers.etag ? { ETag: r.headers.etag } : {}) });
+        r.pipe(res);
+    });
+    up.on('error', () => { res.writeHead(502); res.end(); }); up.end();
+}
+
+const engine = new Engine({ st: ST, url: ST_URL, groupId: GROUP, groupName: process.env.VNP_GROUP_NAME || 'Rajin Boom', readonly: READONLY, onEvent: broadcast });
+fs.writeFileSync(path.join(HERE, 'server.pid'), String(process.pid));
+
+const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(obj)); };
+const body = (req) => new Promise((resolve) => { let d = ''; req.on('data', (c) => { d += c; if (d.length > 12e6) req.destroy(); }); req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch { resolve({}); } }); });
+
+const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    try {
+        if (url.pathname === '/api/events') {
+            res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' });
+            res.write(`data: ${JSON.stringify({ type: 'hello', ready: engine.ready, readonly: READONLY })}\n\n`);
+            for (const line of recent) res.write(line);
+            clients.add(res); req.on('close', () => clients.delete(res));
+            return;
+        }
+        if (url.pathname === '/api/health') return json(res, 200, { ok: true, ready: engine.ready, readonly: READONLY, clients: clients.size });
+        if (!engine.ready && url.pathname.startsWith('/api/')) return json(res, 503, { error: 'engine starting' });
+        if (url.pathname === '/api/state') return json(res, 200, await engine.state());
+        if (req.method === 'POST' && url.pathname === '/api/send') { const b = await body(req); if (!String(b.text || '').trim()) return json(res, 400, { error: 'empty' }); return json(res, 200, { result: await engine.send(b.text) }); }
+        if (req.method === 'POST' && url.pathname === '/api/swipe') { const b = await body(req); return json(res, 200, { result: await engine.swipe(b.dir) }); }
+        if (req.method === 'POST' && url.pathname === '/api/regenerate') return json(res, 200, { result: await engine.regenerate() });
+        if (req.method === 'POST' && url.pathname === '/api/stop') return json(res, 200, { result: await engine.stop() });
+        if (req.method === 'POST' && url.pathname === '/api/edit') { const b = await body(req); return json(res, 200, { result: await engine.edit(b.i, b.text) }); }
+        if (req.method === 'POST' && url.pathname === '/api/attach') { const b = await body(req); if (!/^data:image\//.test(String(b.dataUrl || ''))) return json(res, 400, { error: 'image data URL only' }); return json(res, 200, { result: await engine.attach(b.dataUrl, b.name) }); }
+        if (req.method === 'POST' && url.pathname === '/api/impersonate') { const b = await body(req); return json(res, 200, { text: await engine.impersonate(b.hint) }); }
+        if (req.method === 'POST' && url.pathname === '/api/mute') { const b = await body(req); return json(res, 200, { result: await engine.mute(b.name, b.on) }); }
+        if (req.method === 'POST' && url.pathname === '/api/vnfx') { const b = await body(req); if (!/^[a-zA-Z]+$/.test(String(b.fn || ''))) return json(res, 400, { error: 'fn' }); return json(res, 200, await engine.api(b.fn, b.args || [])); }
+        if (req.method === 'POST' && url.pathname === '/api/slash') { const b = await body(req); return json(res, 200, { result: await engine.slash(b.cmd) }); }
+        if (url.pathname === '/api/assets') return json(res, 200, assets());
+        if (url.pathname.startsWith('/st/')) return proxySt(req, res, url.pathname.slice(3));
+        // static player
+        let p = url.pathname === '/' ? '/index.html' : url.pathname;
+        if (p === '/cast.json') p = '/../cast.json';
+        const file = path.normalize(path.join(HERE, 'public', p));
+        if (!file.startsWith(path.join(HERE)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('not found'); }
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+        fs.createReadStream(file).pipe(res);
+    } catch (err) {
+        console.error(err); json(res, 500, { error: String(err.message || err) });
+    }
+});
+
+server.listen(PORT, '0.0.0.0', () => console.log(`vn-player on http://0.0.0.0:${PORT}${READONLY ? ' (READONLY engine)' : ''}`));
+engine.start().catch((err) => { console.error('engine failed:', err); broadcast({ type: 'engine', state: 'failed', text: String(err.message || err) }); });
+process.on('SIGINT', async () => { await engine.close(); process.exit(0); });

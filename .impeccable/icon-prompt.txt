@@ -1,0 +1,1 @@
+Drawn with Pillow (tools: python PIL ImageDraw), not generated: a letterboxed frame in the player's own motif — true-black bars top and bottom, a light-grey frame outline, one disc-blue (#7fb7ff) hairline rule under the frame, on #06070a. Source: the icon block in the build session, 2026-10-25.

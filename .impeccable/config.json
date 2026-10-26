@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-10-26T01:44:22.073Z",
+        "reason": "attach-thumb img is hidden until the user attaches an image; src is set at runtime from the picked file (builder decision)"
+      }
+    ]
+  }
+}
