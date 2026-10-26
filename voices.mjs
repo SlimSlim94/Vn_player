@@ -33,7 +33,9 @@ export function render(page) {
     const key = keyOf(page.who, page.text); const hit = cachedFile(key); if (hit) return Promise.resolve(hit);
     if (inflight.has(key)) return inflight.get(key);
     const job = (async () => {
-        const text = plain(page.text); if (!text) throw new Error('empty');
+        let text = plain(page.text); if (!text) throw new Error('empty');
+        // a "NOW PLAYING" radio card (an FX block: FM 89.4 · NOW PLAYING / WHAT I'VE DONE / LINKIN PARK) is read as a sentence, not a station number
+        if (page.kind === 'callout' && /now\s+playing/i.test(text)) { const rows = String(page.text).split(' || ').map((r) => plain(r)).filter(Boolean); const k = rows.findIndex((r) => /now\s+playing/i.test(r)); const after = (rows[k].split(/now\s+playing/i)[1] || '').replace(/^[\s:·\-–—]+/, ''); const rest = [after, ...rows.slice(k + 1)].filter(Boolean); const tc = (t) => /[a-z]/.test(t) ? t : t.toLowerCase().replace(/(^|[\s(\-/"“])([a-z])/g, (m, p, c) => p + c.toUpperCase()).replace(/\bi\b/g, 'I'); if (rest[0]) text = `The radio plays ${tc(rest[0])}${rest[1] ? ' by ' + tc(rest[1]) : ''}.`; }
         const v = voiceFor(page.who);
         let r = null;
         if (v.canon === 'Sean' && page.kind === 'say' && words(text) >= 3) {   // Sean's lines are sung when the library knows them

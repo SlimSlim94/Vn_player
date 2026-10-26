@@ -14,7 +14,7 @@ const S = {
     voice: true, auto: false, camera: true, generating: false, audio: null, playKey: 0, cache: new Map(), ready: new Set(), prefetching: null, played: new Set(),
     lastTouch: 0, autoTimer: 0, sceneCache: new Map(), attach: null, streamFetched: new Set(),
     mindWho: null, mindOpen: true, twEnd: 0,
-    vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [], rig: null, rigDmg: {}, ov: null, portN: null,   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
+    vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [], rig: null, rigDmg: {}, ov: null, portN: null, mix: true,   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
 };
 
 import { esc, extractCues, inline, twWrap, plain, attr, words, titleCase, SONG, parse as parseText, parseUser, hudFields } from './parse.mjs';
@@ -432,10 +432,36 @@ async function speak(page) {
     const next = S.pages[S.page + 1]; if (next) fetchAudio(next).catch(() => {});
     let url; try { url = await fetchAudio(page); } catch { if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 1500 + plain(page.text).length * 45); return; }
     if (my !== S.playKey) return;
-    const a = new Audio(url); S.audio = a;
+    const a = S.mix ? mixAudio() : new Audio(); a.src = url; S.audio = a;
     $('#sub').classList.add('voicing'); S.rig?.talking(true);
-    a.onended = () => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
-    a.play().catch(() => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); });
+    const done = () => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
+    a.onended = done; a.onerror = done;
+    Promise.resolve(a.play()).catch(() => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); });
+}
+let mixCtx = null;
+function mixContext() {
+    if (mixCtx) return mixCtx; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* not supported */ }
+    mixCtx = new AC(); const unlock = () => { if (mixCtx.state !== 'running') mixCtx.resume().catch(() => {}); };
+    document.addEventListener('pointerdown', unlock, { capture: true, passive: true }); return mixCtx;
+}
+function mixAudio() {   // a drop-in for the <audio> calls below: src, play, pause, onended, onerror
+    const a = { src: '', onended: null, onerror: null, node: null, el: null, gen: 0 };
+    a.pause = () => { a.gen++; try { a.node?.stop(); } catch { /* already stopped */ } a.node = null; a.el?.pause(); };
+    a.play = async () => {
+        a.pause(); const g = a.gen, ctx = mixContext();
+        try {
+            if (!ctx) throw new Error('no Web Audio');
+            if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 300))]);
+            if (ctx.state !== 'running') throw new Error('Web Audio locked');
+            const buf = await ctx.decodeAudioData(await (await fetch(a.src)).arrayBuffer()); if (g !== a.gen) return;
+            const n = ctx.createBufferSource(); n.buffer = buf; n.connect(ctx.destination); n.onended = () => { if (a.node === n) { a.node = null; a.onended?.(); } }; a.node = n; n.start();
+        } catch {
+            if (g !== a.gen) return;
+            a.el ||= new Audio(); a.el.onended = () => a.onended?.(); a.el.onerror = () => a.onerror?.(); a.el.src = a.src; return a.el.play();
+        }
+    };
+    return a;
 }
 function stopAudio() { $('#sub')?.classList.remove('voicing'); S.rig?.talking(false); if (S.audio) { S.audio.pause(); S.audio = null; } }
 
@@ -878,6 +904,7 @@ $('#btn-send').onclick = async () => {
 $('#input').addEventListener('input', function () { this.style.height = 'auto'; this.style.height = Math.min(120, this.scrollHeight) + 'px'; });
 $('#input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#btn-send').click(); });
 $('#opt-voice').onclick = () => { S.voice = !S.voice; $('#opt-voice').setAttribute('aria-pressed', String(S.voice)); $('#opt-voice svg use').setAttribute('href', S.voice ? '#i-voice' : '#i-mute'); if (!S.voice) stopAudio(); try { localStorage.setItem('vnp_voice', S.voice ? '1' : '0'); } catch { /* ignore */ } };
+$('#opt-mix').onclick = () => { S.mix = !S.mix; $('#opt-mix').setAttribute('aria-pressed', String(S.mix)); try { localStorage.setItem('vnp_mix', S.mix ? '1' : '0'); } catch { /* ignore */ } };
 $('#opt-camera').onclick = () => { S.camera = !S.camera; $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dataset.camera = S.camera ? 'on' : 'off'; try { localStorage.setItem('vnp_camera', S.camera ? '1' : '0'); } catch { /* ignore */ } };
 $('#opt-rig').onclick = () => { const on = !(S.rig?.on); if (!S.rig) { try { S.rig = createRig($('#frame'), $('#cast')); } catch { S.rig = null; } if (!S.rig) { $('#menu-note').textContent = 'WebGL is not available on this device.'; return; } renderCast(); }
     S.rig.on = on; S.rig.canvas.hidden = !on; $('#frame').classList.toggle('rig', on); $('#opt-rig').setAttribute('aria-pressed', String(on)); try { localStorage.setItem('vnp_rig', on ? '1' : '0'); } catch { /* ignore */ } };
@@ -986,7 +1013,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 $('#opt-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#opt-install').hidden = true; };
 
 // ---------- boot ----------
-try { S.voice = localStorage.getItem('vnp_voice') !== '0'; S.camera = localStorage.getItem('vnp_camera') !== '0'; const sz = localStorage.getItem('vnp_size'); if (sz) { document.documentElement.dataset.size = sz; document.querySelectorAll('.seg [data-size]').forEach((x) => x.classList.toggle('on', x.dataset.size === sz)); } } catch { /* ignore */ }
+try { S.voice = localStorage.getItem('vnp_voice') !== '0'; S.camera = localStorage.getItem('vnp_camera') !== '0'; S.mix = localStorage.getItem('vnp_mix') !== '0'; $('#opt-mix').setAttribute('aria-pressed', String(S.mix)); const sz = localStorage.getItem('vnp_size'); if (sz) { document.documentElement.dataset.size = sz; document.querySelectorAll('.seg [data-size]').forEach((x) => x.classList.toggle('on', x.dataset.size === sz)); } } catch { /* ignore */ }
 $('#opt-voice').setAttribute('aria-pressed', String(S.voice)); $('#opt-voice svg use').setAttribute('href', S.voice ? '#i-voice' : '#i-mute');
 $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dataset.camera = S.camera ? 'on' : 'off';
 history.replaceState({ cur: -1, page: 0 }, '');
