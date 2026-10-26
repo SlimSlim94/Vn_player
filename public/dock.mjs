@@ -1,6 +1,7 @@
 // The dock (2026-10-26): a row of translucent launchers at the top of the frame, one per add-on, each
 // opening its own sheet with real controls (approve, veto, remove, heal, add) instead of static text. The sheets talk to
 // VN-FX through the engine bridge (/api/vnfx), so what you do here is what the writer is told. Design notes: DESIGN.md "check1".
+import { outfitState } from './outfits.mjs';
 const $ = (s) => document.querySelector(s);
 const V = () => window.vnp;
 const esc = (t) => String(t ?? '').replace(/\{\{user\}\}/g, () => (window.vnp?.S?.user || 'Sean')).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -187,13 +188,31 @@ async function renderInjuries() {
     body.innerHTML = `<p class="quiet">Only what you record here counts; the writer is told this list before every reply until it heals.</p>${cards ? `<div class="dk-tools"><button type="button" class="dk-danger" data-heal-all>✔ Heal everyone</button></div>` : ''}${cards || '<p class="quiet dk-empty ok">✔ All clear — nobody is currently hurt.</p>'}
       <h3>Record an injury</h3><form id="injury-form"><div class="ex-grid dk-inj-grid"><select id="inj-who" aria-label="Who">${castNames().map((x) => `<option>${esc(x)}</option>`).join('')}</select>
       <div class="seg ex-seg" id="inj-sev"><button type="button" data-lvl="1">light</button><button type="button" data-lvl="2" class="on">real</button><button type="button" data-lvl="3">serious</button></div></div>
-      <input id="inj-note" placeholder="What happened (e.g. twisted his left ankle on the drop)" aria-label="What happened"><div class="row"><button type="submit" class="wide ex-cta">🩹 Record Injury</button></div><p class="quiet ex-note" id="inj-note-out" hidden></p></form>`;
+      <input id="inj-note" placeholder="What happened (e.g. twisted his left ankle on the drop)" aria-label="What happened"><div class="row"><button type="submit" class="wide ex-cta">🩹 Record Injury</button></div><p class="quiet ex-note" id="inj-note-out" hidden></p></form>
+      <h3>Wardrobe</h3><p class="quiet">What everyone wears on stage. Auto follows the story; a pick holds from this reply until the story next dresses them.</p><div id="wardrobe">${wardrobeHtml()}</div>`;
+    $('#wardrobe').onchange = async (ev) => { const sel = ev.target.closest('select[data-outfit]'); if (!sel) return; sel.disabled = true;
+        try { await api('outfitPin', sel.dataset.outfit, sel.value, V().S.cur); await V().refresh(); V().show(V().S.cur, V().S.page, { push: false }); $('#wardrobe').innerHTML = wardrobeHtml(); V().status(sel.value === 'auto' ? 'outfit: back to the story' : 'outfit pinned'); setTimeout(() => V().status(''), 2000); }
+        catch (err) { sel.disabled = false; V().status('outfit: ' + err.message); } };
     $('#inj-sev').onclick = (ev) => { const b = ev.target.closest('[data-lvl]'); if (!b) return; $('#inj-sev').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
     $('#injury-form').onsubmit = async (ev) => { ev.preventDefault(); const text = $('#inj-note').value.trim(); if (!text) { $('#inj-note').focus(); return; } const lvl = Number($('#inj-sev .on')?.dataset.lvl || 2);
         try { const key = await api('injuryKey', $('#inj-who').value); if (!key) throw new Error('unknown character'); await api('injuryRecord', [{ key, part: partOf(text), lvl, side: sideOf(text), note: text }], id); await V().refresh(); await renderInjuries(); } catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); } };
 }
+// ---- Wardrobe: the looks each character has sheets for (VN-FX pixel/big index: key@look), Auto or a pin ----
+const LOOK_LABEL = { hero: 'Hero gear', classic: 'Original hero costume (red)', casual: 'Casual', vigilante: 'Vigilante', shirtless: 'Shirtless', sleep: 'Sleepwear', gown: 'Hospital gown' };
+const looksOf = (key) => { const big = V().S.assets?.big || {}; if (!big[key]) return []; const looks = ['hero']; for (const k of Object.keys(big)) { const [c, l] = k.split('@'); if (c === key && l && !/^(?:classic_)?(?:act|dmg\d)$/.test(l)) looks.push(l); } return looks; };
+function wardrobeHtml() {
+    const S = V().S; let o = { state: {}, why: {} }; try { o = outfitState({ chat: S.messages, upto: S.cur, place: S.scene?.label || '', settings: S.vnfx }) || o; } catch { /* none */ }
+    const auto = (() => { try { return outfitState({ chat: S.messages, upto: S.cur, place: S.scene?.label || '', settings: { ...(S.vnfx || {}), outfitPins: {}, userOutfit: 'auto', momoOutfit: 'auto' } })?.state || {}; } catch { return {}; } })();
+    const keys = Object.keys(o.state || {}).filter((k) => looksOf(k).length > 1);
+    if (!keys.length) return '<p class="quiet dk-empty">No outfit sets on this stage.</p>';
+    return keys.map((k) => { const name = V().canon(k); const cur = o.state[k]; const pinned = /^pinned/.test(o.why?.[k] || ''); const looks = looksOf(k).filter((l) => !(k === 'momo' && l === 'hero' && S.vnfx?.momoHeroLook !== 'partner'));
+        const label = (l) => k === 'momo' && l === 'hero' ? 'Partner gear' : k === 'momo' && l === 'vigilante' ? 'Partner gear (black & purple)' : LOOK_LABEL[l] || l;
+        return `<div class="dk-card dk-wear" style="--dk-c:${dkColor(name)}"><div class="dk-head">${dkAva(name)}<b>${esc(name)}</b><i class="dk-tag${pinned ? ' hot' : ''}">${pinned ? 'pinned' : 'auto'}</i></div>
+          <p class="quiet">${pinned ? `Held as ${esc(label(cur))} until the story dresses ${esc(name)} again.` : `The story says ${esc(label(cur))}${o.why?.[k] && o.why[k] !== 'default' ? ` (${esc(o.why[k])})` : ''}.`}</p>
+          <select data-outfit="${k}" aria-label="${esc(name)}'s outfit"><option value="auto"${pinned ? '' : ' selected'}>Auto · ${esc(label(auto[k] || cur))}</option>${looks.map((l) => `<option value="${l}"${pinned && cur === l ? ' selected' : ''}>${esc(label(l))}</option>`).join('')}</select></div>`; }).join('');
+}
 function buildInjuries() {
-    document.body.insertAdjacentHTML('beforeend', `<section id="sheet-injuries" class="sheet" hidden aria-label="Injuries"><div class="head"><b>Injuries</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="inj-body"></div></section>`);
+    document.body.insertAdjacentHTML('beforeend', `<section id="sheet-injuries" class="sheet" hidden aria-label="Injuries and outfits"><div class="head"><b>Injuries &amp; outfits</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="inj-body"></div></section>`);
     $('#sheet-injuries').addEventListener('click', async (e) => {
         if (e.target.closest('[data-heal-all]')) { try { const cur = await api('injuries', lastReply()) || {}; const entries = []; for (const [key, byPart] of Object.entries(cur)) for (const part of Object.keys(byPart)) entries.push({ key, part, lvl: 0, note: 'healed (player)' }); if (entries.length) await api('injuryRecord', entries, lastReply()); await V().refresh(); await renderInjuries(); } catch (err) { V().status('injury: ' + err.message); } return; }
         const b = e.target.closest('[data-heal]'); if (!b) return; const card = b.closest('.dk-inj'); try { await api('injuryRecord', [{ key: card.dataset.key, part: card.dataset.part, lvl: Number(b.dataset.heal), note: Number(b.dataset.heal) ? 'healing (player)' : 'healed (player)' }], lastReply()); await V().refresh(); await renderInjuries(); } catch (err) { V().status('injury: ' + err.message); } });

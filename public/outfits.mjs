@@ -28,7 +28,7 @@ const CUES = [
     ['sleep', /\b(?:pajamas|pyjamas|pjs|nightgown|nightshirt|sleep(?:wear| clothes| shirt| pants)|(?:changed|changes|dressed) for bed|(?:boxers|shorts) and (?:a |an )?(?:t-shirt|tee|tank)|bed clothes)\b/i],
     ['shirtless', /\b(?:shirtless|bare[- ]chest(?:ed)?|(?:takes?|took|pulls?|pulled|strips?|stripped|peels?|peeled) (?:off )?his (?:shirt|tee|t-shirt|hoodie)(?: off)?)\b/i],
     ['casual', /\b(?:(?:black|dark|grey|gray|navy|charcoal|business|tailored|three-piece|pant|plain|borrowed) suit|suit jacket|blazer|sweater|cardigan|blouse|button[- ](?:down|up) shirt|dress shirt|slacks|sundress|(?:a|her|the|navy|black|red|white|summer|cocktail|evening) dress|kimono|yukata|turtleneck|hoodie|bomber|sweats|sweatpants|sweatshirt|t-shirt|tee shirt|tee|tank top|jeans|joggers|track pants|flannel|civvies|street clothes|plain clothes|casual (?:clothes|wear)|off[- ]duty clothes|(?:changes?|changed|changing) (?:clothes|into (?!(?:his|her|the) (?:costume|gear|uniform|suit)))|out of (?:his|her|the) (?:costume|mask|gear|uniform|suit|leotard)|mask off|hood off|(?:costume|mask|gear) (?:comes|came) off)\b/i],
-    ['hero', /\b(?:hero (?:costume|gear|suit|outfit)|(?:his|her) costume|suits? up|suited up|costume on|in (?:full )?costume|(?:red|hero) leotard|(?:school|U\.?A\.?) uniform|in uniform|(?:his|her|the) (?:cape|gi) (?:on|back on)|back in (?:his|her) (?:costume|gear)|hadn['’]t changed|still (?:in|wearing) (?:his|her|the) (?:costume|gear|uniform|suit))\b/i],
+    ['hero', /\b(?:hero (?:costume|gear|suit|outfit)|utility belt|support (?:belt|pouches)|in (?:his|her) (?:red|hero) (?:costume|suit|gear)|(?:his|her) (?:red|hero) costume|(?:his|her) costume|suits? up|suited up|costume on|in (?:full )?costume|(?:red|hero) leotard|(?:school|U\.?A\.?) uniform|in uniform|(?:his|her|the) (?:cape|gi) (?:on|back on)|back in (?:his|her) (?:costume|gear)|hadn['’]t changed|still (?:in|wearing) (?:his|her|the) (?:costume|gear|uniform|suit))\b/i],
 ];
 // the story moves to another day: cues before this point stop being "the same scene"
 const NEW_DAY = /\b(?:the (?:next|following) (?:morning|day)|next morning|the morning after|(?:two|three|several|a few|\d+) days? later|that morning|dawn (?:broke|came)|sunrise)\b/i;
@@ -128,14 +128,18 @@ export function placeDefault(key, place) {
     return 'hero';
 }
 
+// a pin is a string (sticky: VN-FX's drawer / 👥 panel) or { look, at } from the player: it holds from reply `at` until the
+// story next dresses that character (a cue on a later reply), then the detector takes over again
 export function pinOf(key, settings) {
     const s = settings || {};
     const pins = s.outfitPins || {};
-    let v = pins[key] || 'auto';
-    if (key === 'sean' && (!pins.sean || pins.sean === 'auto')) v = s.userOutfit || 'auto';
-    if (key === 'momo' && (!pins.momo || pins.momo === 'auto')) v = s.momoOutfit === 'normal' ? 'hero' : (s.momoOutfit === 'vigilante' ? 'vigilante' : 'auto');
+    const raw = pins[key]; const look = raw && typeof raw === 'object' ? raw.look : raw; const at = raw && typeof raw === 'object' ? Number(raw.at) : null;
+    let v = look || 'auto';
+    if (key === 'sean' && (!look || look === 'auto')) v = s.userOutfit || 'auto';
+    if (key === 'momo' && (!look || look === 'auto')) v = s.momoOutfit === 'normal' ? 'hero' : (s.momoOutfit === 'vigilante' ? 'vigilante' : 'auto');
     return OUTFITS.includes(v) ? v : 'auto';
 }
+export const pinAt = (key, settings) => { const raw = settings?.outfitPins?.[key]; return raw && typeof raw === 'object' && Number.isFinite(Number(raw.at)) ? Number(raw.at) : null; };
 
 // the state for everyone tracked (and the cue behind it, for the panel)
 export function outfitState({ chat = [], upto = null, place = '', settings = null } = {}) {
@@ -145,9 +149,9 @@ export function outfitState({ chat = [], upto = null, place = '', settings = nul
     cache = { key, cues, state: null };
     const state = {}, why = {};
     for (const k of Object.keys(TRACKED)) {
-        const pin = pinOf(k, settings);
-        if (pin !== 'auto') { state[k] = pin; why[k] = 'pinned'; continue; }
+        const pin = pinOf(k, settings); const at = pinAt(k, settings);
         const c = cues[k];
+        if (pin !== 'auto' && !(at != null && c && c.at > at)) { state[k] = pin; why[k] = at != null ? `pinned (#${at})` : 'pinned'; continue; }
         if (c && !c.stale) { state[k] = c.outfit; why[k] = `"${c.text}" (#${c.at})`; continue; }
         // a cue retired by a new day still holds while the place agrees with it (a patient stays in the gown while the
         // scene is still a hospital; a hoodie stays while still at home)
