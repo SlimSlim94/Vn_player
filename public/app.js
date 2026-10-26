@@ -366,6 +366,8 @@ function renderBar() {   // day · time and the place come from the latest HUD; 
     $('#day').textContent = h?.when || 'The episode';
     updateTimeGrade((h?.when || '') + ' ' + (S.scene.label || ''));
     const m = S.messages[S.cur]; $('#take').textContent = m && !m.is_user ? (m.swipes > 1 ? `Take ${m.swipe_id + 1} / ${m.swipes}` : 'Take 1') : '';
+    let latest = $('#btn-latest'); if (!latest) { latest = document.createElement('button'); latest.id = 'btn-latest'; latest.className = 'chip'; latest.type = 'button'; latest.textContent = 'Latest ›'; latest.onclick = () => { setMode('play'); show(S.messages.length - 1, 0); }; $('#scrub-row').appendChild(latest); }
+    latest.hidden = S.cur >= S.messages.length - 1;
     const n = recallItems().length; const chip = $('#btn-recall'); chip.hidden = !n; chip.textContent = `${n} recalled`;
     const ph = m?.phone; const pc = $('#btn-phone'); pc.hidden = !ph; if (ph) pc.querySelector('span').textContent = String((ph.texts || []).filter((t) => !t.me).length || (ph.feed?.length || 0));
     // the song named in the user's latest line stays "now playing" on the frame until the next one
@@ -644,7 +646,7 @@ function renderChoices() {   // the writer's choices show on the last line of th
         el.innerHTML = list.map((c) => `<button type="button" data-choice="${esc(c)}">${esc(c)}</button>`).join('');
     }
 }
-function nextPage() { if (S.page < S.pages.length - 1) show(S.cur, S.page + 1); else if (S.auto) { S.auto = false; renderAuto(); } }
+function nextPage() { if (S.page < S.pages.length - 1) show(S.cur, S.page + 1); else if (S.cur < S.messages.length - 1) show(S.cur + 1, 0); else if (S.auto) { S.auto = false; renderAuto(); } }
 function prevPage() { if (S.page > 0) show(S.cur, S.page - 1); else if (S.cur > 0) show(S.cur - 1, 9999); }
 function sceneBannerHtml(slug, time, idxLabel = 'SCENE') {
     if (!slug) return '';
@@ -975,6 +977,7 @@ const QUICK = [
     { id: 'do', label: 'Do', desc: 'An action or a beat in plain words; the writer reproses and plays it out.', ex: 'I sit down next to her and start eating.', insert: '|' },
     { id: 'whisper', label: 'Whisper', desc: 'A quiet line: the voice plays it soft.', ex: '"Don\'t go." [soft]', insert: '"|" [soft]' },
     { id: 'shout', label: 'Shout', desc: 'A raised line: the voice plays it hot.', ex: '"MOVE!" [hot]', insert: '"|" [hot]' },
+    { id: 'guided', label: 'Guide the writer', desc: 'Direction for the next reply, a redo of the last one, or a continuation (Guided Generations). Not sent as a line.', ex: 'Have Mirko interrupt before Momo answers', form: 'guided' },
     { id: 'think', label: 'Inner thought', desc: 'A private direction for what one character is quietly thinking next (VN-FX /think).', ex: 'Momo: she liked that he said partner', form: 'think' },
     { id: 'scene', label: 'Scene direction', desc: 'Tell the writer where the scene goes, without Sean saying it.', ex: '[Scene: cut to the next morning at the gate]', insert: '[Scene: |]' },
     { id: 'song', label: 'Song', desc: 'Name a song; its lyrics reach the writer for this turn and it shows as now playing.', ex: '[[Numb - Linkin Park]]', insert: '[[| - ]]' },
@@ -984,10 +987,18 @@ const QUICK = [
     { id: 'continue', label: 'Continue the reply', desc: 'Let the writer keep going from where the last reply stopped.', ex: '', run: 'continue' },
 ];
 $('#quick-list').innerHTML = QUICK.map((q) => `<button type="button" data-quick="${q.id}"><b>${q.label}</b><span>${esc(q.desc)}</span>${q.ex ? `<i>${esc(q.ex)}</i>` : ''}</button>`).join('');
-$('#btn-quick').onclick = () => { $('#think-form').hidden = true; openSheet('#sheet-quick'); };
+$('#btn-quick').onclick = () => { $('#think-form').hidden = true; $('#guide-form').hidden = true; openSheet('#sheet-quick'); };
+$('#guide-form').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-guided]'); if (!b) return; const text = $('#guide-text').value.trim(); if (!text) { $('#guide-text').focus(); return; }
+    if (S.generating) { status('the writer is busy'); setTimeout(() => status(''), 2000); return; }
+    closeSheets(); status(b.dataset.guided === 'regen' ? 'redoing with your direction' : b.dataset.guided === 'continue' ? 'continuing with your direction' : 'writing with your direction');
+    const r = await (await post('/api/guided', { kind: b.dataset.guided, text, member: $('#guide-who').value })).json();
+    if (/^no |empty/.test(String(r.result))) status('guided move failed: ' + r.result); else $('#guide-text').value = '';
+});
 $('#quick-list').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-quick]'); if (!b) return; const q = QUICK.find((x) => x.id === b.dataset.quick); if (!q) return;
     if (q.form === 'think') { $('#think-form').hidden = false; $('#think-who').focus(); return; }
+    if (q.form === 'guided') { const f = $('#guide-form'); f.hidden = false; if (!$('#guide-text').value) $('#guide-text').value = $('#input').value.trim(); const sel = $('#guide-who'); const live = (S.castInfo || []).filter((c) => !c.muted).map((c) => c.name); sel.innerHTML = ['<option value="">Whoever the story picks</option>', ...(S.members || []).map((n) => `<option value="${esc(n)}"${live.length === 1 && live[0] === n ? ' selected' : ''}>${esc(n)}</option>`)].join(''); $('#guide-text').focus(); return; }
     if (q.run === 'impersonate') { closeSheets(); status('drafting'); const r = await (await post('/api/impersonate', { hint: $('#input').value.trim() })).json(); status(''); if (r.text) useChoice(r.text); return; }
     if (q.run === 'image') { closeSheets(); $('#file-pick').click(); return; }
     if (q.run === 'continue') { closeSheets(); slash('/continue'); return; }

@@ -103,6 +103,7 @@ async function handle(req, res) {
         if (req.method === 'POST' && url.pathname === '/api/impersonate') { const b = await body(req); return json(res, 200, { text: await engine.impersonate(b.hint) }); }
         if (req.method === 'POST' && url.pathname === '/api/mute') { const b = await body(req); return json(res, 200, { result: await engine.mute(b.name, b.on) }); }
         if (req.method === 'POST' && url.pathname === '/api/vnfx') { const b = await body(req); if (!/^[a-zA-Z]+$/.test(String(b.fn || ''))) return json(res, 400, { error: 'fn' }); return json(res, 200, await engine.api(b.fn, b.args || [])); }
+        if (req.method === 'POST' && url.pathname === '/api/guided') { const b = await body(req); return json(res, 200, { result: await engine.guided(b.kind, b.text, b.member) }); }
         if (req.method === 'POST' && url.pathname === '/api/slash') { const b = await body(req); return json(res, 200, { result: await engine.slash(b.cmd) }); }
         if (url.pathname === '/api/assets') return json(res, 200, assets());
         // voices come from the PC's cache (rendered through Breeze here, once)

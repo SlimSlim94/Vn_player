@@ -2139,3 +2139,8 @@ button.wide:hover {
 /* the eye glow layered on the portrait (Sean's and Juri's gold): positions from pixel/portrait/<key>/eyes.json */
 .port-eye { position: absolute; z-index: 3; width: var(--w, 14%); aspect-ratio: 1.6 / 1; transform: translate(-50%, -50%); border-radius: 50%; mix-blend-mode: screen; pointer-events: none; background: radial-gradient(ellipse at center, rgba(var(--g), .95) 0%, rgba(var(--g), .5) 34%, rgba(var(--g), 0) 70%); animation: port-eyeglow 1.6s ease-in-out infinite; }
 @keyframes port-eyeglow { 0%, 100% { opacity: .75; filter: blur(.4px); } 50% { opacity: 1; filter: blur(.9px) brightness(1.25); } }
+
+/* behind the latest reply: a chip on the scrub row jumps forward */
+#btn-latest { margin-left: auto; height: 24px; padding: 0 10px; border-radius: 12px; font: 600 11.5px/1 var(--caps); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); background: rgba(127, 183, 255, .1); border: 1px solid rgba(127, 183, 255, .35); }
+#guide-form select { width: 100%; margin: 6px 0 10px; font: 15px var(--sans); color: var(--fg); background: var(--well); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+#guide-form textarea { width: 100%; }

@@ -155,6 +155,23 @@ export class Engine {
     }
 
     /** A whitelisted slash command run by ST itself (profile switch, continue, delete, inner-thought notes, force a speaker). */
+    /** Guided Generations without its popups: the extension's own prompt, role and depth (from its settings) go in as an
+     *  ephemeral /inject, then the reply is triggered (member = who answers), the last reply regenerated, or continued. */
+    async guided(kind, text, member = '') {
+        return this.page.evaluate(async ({ kind, text, member }) => {
+            const ctx = SillyTavern.getContext(); const gg = ctx.extensionSettings?.['GuidedGenerations-Extension'] || {};
+            const clean = String(text || '').replace(/\|/g, '/').replace(/[{}]/g, '').trim(); if (!clean) return 'empty';
+            const tpl = kind === 'continue' ? (gg.promptGuidedContinue || '[Continue the story based on the following input: {{input}}]') : kind === 'regen' ? (gg.promptGuidedSwipe || '[Take the following into special consideration for your next message: {{input}}]') : (gg.promptGuidedResponse || '[Take the following into special consideration for your next message: {{input}}]');
+            const prompt = String(tpl).replace('{{input}}', clean); const depth = Number(kind === 'regen' ? gg.depthPromptGuidedSwipe : gg.depthPromptGuidedResponse) || 0; const role = gg.injectionEndRole || 'system';
+            await ctx.executeSlashCommandsWithOptions(`/inject id=instruct position=chat ephemeral=true scan=true depth=${depth} role=${role} ${prompt}`);
+            if (kind === 'continue') { ctx.executeSlashCommandsWithOptions('/continue').catch(() => {}); return 'continue'; }
+            if (kind === 'regen') { const b = document.querySelector('#option_regenerate'); if (!b) return 'no regenerate'; b.click(); return 'regenerate'; }
+            const who = String(member || '').replace(/[|{}]/g, '').trim();
+            ctx.executeSlashCommandsWithOptions(who ? `/trigger await=true ${who}` : '/trigger await=true').catch(() => {});
+            return who ? `triggered ${who}` : 'triggered';
+        }, { kind: String(kind || 'response'), text: String(text || ''), member: String(member || '') });
+    }
+
     async slash(cmd) {
         const c = String(cmd || '').trim();
         if (!/^\/(profile|continue|del|swipes-swipe|impersonate|think|trigger)\b/.test(c)) return 'refused';

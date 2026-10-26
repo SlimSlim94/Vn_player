@@ -139,6 +139,15 @@
 <section id="sheet-quick" class="sheet" hidden aria-label="Quick inputs">
   <div class="head"><b>Your move</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
   <div id="quick-list"></div>
+  <form id="guide-form" hidden>
+    <h3>Guide the writer</h3>
+    <p class="quiet">Your direction is not sent as a line: it reaches the writer as a one-time note (Guided Generations), then the reply is written, redone or continued with it in mind.</p>
+    <textarea id="guide-text" rows="3" placeholder="Direction for the next reply…" aria-label="Direction"></textarea>
+    <label class="quiet" for="guide-who">Who answers</label><select id="guide-who" aria-label="Who answers"></select>
+    <div class="row"><button type="button" class="wide" data-guided="response">Reply with this</button></div>
+    <div class="row"><button type="button" class="wide" data-guided="regen">Redo the last reply with this</button></div>
+    <div class="row"><button type="button" class="wide" data-guided="continue">Continue the reply with this</button></div>
+  </form>
   <form id="think-form" hidden>
     <h3>Inner thought</h3>
     <p class="quiet">A private direction for one character's next thoughts. The side model sharpens it; the writer sees it once.</p>
