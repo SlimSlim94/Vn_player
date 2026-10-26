@@ -1,10 +1,14 @@
 // VN Player server: serves the phone player and bridges it to the headless SillyTavern engine (engine.mjs).
 //   node server.js            (READONLY=1 blocks chat/settings saves in the engine tab: tests while ST is open elsewhere)
 import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Engine } from './engine.mjs';
+import * as voices from './voices.mjs';
+import * as push from './push.mjs';
+import { parse as parseText } from './public/parse.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.VNP_PORT) || 8010;
@@ -21,6 +25,20 @@ function broadcast(ev) {
     if (ev.type !== 'stream') console.log('[engine]', JSON.stringify(ev).slice(0, 160));
     recent.push(line); if (recent.length > 50) recent.shift();
     for (const res of clients) { try { res.write(line); } catch { clients.delete(res); } }
+    afterEvent(ev).catch((e) => console.warn('[background]', e.message));
+}
+// the PC keeps working when the phone is put away: every line of a new reply (or take) is voiced here, and the phone
+// is told through Web Push when the reply lands and when its voices are done
+let voiceJob = 0;
+async function afterEvent(ev) {
+    if (ev.type !== 'message' || !['rendered', 'swiped'].includes(ev.state)) return;
+    const m = await engine.lastMessage().catch(() => null); if (!m || m.is_user) return;
+    if (ev.state === 'rendered') { const first = parseText(m.mes).pages.find((p) => p.text)?.text || ''; push.send('reply', { title: `${m.name} replied`, body: first.replace(/<[^>]+>/g, '').slice(0, 140), url: '/' }).catch(() => {}); }
+    const n = ++voiceJob; broadcast({ type: 'voices', state: 'started', i: m.i });
+    const r = await voices.prerender(m.mes, { onProgress: (p) => { if (n === voiceJob) broadcast({ type: 'voices', state: 'progress', i: m.i, ...p }); } });
+    if (n !== voiceJob) return;
+    broadcast({ type: 'voices', state: 'ready', i: m.i, ...r });
+    if (r.total) push.send('voices', { title: 'Voices ready', body: `${r.done} of ${r.total} lines voiced for ${m.name}'s reply`, url: '/' }).catch(() => {});
 }
 
 // ---- ST assets: backgrounds and sprites are read straight from ST's data folder (index) and proxied with ST's basic auth (files) ----
@@ -63,7 +81,7 @@ fs.writeFileSync(path.join(HERE, 'server.pid'), String(process.pid));
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(obj)); };
 const body = (req) => new Promise((resolve) => { let d = ''; req.on('data', (c) => { d += c; if (d.length > 12e6) req.destroy(); }); req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch { resolve({}); } }); });
 
-const server = http.createServer(async (req, res) => {
+async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
     try {
         if (url.pathname === '/api/events') {
@@ -87,6 +105,15 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'POST' && url.pathname === '/api/vnfx') { const b = await body(req); if (!/^[a-zA-Z]+$/.test(String(b.fn || ''))) return json(res, 400, { error: 'fn' }); return json(res, 200, await engine.api(b.fn, b.args || [])); }
         if (req.method === 'POST' && url.pathname === '/api/slash') { const b = await body(req); return json(res, 200, { result: await engine.slash(b.cmd) }); }
         if (url.pathname === '/api/assets') return json(res, 200, assets());
+        // voices come from the PC's cache (rendered through Breeze here, once)
+        if (req.method === 'POST' && url.pathname === '/api/voice') { const b = await body(req); try { const f = await voices.render({ who: String(b.who || ''), kind: b.kind, text: String(b.text || '') }); res.writeHead(200, { 'Content-Type': voices.mimeOf(f), 'Cache-Control': 'private, max-age=86400', 'Access-Control-Allow-Origin': '*' }); return fs.createReadStream(f).pipe(res); } catch (e) { return json(res, 502, { error: String(e.message || e) }); } }
+        if (url.pathname === '/api/voices/status') { const m = await engine.lastMessage().catch(() => null); return json(res, 200, m ? { i: m.i, ...voices.readyCount(m.mes, { user: m.is_user }) } : {}); }
+        if (req.method === 'POST' && url.pathname === '/api/voices/prerender') { afterEvent({ type: 'message', state: 'swiped' }).catch(() => {}); return json(res, 200, { result: 'started' }); }
+        // Web Push: the phone subscribes once (needs the https origin); the server pings it when the story is ready
+        if (url.pathname === '/api/push/key') return json(res, 200, { key: push.publicKey(), count: push.count(), https: !!tls, host: process.env.VNP_HTTPS_HOST || 'seanieboom.tail909428.ts.net', port: HTTPS_PORT });
+        if (req.method === 'POST' && url.pathname === '/api/push/subscribe') { const b = await body(req); return json(res, 200, push.subscribe(b.subscription, b.prefs)); }
+        if (req.method === 'POST' && url.pathname === '/api/push/unsubscribe') { const b = await body(req); return json(res, 200, push.unsubscribe(String(b.endpoint || ''))); }
+        if (req.method === 'POST' && url.pathname === '/api/push/test') return json(res, 200, { sent: await push.send('test', { title: 'VN Player', body: 'Notifications work. The story will reach you here.', url: '/' }) });
         if (url.pathname.startsWith('/st/')) return proxySt(req, res, url.pathname.slice(3));
         // static player
         let p = url.pathname === '/' ? '/index.html' : url.pathname;
@@ -98,8 +125,14 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
         console.error(err); json(res, 500, { error: String(err.message || err) });
     }
-});
+}
+const server = http.createServer(handle);
 
 server.listen(PORT, '0.0.0.0', () => console.log(`vn-player on http://0.0.0.0:${PORT}${READONLY ? ' (READONLY engine)' : ''}`));
+// HTTPS for the phone (service worker + push need a secure origin): the Tailscale certificate for this PC, made with
+//   tailscale cert --cert-file certs/tailscale.crt --key-file certs/tailscale.key seanieboom.tail909428.ts.net
+const HTTPS_PORT = Number(process.env.VNP_HTTPS_PORT) || 8443;
+let tls = null; try { tls = { cert: fs.readFileSync(path.join(HERE, 'certs', 'tailscale.crt')), key: fs.readFileSync(path.join(HERE, 'certs', 'tailscale.key')) }; } catch { /* no certificate yet: http only */ }
+if (tls) https.createServer(tls, handle).listen(HTTPS_PORT, '0.0.0.0', () => console.log(`vn-player on https://seanieboom.tail909428.ts.net:${HTTPS_PORT}`));
 engine.start().catch((err) => { console.error('engine failed:', err); broadcast({ type: 'engine', state: 'failed', text: String(err.message || err) }); });
 process.on('SIGINT', async () => { await engine.close(); process.exit(0); });

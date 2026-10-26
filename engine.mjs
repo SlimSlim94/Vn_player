@@ -90,6 +90,11 @@ export class Engine {
         });
     }
 
+    /** Just the last message (the voice pre-render and the push notices need no more). */
+    async lastMessage() {
+        return this.page.evaluate(() => { const ctx = SillyTavern.getContext(); const chat = ctx.chat || []; const i = chat.length - 1; const m = chat[i]; return m ? { i, is_user: !!m.is_user, name: m.name, mes: m.mes ?? '', swipe_id: m.swipe_id ?? 0 } : null; });
+    }
+
     async send(text) {
         return this.page.evaluate((t) => {
             const ta = document.querySelector('#send_textarea'); if (!ta) return 'no textarea';

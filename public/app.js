@@ -17,122 +17,8 @@ const S = {
     vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [], rig: null, rigDmg: {}, ov: null, portN: null,   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
 };
 
-// ---------- text ----------
-const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-const CUES = /\[\s*(?:tone\s*:[^\]]*|hot|soft|loud|quiet|whisper|tender|angry|sad|gentle|broken|furious|excited|fired|laughs?|chuckles?|sighs?|gasps?|coughs?|sniffs?|groans?|shush)\s*\]\s*/gi;
-const INLINE_TAG = /<span\b[^>]*?class="([^"]*)"[^>]*>|<\/span>|<thought>|<\/thought>|<[^>]+>/gi;
-function extractCues(t) {
-    const out = [];
-    for (const m of String(t || '').matchAll(/\[\s*(tone\s*:[^\]]+|hot|soft|loud|quiet|whisper|tender|angry|sad|gentle|broken|furious|excited|fired|laughs?|chuckles?|sighs?|gasps?|coughs?|sniffs?|groans?|shush)\s*\]/gi)) {
-        out.push(m[1].replace(/^tone\s*:\s*/i, '').trim().toLowerCase());
-    }
-    return out;
-}
-// the writer's inline marks survive (kinetic <span class="kt …">, <thought>); every other tag is dropped; text is escaped
-function inline(t) {
-    let out = '', last = 0, m; const re = new RegExp(INLINE_TAG.source, 'gi');
-    const txt = (s) => esc(s.replace(CUES, '')).replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-    while ((m = re.exec(t))) {
-        out += txt(t.slice(last, m.index)); last = re.lastIndex; const tag = m[0].toLowerCase();
-        if (m[1] !== undefined) { const cls = m[1].split(/\s+/).filter((c) => /^kt(-[a-z0-9]+)?$/i.test(c)); out += `<span class="${cls.join(' ')}">`; }
-        else if (tag === '</span>') out += '</span>';
-        else if (tag === '<thought>') out += '<em class="thought">';
-        else if (tag === '</thought>') out += '</em>';
-    }
-    return out + txt(t.slice(last));
-}
-function twWrap(html) {
-    let wi = 0;
-    const parts = String(html).split(/((?:<[^>]+>)+)/g);
-    const out = parts.map((tok) => {
-        if (!tok || tok.startsWith('<')) return tok;
-        return tok.split(/(\s+)/g).map((w) => {
-            if (!w || /^\s+$/.test(w)) return w;
-            const d = Math.min(28, wi);
-            wi += /[.!?;:—…]["”’)]*$/.test(w) ? 2 : 1;
-            return `<span class="tw-w" style="--wi:${d}">${w}</span>`;
-        }).join('');
-    }).join('');
-    return { html: out, ms: Math.min(620, wi * 16 + 180) };
-}
-const plain = (t) => String(t).replace(CUES, '').replace(/<[^>]+>/g, ' ').replace(/[*_~`#]/g, '').replace(/\s+/g, ' ').trim();
-const attr = (s, n) => (String(s).match(new RegExp(`${n}="([^"]*)"`, 'i')) || [])[1] || '';
-const words = (t) => (plain(t).match(/[A-Za-z']+/g) || []).length;
-const titleCase = (s) => String(s).replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-const SONG = /\[\[\s*([^\]\n]+?)\s*\]\]/;
-
-// one reply → pages (what the subtitle shows one at a time) + meta (scene, scenes, moods, moments, effects, choices, hud, peek)
-const BLOCK = /<say\b([^>]*)>([\s\S]*?)<\/say>|<callout>([\s\S]*?)<\/callout>|<peek\b[^>]*>([\s\S]*?)<\/peek>|<hud\b[^>]*>([\s\S]*?)<\/hud>|<choice\b[^>]*>([\s\S]*?)<\/choice>|<(scene|mood|moment|fx|sfx|music|phone|emote|fight|weather)\b([^>]*)\/?>(?:<\/\7>)?|<staging\b[^>]*>[\s\S]*?<\/staging>|<(?!\/?(?:span|thought|em|b|i)\b)[a-z/][^>]*>/gi;
-function parse(mes, { partial = false, user = false } = {}) {
-    if (user) return parseUser(mes);
-    const pages = [], meta = { hud: '', peek: '', scene: null, scenes: [], moods: [], moments: [], fx: [], fights: [], weather: [], choices: [], song: null };
-    let last = 0;
-    const narr = (t) => {
-        for (const para of t.split(/\n\s*\n/)) {
-            const p = para.replace(/\s+/g, ' ').trim(); if (!p) continue;
-            if (p.includes('<') || p.length <= 240) { pages.push({ kind: 'narration', who: 'Narrator', text: p }); continue; }
-            let buf = '';
-            for (const s of p.match(/[^.!?…]+[.!?…]+["”’)]*\s*|[^.!?…]+$/g) || [p]) {
-                if (buf && (buf + s).length > 240) { pages.push({ kind: 'narration', who: 'Narrator', text: buf.trim() }); buf = ''; }
-                buf += s;
-            }
-            if (buf.trim()) pages.push({ kind: 'narration', who: 'Narrator', text: buf.trim() });
-        }
-    };
-    let text = String(mes).replace(/<!--\s*FX\b[^>]*-->([\s\S]*?)<!--\s*\/FX\s*-->/gi, (_, inner) => {
-        const rows = [...inner.matchAll(/<div[^>]*>([^<]+)<\/div>/gi)].map((d) => plain(d[1])).filter(Boolean);
-        return rows.length ? `\n\n<callout>${rows.join(' || ')}</callout>\n\n` : '';
-    }).replace(/<!--[\s\S]*?-->/g, '');   // the writer's memos are not for the reader
-    if (partial) text = text.replace(/<hud[\s\S]*$/i, '').replace(/<[^>]*$/, '');   // a tag still being written
-    for (const m of text.matchAll(BLOCK)) {
-        narr(text.slice(last, m.index)); last = m.index + m[0].length;
-        if (m[1] !== undefined) { const t = m[2].replace(/\s+/g, ' ').trim(); if (t) pages.push({ kind: 'say', who: attr(m[1], 'who') || 'Narrator', text: t }); }
-        else if (m[3] !== undefined) { const t = m[3].trim(); if (t) pages.push({ kind: 'callout', who: 'Broadcast', text: t }); }
-        else if (m[4] !== undefined) meta.peek += m[4].trim() + '\n';
-        else if (m[5] !== undefined) meta.hud += m[5].trim() + '\n';
-        else if (m[6] !== undefined) { const c = plain(m[6]); if (c) meta.choices.push(c); }
-        else if (m[7]) {
-            const tag = m[7].toLowerCase(), a = m[8];
-            const prevSay = pages.length > 0 && pages[pages.length - 1].kind === 'say' ? pages[pages.length - 1] : null;
-            if (tag === 'scene') { const sc = { at: pages.length, bg: attr(a, 'bg'), time: attr(a, 'time') }; meta.scene = sc; meta.scenes.push(sc); }
-            if (tag === 'mood') {
-                const who = attr(a, 'who');
-                const at = prevSay && canon(prevSay.who) === canon(who) ? pages.length - 1 : pages.length;
-                meta.moods.push({ at, who, type: attr(a, 'type').toLowerCase(), level: Number(attr(a, 'level') || 1) });
-            }
-            if (tag === 'moment') {
-                const who = attr(a, 'who');
-                const at = prevSay && canon(prevSay.who) === canon(who) ? pages.length - 1 : pages.length;
-                meta.moments.push({ at, who, type: attr(a, 'type').toLowerCase() });
-            }
-            if (tag === 'fx') { const type = attr(a, 'type').toLowerCase(); if (type) meta.fx.push({ at: Math.max(0, pages.length - 1), type, text: attr(a, 'text'), color: attr(a, 'color') }); }
-            if (tag === 'fight') { const who = attr(a, 'who'); if (who) meta.fights.push({ at: Math.max(0, pages.length - 1), who, vs: attr(a, 'vs'), name: attr(a, 'name'), outcome: attr(a, 'outcome').toLowerCase() }); }
-            if (tag === 'weather') { const type = attr(a, 'type').toLowerCase(); if (type) meta.weather.push({ at: pages.length, type }); }
-        }
-    }
-    if (partial) { const open = text.slice(last).match(/<say\b([^>]*)>([\s\S]*)$/i); if (open) { narr(text.slice(last, last + open.index)); const t = open[2].replace(/\s+/g, ' ').trim(); if (t) pages.push({ kind: 'say', who: attr(open[1], 'who') || 'Narrator', text: t, open: true }); last = text.length; } }
-    narr(text.slice(last));
-    meta.hudFields = hudFields(meta.hud);
-    return { pages, meta };
-}
-// the user's own message: what Sean says (in quotes) in his voice, the rest as action; [[Title - Artist]] names a song
-function parseUser(mes) {
-    const pages = [], meta = { hud: '', hudFields: {}, peek: '', scene: null, scenes: [], moods: [], moments: [], fx: [], fights: [], weather: [], choices: [], song: null };
-    let text = String(mes); const song = text.match(SONG);
-    if (song) { const [t, a] = song[1].split(/\s+-\s+|\s+by\s+/i); meta.song = { title: t.trim(), artist: (a || '').trim() }; text = text.replace(SONG, ' '); }
-    let last = 0;
-    for (const m of text.matchAll(/["“]([^"“”]{2,})["”]/g)) {
-        const before = text.slice(last, m.index).replace(/\s+/g, ' ').trim(); if (before) pages.push({ kind: 'action', who: 'Narrator', text: before });
-        pages.push({ kind: 'say', who: 'Sean', text: m[1].trim() }); last = m.index + m[0].length;
-    }
-    const tail = text.slice(last).replace(/\s+/g, ' ').trim(); if (tail) pages.push({ kind: 'action', who: 'Narrator', text: tail });
-    return { pages, meta };
-}
-function hudFields(raw) {
-    const f = {};
-    for (const line of String(raw).split('\n')) { const m = line.match(/^\s*([a-z][\w ]{0,24}?)\s*:\s*(.+)$/i); if (m) f[m[1].trim().toLowerCase()] = m[2].trim(); }
-    return f;
-}
+import { esc, extractCues, inline, twWrap, plain, attr, words, titleCase, SONG, parse as parseText, parseUser, hudFields } from './parse.mjs';
+const parse = (mes, o = {}) => parseText(mes, { ...o, same: (x, y) => { const kx = keyOf(x), ky = keyOf(y); return kx || ky ? kx === ky : canon(x) === canon(y); } });
 function extractMinds(meta) {
     const out = []; const byWho = new Map();
     const f = meta?.hudFields || {};
@@ -521,12 +407,9 @@ function fetchAudio(page) {
     const key = pageKey(page); if (S.cache.has(key)) return S.cache.get(key);
     const job = (async () => {
         const text = plain(page.text); if (!text) throw new Error('empty');
-        if (canon(page.who) === 'Sean' && page.kind === 'say' && words(text) >= 3) {
-            try { const r = await fetch(`${BREEZE}/sing`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(6000) }); if (r.ok) return URL.createObjectURL(await r.blob()); } catch { /* spoken instead */ }
-        }
-        const v = voiceFor(page.who); const tone = (page.text.match(/\[\s*tone\s*:\s*([^\]]{1,80})\]/i) || [])[1];
-        const r = await fetch(`${BREEZE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: v.ref, instruction: tone ? `${v.instruction} This line: ${tone}.` : v.instruction, language: 'en', output_format: 'wav' }), signal: AbortSignal.timeout(120000) });
-        if (!r.ok) throw new Error('tts ' + r.status);
+        // the PC renders and keeps every line (voices.mjs: Sean's lines sung when known, else the cast clone + direction); the phone only fetches
+        const r = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who: page.who, kind: page.kind, text: page.text }), signal: AbortSignal.timeout(180000) });
+        if (!r.ok) throw new Error('voice ' + r.status);
         return URL.createObjectURL(await r.blob());
     })();
     job.then(() => { S.ready.add(key); onReady(); }).catch(() => S.cache.delete(key));
@@ -888,6 +771,7 @@ function listen() {
                 if (ev.state === 'user' || ev.state === 'deleted') await refresh(ev.state === 'deleted' ? { goto: 'last' } : {});
                 break;
             case 'chat': if (ev.state === 'changed') refresh({ goto: 'last' }); break;
+            case 'voices': if (ev.state === 'progress' && S.mode === 'wait') status(`voices ${Math.max(readyCount(), ev.done)} / ${ev.total}`); if (ev.state === 'ready' && S.mode === 'wait') { prefetchAll(S.pages); onReady(); } break;
             default: break;
         }
     };
@@ -997,6 +881,33 @@ $('#opt-voice').onclick = () => { S.voice = !S.voice; $('#opt-voice').setAttribu
 $('#opt-camera').onclick = () => { S.camera = !S.camera; $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dataset.camera = S.camera ? 'on' : 'off'; try { localStorage.setItem('vnp_camera', S.camera ? '1' : '0'); } catch { /* ignore */ } };
 $('#opt-rig').onclick = () => { const on = !(S.rig?.on); if (!S.rig) { try { S.rig = createRig($('#frame'), $('#cast')); } catch { S.rig = null; } if (!S.rig) { $('#menu-note').textContent = 'WebGL is not available on this device.'; return; } renderCast(); }
     S.rig.on = on; S.rig.canvas.hidden = !on; $('#frame').classList.toggle('rig', on); $('#opt-rig').setAttribute('aria-pressed', String(on)); try { localStorage.setItem('vnp_rig', on ? '1' : '0'); } catch { /* ignore */ } };
+// away from the phone: Web Push needs the https address and a granted permission; the prefs ride with the subscription
+const NOTIFY = { reply: false, voices: false };
+try { Object.assign(NOTIFY, JSON.parse(localStorage.getItem('vnp_notify') || '{}')); } catch { /* ignore */ }
+function notifyNote(t) { $('#notify-note').textContent = t; }
+function renderNotify() { $('#opt-notify').setAttribute('aria-pressed', String(NOTIFY.reply)); $('#opt-notify-voices').setAttribute('aria-pressed', String(NOTIFY.voices)); }
+async function pushSync() {
+    try { localStorage.setItem('vnp_notify', JSON.stringify(NOTIFY)); } catch { /* ignore */ }
+    renderNotify();
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.isSecureContext) {
+        const k = await fetch('/api/push/key').then((r) => r.json()).catch(() => null);
+        notifyNote(k?.https ? `Notifications need the secure address: open https://${k.host}:${k.port}/ and install from there.` : 'Notifications need the https address; the PC has no certificate yet (see DESIGN.md: tailscale cert).');
+        return;
+    }
+    const reg = await navigator.serviceWorker.ready;
+    if (!NOTIFY.reply && !NOTIFY.voices) { const sub = await reg.pushManager.getSubscription(); if (sub) { await post('/api/push/unsubscribe', { endpoint: sub.endpoint }); await sub.unsubscribe(); } notifyNote('Notifications off.'); return; }
+    if (Notification.permission === 'denied') { notifyNote('Notifications are blocked for this site in the phone settings.'); return; }
+    const perm = await Notification.requestPermission(); if (perm !== 'granted') { NOTIFY.reply = NOTIFY.voices = false; renderNotify(); notifyNote('Permission not granted.'); return; }
+    const { key } = await fetch('/api/push/key').then((r) => r.json());
+    const b64 = key.replace(/-/g, '+').replace(/_/g, '/'); const raw = atob(b64 + '='.repeat((4 - b64.length % 4) % 4)); const appKey = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey }));
+    const r = await (await post('/api/push/subscribe', { subscription: sub.toJSON(), prefs: NOTIFY })).json();
+    notifyNote(r.result === 'subscribed' ? `This phone will be told ${NOTIFY.reply && NOTIFY.voices ? 'when the reply lands and when its voices are ready' : NOTIFY.reply ? 'when the reply lands' : 'when the voices are ready'}.` : 'Could not subscribe: ' + r.result);
+}
+$('#opt-notify').onclick = () => { NOTIFY.reply = !NOTIFY.reply; pushSync().catch((e) => notifyNote('Notifications failed: ' + e.message)); };
+$('#opt-notify-voices').onclick = () => { NOTIFY.voices = !NOTIFY.voices; pushSync().catch((e) => notifyNote('Notifications failed: ' + e.message)); };
+$('#opt-notify-test').onclick = async () => { const r = await (await post('/api/push/test')).json(); notifyNote(r.sent ? `Sent to ${r.sent} phone${r.sent === 1 ? '' : 's'}.` : 'No phone is subscribed yet: turn a notice on first.'); };
+renderNotify();
 $('#opt-continue').onclick = () => { closeSheets(); slash('/continue'); };
 $('#opt-edit-last').onclick = () => { for (let k = S.messages.length - 1; k >= 0; k--) if (!S.messages[k].is_user) { openEdit(k); return; } };
 $('#opt-phone').onclick = () => openPhone();

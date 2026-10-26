@@ -257,3 +257,77 @@ The cast is drawn from VN-FX's big-sprite sets (`pixel/big/<key>[_look]/<stem>.w
 Load-bearing on top of the contract above: `.actor[data-key][data-look][data-react].hurt > .sprite > img, img.under, i.eye` (the sprite holder is square so the index's eye positions map 1:1; `.eye` carries `--w --c --k`), `.face > img` with inline `width/height/left/top` for the face crops (`.sc-ava`, `.mind-ava`, `.ci-eyes` get `.face`), `#fx .weather.rain|storm|snow|fog`, badge classes `.b-scene .b-fight .b-kinetic` beside the existing `.b-*`, and `window.vnp.keyOf / spriteFor / stageCast / avatarHtml / analyzeBeat`. The roster (keys, names, colours) lives in `app.js` as `ROSTER`, copied from VN-FX `pixel-stage.js`; the old `data/characters/Boom *` folders are no longer used for the stage.
 
 **The rig** (`public/rig.mjs`, same day): VN-FX's big-stage WebGL shader, lifted whole. `createRig(frame, cast)` puts `<canvas id="rig">` just before `#cast` and draws each `.actor .sprite` box from the sheet and its `_d.webp` depth map: breathing, blinking, head sway with hair follow-through, depth tilt, 240 ms expression cross-fades, eye glow and catchlights (not on estimated eyes), depth-gradient rim light, and the speaker/dimmed grading (`bright`/`desat`), so `#frame.rig` hides the actors' `<img>` and `.eye` elements and drops the CSS dim filter. The DOM actors still own layout, enter/leave opacity (the rig reads it as alpha), badges and classes. `S.rig.update(list)` is called from `renderCast`; `S.rig.talking(on)` from the voice player (the speaker nods). Menu row `#opt-rig` toggles it; `localStorage.vnp_rig = '0'` keeps it off; without WebGL the images simply stay.
+
+**Cut-ins and auras** (`public/overlay.mjs`, same day): VN-FX's 2D layer. `createOverlay(frame, cast, { colorOf, labelOf })` puts `<canvas id="ov">` right after `#cast` (z-index 3, under `#sub`) and draws, from the actors' boxes: Sean's and Juri's trickling gold sparks (branching arcs on a surge), Momo's creation sparkles, Mirko's lunar crescents, Midnight's aroma mist and petals, the awakening burst with rising pillars, the warm duo vignette on a tender beat, and the eye-stripe story cut-in (`romance | dualgaze | awakening | drama`, a zoomed sheet aligned on the eyes with the character callsign, rails, speedlines and the quote pill). The pixel-art portrait cards (`pixel/portrait/<key>/<type>.png`, 176 px, served at `/st/pixel/*`, types and `eyes.json` in `/api/assets.portraits`) are DOM: `.port.left|right.lvl2|lvl3 > .port-frame (.port-rays, img, .port-eye, .port-spark) + .port-name`; a near-white roster colour gets a steel frame (`--c`) while the plate keeps the colour (`--plate`). `stageBeats()` in `app.js` decides per page from the markup: portraits by VN-FX's `PORT_RULES` on mood levels (at most five a reply, not on consecutive pages unless level 3), story cut-ins on a romance moment, a gaze with two on stage, Sean's lightning or named special, or a level-3 rage; each fires once per page per take (`S.played`). `S.ov.update(list)` from `renderCast`; `S.ov.surge/awaken/duo/cutin/portrait` are the entry points. Sean's portrait eye positions were read by hand into `pixel/portrait/sean/eyes.json`.
+
+**Away from the phone** (same day): the text pipeline moved to `public/parse.mjs` (shared by `app.js` and the server, so page splits and voice keys agree). `voices.mjs` renders every line of a new reply or take through Breeze on the PC the moment it lands (`afterEvent` in `server.js`, three lanes) and caches it in `voices/` (700 files, oldest out); the phone fetches `POST /api/voice {who, kind, text}` instead of calling Breeze, so a closed app loses nothing. SSE `voices` events (`started | progress {done, failed, total} | ready`) drive the "voices n / m" status; `GET /api/voices/status`, `POST /api/voices/prerender` (re-run for the last reply). `push.mjs` holds VAPID keys and subscriptions in `push.json`; `GET /api/push/key`, `POST /api/push/subscribe {subscription, prefs: {reply, voices}}`, `/api/push/unsubscribe`, `/api/push/test`; `sw.js` shows the notice only when no player window is visible and focuses or opens the app on tap. Push needs a secure origin: the server also listens on https 8443 when `certs/tailscale.crt` + `.key` exist (`tailscale cert … seanieboom.tail909428.ts.net`); the phone then uses `https://seanieboom.tail909428.ts.net:8443/`. Menu: `<h3>Away from the phone</h3>` with `#opt-notify`, `#opt-notify-voices`, `#opt-notify-test`, `#notify-note`; prefs in `localStorage.vnp_notify`.
+
+---
+
+### Cast Nexus (`#sheet-rel` 3D Orbital Telemetry & Docked Bond Inspector — Idea #5B Refined)
+
+To make `#sheet-rel` look striking on a phone screen while remaining immediately intuitive (zero overlapping multi-line badges on the 3D canvas), the Relationship sheet separates **spatial topology (top 3D stage)** from **detailed character telemetry (bottom docked inspector card)**, while preserving the existing `#rel-list`, `#rel-links`, `#rel-update`, and `#rel-codex` DOM contract.
+
+#### 1. Visual Architecture & Three-Tier Layout inside `#sheet-rel`
+When `#sheet-rel` opens (`#rel-main`), it presents three stacked zones that fit comfortably within an `87vh` bottom sheet without vertical scrolling in Nexus mode:
+
+1. **Top Lens & View Switcher Bar (`.nx-lenses`):**
+   - A 5-segment pill bar:
+     - `✦ All Bonds` (default: renders primary bond filament to Sean + peer-to-peer `links`)
+     - `♥ Affection` (isolates Rose romantic/warm filaments; dims characters with `affection < 25`)
+     - `◆ Trust` (isolates Cyan tactical/alliance filaments; dims characters with `trust < 35`)
+     - `⚡ Tension` (isolates jagged Amber rivalry/friction arcs; highlights high-tension nodes & peer friction links)
+     - `☰ List` (toggles `#rel-nexus` hidden and reveals the classic flat bar-meter list `#rel-list` + `#rel-links` + `#rel-update` button so the probe and list workflow remain 100% accessible).
+2. **Center 3D Orbital Viewport (`#nx-stage`, `height: 360px`):**
+   - **Canvas (`#nx-canvas` — WebGL or 2D/WebGL hybrid):** Renders the tilted 3D ecliptic rings, depth-sorted curved energy splines, traveling pulse particles, and jagged electric tension arcs.
+   - **Projected Medallion Nodes (`#nx-nodes .nx-node`):** Clean circular portrait medallions (`44px–56px`) using `window.vnp.avatarHtml(name, S.page, 'nx-ava')` (Run-2 big-sprite face crops) wrapped in a **3-arc SVG perimeter ring gauge** and a **single-line compact pill nameplate** (`MOMO ♥ 78 · ◆ 88`, `BAKUGO ⚡ 92 RIVAL`) underneath.
+3. **Bottom Docked Selected Bond Inspector (`#nx-inspect`):**
+   - Displays the full dossier preview for whichever character node is currently selected in the 3D stage (defaults to the primary on-stage NPC in the current scene, or the highest-bond character if no NPC is on stage):
+     - **Header:** `48×48` rounded-square `.nx-ins-ava` face crop, uppercase name (`MOMO YAOYOROZU`), orbital status tag (`♥ INNER ORBIT · PARTNER` or `⚡ HIGH RIVALRY · TEAM H`), and subtitle (`r.chars[name].note` or Codex role/hero title).
+     - **3 Semantic Telemetry Cards (`.nx-meters`):** Compact 3-column grid showing numeric score + mini gradient bar for **Trust** (`#38bdf8 → #7fb7ff`), **Affection** (`#f472b6 → #fb7185`), and **Tension** (`#f59e0b → #ef4444`).
+     - **Live Inner Monologue / Memory Note (`.nx-ins-quote`):** If the selected character has a `<hud>` `mind` or `<peek>` entry on the current turn (`S.meta`), displays their live quote (`💭 “...”`) and tactical intent (`→ ...`); otherwise falls back to `r.chars[name].note`.
+     - **Footer Row (`.nx-ins-foot`):** Horizontal peer-link chips (`↔ BAKUGO · ⚡ 68`, `↔ IIDA · ◆ 74` derived from `r.links`) on the left, and a `FULL CODEX ▸` pill button (`data-codex="<Name>"`) on the right that opens `showCodex(name)` (`#rel-codex`).
+
+#### 2. 3D Orbital Coordinate Math & Meaning (Why Nodes Sit Where They Do)
+Every coordinate in the 3D constellation has semantic meaning derived from `api('relations')` (`chars: { [name]: { trust, affection, tension, note } }`, `links: { [pair]: { a, b, trust, affection, tension } }`):
+
+- **Gravitational Center (`0, 0, 0`):**
+  - **Sean** sits at `(0, 0, 0)` (`56px` medallion with gold `#facc15` border and `SEAN CENTER` pill).
+- **Radial Distance $R_i$ (Orbit Ring = Closeness to Sean):**
+  - Define each character's positive bond strength:
+    $$B_i = \max(\text{trust}_i,\; \text{affection}_i) \in [0, 100]$$
+  - Characters with $B_i \ge 68$ sit on or near the **Inner Orbit Ring** ($R_{\text{inner}} \approx 0.48 R_{\max}$, e.g. `Momo`, `Mirko`); characters with $B_i < 68$ sit on the **Outer Orbit Ring** ($R_{\text{outer}} \approx 0.82 R_{\max}$, e.g. `All Might`, `Bakugo`, `Iida`, `Midnight`):
+    $$r_i = \text{lerp}(R_{\text{outer}},\; R_{\text{inner}},\; \text{smoothstep}(35, 90, B_i))$$
+- **Azimuthal Angle $\theta_i$ (Golden-Angle + Peer-Link Clustering):**
+  - Sort characters so peers who share strong `r.links` (e.g. `Momo ↔ Bakugo ↔ Iida` in Battle Trial 01) occupy adjacent angular sectors, spaced initially by $\Delta\theta = 2\pi / N$:
+    $$\theta_i = \theta_0 + \frac{2\pi i}{N}$$
+- **Vertical Elevation $y_i$ (Emotional Plane):**
+  - Warm/affectionate bonds rise slightly above the ecliptic plane; high-tension rivals sit on the lower counter-plane:
+    $$y_i = \frac{\text{affection}_i - \text{tension}_i}{100} \cdot 0.28 R_{\max}$$
+- **3D Camera Rotation & Perspective Projection:**
+  - User drag (`pointermove` on `#nx-stage`) updates yaw $\alpha$ (horizontal orbit) and pitch $\beta \in [-0.65, 0.65]$ (vertical tilt, default $\beta_0 = 0.42\text{ rad}$ so the ecliptic rings read as 3D ellipses).
+  - Rotating `(x_i, y_i, z_i)` by $(\alpha, \beta)$ yields camera-space `(X_i, Y_i, Z_i)` with perspective scale:
+    $$s_i = \frac{f}{f + Z_i}, \qquad \text{screenX}_i = c_x + X_i s_i, \qquad \text{screenY}_i = c_y + Y_i s_i$$
+  - When a user **taps a node**, smoothly animate $(\alpha, \beta)$ over `360ms` so the selected node rotates to the front-foreground hemisphere ($Z_i < 0$, $s_i > 1$).
+- **2D Screen-Space Anti-Collision Pass (Guaranteed Zero Label Overlap):**
+  - After projecting `(screenX_i, screenY_i)`, run 4 iterations of a lightweight 2D relaxation pass on the orbiting nodes (keeping Sean fixed at `(c_x, c_y)` and clamping inside stage margins `[44px, W - 44px]` × `[46px, H - 46px]`):
+    - If two nodes $i, j$ are closer than `(minDistX = 86px, minDistY = 68px)`, push them apart along `(dx, dy)` by `0.5 * overlap`.
+  - This guarantees that circular medallions and their single-line `.nx-pill` labels **never overlap** at any camera angle or cast count.
+
+#### 3. 3-Arc Perimeter Gauge & Filament Rendering Rules
+- **3-Arc SVG Perimeter Ring (`.nx-ring-svg`):**
+  - Around every orbiting `.nx-ava` medallion, a single SVG `<circle>` ring is divided into three `112°` sectors (`0.31 * circumference` each) with `stroke-linecap="round"`:
+    - **Sector 1 (`0°–112°`, Cyan `#38bdf8`):** `stroke-dasharray = (trust / 100) * 0.31 * C`
+    - **Sector 2 (`120°–232°`, Rose `#fb7185`):** `stroke-dasharray = (affection / 100) * 0.31 * C`
+    - **Sector 3 (`240°–352°`, Amber `#fb923c`):** `stroke-dasharray = (tension / 100) * 0.31 * C`
+  - At a glance, the player can read a character's Trust/Affection/Tension balance right from their portrait border without any text clutter.
+- **Filament Types on `#nx-canvas`:**
+  1. **Affection Conduit (Rose `#fb7185`):** Drawn when `affection >= trust` and `affection >= tension` (or in `♥ Affection` lens). Smooth quadratic Bezier curve with additive glow and 3 white/rose pulse dots traveling from Sean → Node (`t = (time * 0.4 + offset) % 1`).
+  2. **Trust Conduit (Cyan `#38bdf8`):** Drawn when `trust > affection` and `trust >= tension` (or in `◆ Trust` lens). Smooth steady quadratic Bezier beam with cyan bloom.
+  3. **Tension / Rivalry Arc (Amber `#fb923c`):** Drawn when `tension > max(trust, affection)` or `tension >= 60` (or in `⚡ Tension` lens). Multi-segment jagged polyline along the Bezier spine with alternating normal jitter (`±5.5px` when focused) so rivalry reads immediately as crackling electric friction.
+  4. **Peer-to-Peer Links (`r.links`, Violet `#a78bfa` / Dashed):** Connects pairs of orbiting NPCs (e.g. `Momo ↔ Bakugo`, `Momo ↔ Iida`, `Bakugo ↔ Iida`). Rendered at `0.95` alpha when either endpoint is the selected node, or `0.22` alpha in the background.
+
+#### 4. Preserving the Engine & Probe Contract
+- Keep `#sheet-rel`, `#rel-title`, `#rel-main`, `#rel-update`, `#rel-note`, `#rel-list`, `#rel-links`, and `#rel-codex` intact in DOM.
+- Insert `#rel-nexus` inside `#rel-main` above `#rel-list`. When any lens other than `☰ List` is active, `#rel-nexus` is visible and `#rel-list` / `#rel-links` are collapsed (`hidden`); clicking `☰ List` hides `#rel-nexus` and shows `#rel-list` / `#rel-links`.
+- All `[data-codex="<Name>"]` buttons (both in `.nx-codex-btn` and `.ex-rel` cards) trigger the existing `#sheet-rel` click delegate to open `showCodex(name)`.
