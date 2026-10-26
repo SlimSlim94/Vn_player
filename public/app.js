@@ -537,7 +537,8 @@ function renderMindBanner() {
     const castNames = stageCast().map((c) => c.name);
     const stageMind = minds.find((m) => castNames.includes(m.who));
     const active = speakerMind || minds.find((m) => m.who === S.mindWho) || stageMind || minds[0];
-    const topOffset = (!$('#nowplaying').hidden || !$('#status').hidden) ? '38px' : '10px';
+    const dockUp = $('#dock') && !$('#dock').classList.contains('idle');   // the dock row sits above the banner while it is awake
+    const topOffset = `${(dockUp ? 44 : 0) + ((!$('#nowplaying').hidden || !$('#status').hidden) ? 38 : 10)}px`;
     bar.style.top = topOffset;
     bar.style.setProperty('--mind-color', active.color);
     bar.classList.toggle('collapsed', !S.mindOpen);
@@ -1054,6 +1055,7 @@ $('#file-pick').onchange = async function () {
 function clearAttach() { S.attach = null; $('#attach-row').hidden = true; $('#attach-thumb').removeAttribute('src'); }
 $('#attach-clear').onclick = clearAttach;
 window.addEventListener('resize', () => { if (S.cur >= 0) renderCast(); });
+document.addEventListener('vnp:dock', () => { if (S.cur >= 0) renderMindBanner(); });
 window.addEventListener('popstate', (e) => { const st = e.state; if (st && typeof st.cur === 'number' && S.messages[st.cur]) { if (S.mode !== 'play') setMode('play'); show(st.cur, st.page, { push: false }); } });
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#opt-install').hidden = false; });

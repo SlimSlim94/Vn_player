@@ -214,7 +214,8 @@ document.addEventListener('vnp:bar', () => { dayBar().catch(() => {}); });
 function augmentPhone() {
     const sheet = $('#sheet-phone'); const body = $('#phone-body'); if (body.querySelector('.ex-phone-tools')) return;
     let at = -1; for (let k = V().S.cur; k >= 0 && at < 0; k--) if (V().S.messages[k]?.phone) at = k;
-    body.insertAdjacentHTML('afterbegin', `<div class="ex-phone-tools"><button type="button" id="phone-check">Check the phone now</button>${at >= 0 ? `<button type="button" id="phone-remember">Remember this update</button>` : ''}<p class="quiet ex-note" id="phone-note" hidden></p></div>`);
+    body.insertAdjacentHTML('afterbegin', `<div class="ex-phone-tools"><button type="button" id="phone-check">Check the phone now</button>${at >= 0 ? `<button type="button" id="phone-remember">Remember this update</button><button type="button" id="phone-clear" class="dk-danger">Clear the phone</button>` : ''}<p class="quiet ex-note" id="phone-note" hidden></p></div>`);
+    const clr = $('#phone-clear'); if (clr) clr.onclick = async () => { try { await api('phoneClear', at); await V().refresh(); V().closeSheets(); V().status('phone cleared'); setTimeout(() => V().status(''), 2000); } catch (e) { note($('#phone-note'), e.message); } };
     $('#phone-check').onclick = async () => { note($('#phone-note'), 'Asking the side model…'); try { await api('phoneCheck', lastReply()); await V().refresh(); note($('#phone-note'), 'Updated.'); $('#opt-phone').click(); } catch (e) { note($('#phone-note'), e.message); } };
     const rem = $('#phone-remember'); if (rem) rem.onclick = async () => { try { const on = await api('phoneRemember', at, true); note($('#phone-note'), on ? 'Remembered: the writer will know.' : 'Not saved.'); } catch (e) { note($('#phone-note'), e.message); } };
     for (const th of body.querySelectorAll('.thread')) {

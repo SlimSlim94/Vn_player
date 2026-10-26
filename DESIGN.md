@@ -349,14 +349,16 @@ Every coordinate in the 3D constellation has semantic meaning derived from `api(
 The player's add-ons each have their own screen, reached from a **dock** of small translucent emoji launchers on the left edge of the frame (`public/dock.mjs`, `public/dock.css`). Every screen is built from live VN-FX data through the engine bridge (`/api/vnfx`) and every control writes back, so nothing on them is static text. Argon: restyle freely inside the rules below; the ids, `data-*` hooks and bridge calls are the contract.
 
 ### The dock (`#dock`)
-- A vertical column of 34px round buttons (`.dock-btn[data-tool]`, emoji inside `<span>`, a count in `.dock-badge`), left 8px, top 36% of the frame, frosted (`backdrop-filter: blur(6px)`, 42% ink, 72% opacity). Six seconds after the last touch it slides to a 16px tab (`#dock.idle`, `#dock-tab`) so the stage stays clean; any touch on the frame wakes it. Hidden under Read mode and the script view.
+- A row of 34px round buttons across the top of the stage, directly under the scene line of the top bar (`.dock-btn[data-tool]`, emoji inside `<span>`, a count in `.dock-badge`), left/right 8px, top 8px, frosted (`backdrop-filter: blur(6px)`, 42% ink, 78% opacity). Six seconds after the last touch the buttons fade out and a single ⋯ pill stays at the left (`#dock.idle`, `#dock-tab`); any touch on the stage or the pill wakes them. Hidden under Read mode and the script view. While the dock is awake the telepathy banner (`#mind-bar`) sits 44px lower; the dock fires `vnp:dock` on every wake/idle change so `app.js` re-places the banner (transition on `top`).
+- Argon owns the look of these buttons from here (size, glass, spacing, the idle pill, a label on long-press if wanted); keep `#dock`, `#dock-tab`, `.dock-btn[data-tool]`, `.dock-badge`, the `idle` class and the `vnp:dock` event.
+- The 💞 Bonds button opens `#sheet-rel`, which is where the Cast Nexus (the 3D bonds web specified above) goes: build it inside `#rel-main` per that spec and its constraints; the dock needs no change for it.
 - Order and purpose: 💡 Plot Muse · 🕵 Offscreen (badge = unread proposals) · 🎭 Scene Moves · 💞 Bonds · 🩹 Injuries (badge = people hurt) · 📜 Chronicle · 💭 Inner thoughts (badge = notes waiting for the next reply) · 🕒 Story clock · 📱 Sean's phone · 🧠 HUD & memories (badge = memories recalled this turn).
 - Badges refresh on every `vnp:bar` (each bar render) and the offscreen poll (45 s).
 
 ### 🕵 Offscreen (`#sheet-offscreen`)
 *What it is:* VN-FX's planner proposes what off-screen people do between scenes (every few replies, or on request); approved moves ride in the writer's notes until the player marks them surfaced.
-*Layout:* intro line; an "actor (optional)" input with a 🕵 propose button (`#off-actor`, `#off-go`, note `#off-note`); **Proposed · waiting for you** cards; **Approved · waiting to surface** cards. A card (`.dk-card.dk-off[data-id]`): actor in caps, a `soon`/`later` tag (`.dk-tag.hot` for soon), the move in the lead type (`.dk-move`), 🎯 why, 👁 visible sign, then actions `[data-off=approve|reroll|veto]` or `[data-off=surfaced|drop]`. Empty states say what to do.
-*Bridge:* `offscreen`, `offscreenSeen`, `offscreenPropose(actor)`, `offscreenAct(id, act)`.
+*Layout:* intro line; an "actor (optional)" input with a 🕵 propose button (`#off-actor`, `#off-go`, note `#off-note`); **Proposed · waiting for you** cards with a **Clear all** button in the heading (`[data-off-all=veto-all]`); **Approved · waiting to surface** cards with **Drop all** (`[data-off-all=drop-all]`). A card (`.dk-card.dk-off[data-id]`): actor in caps, a `soon`/`later` tag (`.dk-tag.hot` for soon), the move in the lead type (`.dk-move`), 🎯 why, 👁 visible sign, then actions `[data-off=approve|reroll|veto]` or `[data-off=surfaced|drop]`. Empty states say what to do.
+*Bridge:* `offscreen`, `offscreenSeen`, `offscreenPropose(actor)`, `offscreenAct(id, act)` where act is `approve | veto | surfaced | drop | veto-all | drop-all`.
 
 ### 📜 Chronicle (`#sheet-chronicle`)
 *What it is:* the episode cards and the milestone journal ("first time …" moments the writer is reminded of).
@@ -365,8 +367,8 @@ The player's add-ons each have their own screen, reached from a **dock** of smal
 
 ### 💭 Inner thoughts (`#sheet-inner`)
 *What it is:* private directions for one character's next thoughts; the side model sharpens the wording; the writer sees it once.
-*Layout:* cards newest first (`.dk-card.dk-inner[data-id]`, `.live` while unused): who, a `next reply` (hot) or `used in #n` tag, the sharpened text, "you wrote: …" underneath when it differs, ✕ `[data-inner-del]`; then **Queue the thought** (`#inner-form`: who select without Sean + text; runs `/think who: text`).
-*Bridge:* `innerRemove(id)`; the queue itself arrives with `state.story.inner`.
+*Layout:* a tools row (`.dk-tools`: **Clear used** / **Clear all**, `[data-inner-clear=used|all]`), then cards newest first (`.dk-card.dk-inner[data-id]`, `.live` while unused): who, a `next reply` (hot) or `used in #n` tag, the sharpened text, "you wrote: …" underneath when it differs, ✕ `[data-inner-del]`; then **Queue the thought** (`#inner-form`: who select without Sean + text; runs `/think who: text`).
+*Bridge:* `innerRemove(id)`, `innerClear(usedOnly)`; the queue itself arrives with `state.story.inner`.
 
 ### 🕒 Story clock (`#sheet-clock`)
 *What it is:* VN-FX's day counter, told to the writer before every reply.
@@ -375,11 +377,11 @@ The player's add-ons each have their own screen, reached from a **dock** of smal
 
 ### 🩹 Injuries (`#sheet-injuries`)
 *What it is:* the continuity sentry's record. Manual only (VN-FX `sentryManual` is on): the prose never adds injuries; the writer is told the list before every reply.
-*Layout:* current injuries as cards (`.dk-card.dk-inj[data-key][data-part]`: who, `left arm · serious` tag (hot at level 3), the sentry's description, your note; actions **Heal a bit** / **Healed** `[data-heal=n]`), "Nobody is hurt." when empty; **Record an injury** (`#injury-form`: who select, severity segment `#inj-sev` light/real/serious, one plain-words field `#inj-note`; the body part and side are read from the words: wrist→arm, ankle→leg, "left"…).
+*Layout:* current injuries as cards (`.dk-card.dk-inj[data-key][data-part]`: who, `left arm · serious` tag (hot at level 3), the sentry's description, your note; actions **Heal a bit** / **Healed** `[data-heal=n]`), a **Heal everyone** tool above them (`[data-heal-all]`), "Nobody is hurt." when empty; **Record an injury** (`#injury-form`: who select, severity segment `#inj-sev` light/real/serious, one plain-words field `#inj-note`; the body part and side are read from the words: wrist→arm, ankle→leg, "left"…).
 *Bridge:* `injuries(mesId)`, `injuryParts`, `injuryKey`, `injuryName`, `injuryRecord(entries, mesId)`.
 
 ### Existing screens the dock also opens
-💡 `#sheet-muse` (Plot Muse: horizon/count/focus, idea cards with Use/Pin, the pinned list), 🎭 `#sheet-moves` (Scene Moves), 💞 `#sheet-rel` (Bonds: the list today; the Cast Nexus above is the planned 3D view, not built yet), 📱 `#sheet-phone`, 🧠 `#sheet-hud` (now only the writer's HUD fields, the peek and the memories recalled this turn).
+💡 `#sheet-muse` (Plot Muse: horizon/count/focus, idea cards with Use/Pin, the pinned list), 🎭 `#sheet-moves` (Scene Moves), 💞 `#sheet-rel` (Bonds: the list today; the Cast Nexus above is the planned 3D view, not built yet), 📱 `#sheet-phone` (now with **Clear the phone**, `#phone-clear`, which empties the latest update's texts and feed through `phoneClear(mesId)`), 🧠 `#sheet-hud` (now only the writer's HUD fields, the peek and the memories recalled this turn).
 
 ### Rules for restyling
 - Keep the sheet ids, the `data-*` attributes and the form ids above; the handlers in `dock.mjs` bind to them. New looks go in `dock.css` (and `extras.css` for the older sheets).

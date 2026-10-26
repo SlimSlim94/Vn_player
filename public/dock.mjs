@@ -25,7 +25,7 @@ const TOOLS = [
 const D = { off: null, injN: 0, hideT: 0 };
 function buildDock() {
     const nav = document.createElement('nav'); nav.id = 'dock'; nav.setAttribute('aria-label', 'Add-ons');
-    nav.innerHTML = `<button type="button" id="dock-tab" aria-label="Show the add-ons">›</button>` + TOOLS.map((t) => `<button type="button" class="dock-btn" data-tool="${t.id}" aria-label="${esc(t.label)}" title="${esc(t.label)}"><span>${t.icon}</span><i class="dock-badge" hidden></i></button>`).join('');
+    nav.innerHTML = `<button type="button" id="dock-tab" aria-label="Show the add-ons">⋯</button>` + TOOLS.map((t) => `<button type="button" class="dock-btn" data-tool="${t.id}" aria-label="${esc(t.label)}" title="${esc(t.label)}"><span>${t.icon}</span><i class="dock-badge" hidden></i></button>`).join('');
     $('#frame').appendChild(nav);
     nav.addEventListener('click', (e) => {
         if (e.target.closest('#dock-tab')) { wake(); return; }
@@ -37,7 +37,7 @@ function buildDock() {
     });
     wake();
 }
-function wake() { const nav = $('#dock'); nav.classList.remove('idle'); clearTimeout(D.hideT); D.hideT = setTimeout(() => nav.classList.add('idle'), 6000); }
+function wake() { const nav = $('#dock'); const was = nav.classList.contains('idle'); nav.classList.remove('idle'); if (was) document.dispatchEvent(new CustomEvent('vnp:dock')); clearTimeout(D.hideT); D.hideT = setTimeout(() => { nav.classList.add('idle'); document.dispatchEvent(new CustomEvent('vnp:dock')); }, 6000); }
 function badges() {
     for (const t of TOOLS) { const b = $(`#dock [data-tool="${t.id}"] .dock-badge`); if (!b) continue; const n = t.badge ? t.badge() : 0; b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); }
 }
@@ -53,8 +53,8 @@ async function renderOffscreen() {
     const body = $('#off-body'); body.innerHTML = '<p class="quiet">Loading…</p>';
     try { D.off = await api('offscreen'); } catch (e) { body.innerHTML = `<p class="quiet">${esc(e.message)}</p>`; return; }
     const o = D.off || { pending: [], approved: [] };
-    body.innerHTML = `<h3>Proposed · waiting for you</h3>${o.pending.length ? o.pending.map((m) => offCard(m, 'pending')).join('') : '<p class="quiet">Nothing proposed. Ask for moves, or wait: the muse proposes some every few replies.</p>'}
-      <h3>Approved · waiting to surface</h3>${o.approved.length ? o.approved.map((m) => offCard(m, 'approved')).join('') : '<p class="quiet">Nothing in the writer\'s notes right now.</p>'}`;
+    body.innerHTML = `<h3>Proposed · waiting for you${o.pending.length ? ` <button type="button" class="dk-clear dk-danger" data-off-all="veto-all">Clear all (${o.pending.length})</button>` : ''}</h3>${o.pending.length ? o.pending.map((m) => offCard(m, 'pending')).join('') : '<p class="quiet">Nothing proposed. Ask for moves, or wait: the muse proposes some every few replies.</p>'}
+      <h3>Approved · waiting to surface${o.approved.length ? ` <button type="button" class="dk-clear dk-danger" data-off-all="drop-all">Drop all (${o.approved.length})</button>` : ''}</h3>${o.approved.length ? o.approved.map((m) => offCard(m, 'approved')).join('') : '<p class="quiet">Nothing in the writer\'s notes right now.</p>'}`;
     if (o.pending.some((m) => !m.seen)) { try { await api('offscreenSeen'); } catch { /* ignore */ } }
     badges();
 }
@@ -67,6 +67,7 @@ function buildOffscreen() {
       <div id="off-body"></div></section>`);
     $('#off-go').onclick = async () => { note($('#off-note'), 'Asking the planner… this takes a moment.'); $('#off-go').disabled = true; try { D.off = await api('offscreenPropose', $('#off-actor').value.trim()); note($('#off-note'), ''); await renderOffscreen(); } catch (e) { note($('#off-note'), 'Failed: ' + e.message); } $('#off-go').disabled = false; };
     $('#sheet-offscreen').addEventListener('click', async (e) => {
+        const all = e.target.closest('[data-off-all]'); if (all) { try { D.off = await api('offscreenAct', '', all.dataset.offAll); } catch (err) { note($('#off-note'), 'Failed: ' + err.message); } await renderOffscreen(); return; }
         const b = e.target.closest('[data-off]'); if (!b) return; const id = b.closest('.dk-off')?.dataset.id; if (!id) return;
         if (b.dataset.off === 'reroll') { const actor = b.closest('.dk-off').querySelector('b').textContent; note($('#off-note'), `Rerolling ${actor}…`); try { await api('offscreenAct', id, 'veto'); D.off = await api('offscreenPropose', actor); note($('#off-note'), ''); } catch (err) { note($('#off-note'), 'Failed: ' + err.message); } await renderOffscreen(); return; }
         try { D.off = await api('offscreenAct', id, b.dataset.off); } catch (err) { note($('#off-note'), 'Failed: ' + err.message); } await renderOffscreen();
@@ -98,13 +99,14 @@ function buildChronicle() {
 function renderInner() {
     const list = (V().S.story?.inner || []).slice().reverse(); const body = $('#inner-body');
     body.innerHTML = `<p class="quiet">A note the writer sees once, for the next reply: what someone is quietly thinking. The side model sharpens your wording.</p>
+      ${list.length ? `<div class="dk-tools"><button type="button" data-inner-clear="used">Clear used</button><button type="button" class="dk-danger" data-inner-clear="all">Clear all</button></div>` : ''}
       ${list.length ? list.map((n) => `<div class="dk-card dk-inner${n.used == null ? ' live' : ''}" data-id="${esc(n.id)}"><div class="dk-head"><b>${esc(n.who)}</b><i class="dk-tag${n.used == null ? ' hot' : ''}">${n.used == null ? 'next reply' : 'used in #' + n.used}</i><button type="button" data-inner-del aria-label="Remove">✕</button></div><p>${esc(n.text || n.raw)}</p>${n.raw && n.text && n.raw !== n.text ? `<p class="quiet">you wrote: ${esc(n.raw)}</p>` : ''}</div>`).join('') : '<p class="quiet">No thoughts queued.</p>'}
       <form id="inner-form"><div class="ex-grid"><select id="inner-who" aria-label="Who">${castNames().filter((n) => n !== 'Sean').map((n) => `<option>${esc(n)}</option>`).join('')}</select><input id="inner-text" placeholder="what they're quietly thinking…" aria-label="Thought"></div><div class="row"><button type="submit" class="wide">Queue the thought</button></div></form>`;
     $('#inner-form').onsubmit = async (e) => { e.preventDefault(); const t = $('#inner-text').value.trim(); if (!t) return; await V().slash(`/think ${$('#inner-who').value}: ${t}`); setTimeout(async () => { await V().refresh(); renderInner(); badges(); }, 2500); $('#inner-text').value = ''; V().status('thought queued'); setTimeout(() => V().status(''), 2000); };
 }
 function buildInner() {
     document.body.insertAdjacentHTML('beforeend', `<section id="sheet-inner" class="sheet" hidden aria-label="Inner thoughts"><div class="head"><b>Inner thoughts</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="inner-body"></div></section>`);
-    $('#sheet-inner').addEventListener('click', async (e) => { const d = e.target.closest('[data-inner-del]'); if (!d) return; try { await api('innerRemove', d.closest('.dk-inner').dataset.id); await V().refresh(); renderInner(); badges(); } catch (err) { V().status('thought: ' + err.message); } });
+    $('#sheet-inner').addEventListener('click', async (e) => { const c = e.target.closest('[data-inner-clear]'); if (c) { try { await api('innerClear', c.dataset.innerClear === 'used'); await V().refresh(); renderInner(); badges(); } catch (err) { V().status('thoughts: ' + err.message); } return; } const d = e.target.closest('[data-inner-del]'); if (!d) return; try { await api('innerRemove', d.closest('.dk-inner').dataset.id); await V().refresh(); renderInner(); badges(); } catch (err) { V().status('thought: ' + err.message); } });
 }
 
 // ---- 🕒 Story clock: which day the scene is on, and the day the next scene starts ----
@@ -137,7 +139,7 @@ async function renderInjuries() {
     for (const [key, byPart] of Object.entries(cur)) { let name = key; try { name = await api('injuryName', key); } catch { /* key */ }
         for (const [part, x] of Object.entries(byPart)) { n++; cards += `<div class="dk-card dk-inj" data-key="${esc(key)}" data-part="${esc(part)}"><div class="dk-head"><b>${esc(name)}</b><i class="dk-tag${x.lvl >= 3 ? ' hot' : ''}">${esc([x.side, part].filter(Boolean).join(' '))} · ${['', 'light', 'real', 'serious'][x.lvl] || x.lvl}</i></div><p>${esc(parts.desc?.[part]?.[x.lvl] || '')}${x.note && !/^(?:set in the panel|heal)/i.test(x.note) ? ` — ${esc(x.note)}` : ''}</p><div class="ex-actions"><button type="button" data-heal="${Math.max(0, x.lvl - 1)}">Heal a bit</button><button type="button" data-heal="0" class="dk-danger">Healed</button></div></div>`; } }
     D.injN = n; badges();
-    body.innerHTML = `<p class="quiet">Only what you record here counts; the writer is told this list before every reply until it heals.</p>${cards || '<p class="quiet">Nobody is hurt.</p>'}
+    body.innerHTML = `<p class="quiet">Only what you record here counts; the writer is told this list before every reply until it heals.</p>${cards ? `<div class="dk-tools"><button type="button" class="dk-danger" data-heal-all>Heal everyone</button></div>` : ''}${cards || '<p class="quiet">Nobody is hurt.</p>'}
       <h3>Record an injury</h3><form id="injury-form"><div class="ex-grid"><select id="inj-who" aria-label="Who">${castNames().map((x) => `<option>${esc(x)}</option>`).join('')}</select>
       <div class="seg ex-seg" id="inj-sev"><button type="button" data-lvl="1">light</button><button type="button" data-lvl="2" class="on">real</button><button type="button" data-lvl="3">serious</button></div></div>
       <input id="inj-note" placeholder="What happened (e.g. twisted his left ankle on the drop)" aria-label="What happened"><div class="row"><button type="submit" class="wide">Record</button></div><p class="quiet ex-note" id="inj-note-out" hidden></p></form>`;
@@ -147,7 +149,9 @@ async function renderInjuries() {
 }
 function buildInjuries() {
     document.body.insertAdjacentHTML('beforeend', `<section id="sheet-injuries" class="sheet" hidden aria-label="Injuries"><div class="head"><b>Injuries</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="inj-body"></div></section>`);
-    $('#sheet-injuries').addEventListener('click', async (e) => { const b = e.target.closest('[data-heal]'); if (!b) return; const card = b.closest('.dk-inj'); try { await api('injuryRecord', [{ key: card.dataset.key, part: card.dataset.part, lvl: Number(b.dataset.heal), note: Number(b.dataset.heal) ? 'healing (player)' : 'healed (player)' }], lastReply()); await V().refresh(); await renderInjuries(); } catch (err) { V().status('injury: ' + err.message); } });
+    $('#sheet-injuries').addEventListener('click', async (e) => {
+        if (e.target.closest('[data-heal-all]')) { try { const cur = await api('injuries', lastReply()) || {}; const entries = []; for (const [key, byPart] of Object.entries(cur)) for (const part of Object.keys(byPart)) entries.push({ key, part, lvl: 0, note: 'healed (player)' }); if (entries.length) await api('injuryRecord', entries, lastReply()); await V().refresh(); await renderInjuries(); } catch (err) { V().status('injury: ' + err.message); } return; }
+        const b = e.target.closest('[data-heal]'); if (!b) return; const card = b.closest('.dk-inj'); try { await api('injuryRecord', [{ key: card.dataset.key, part: card.dataset.part, lvl: Number(b.dataset.heal), note: Number(b.dataset.heal) ? 'healing (player)' : 'healed (player)' }], lastReply()); await V().refresh(); await renderInjuries(); } catch (err) { V().status('injury: ' + err.message); } });
 }
 
 // ---- boot ----
