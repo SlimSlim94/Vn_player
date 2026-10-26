@@ -99,6 +99,7 @@ async function handle(req, res) {
         if (req.method === 'POST' && url.pathname === '/api/regenerate') return json(res, 200, { result: await engine.regenerate() });
         if (req.method === 'POST' && url.pathname === '/api/stop') return json(res, 200, { result: await engine.stop() });
         if (req.method === 'POST' && url.pathname === '/api/edit') { const b = await body(req); return json(res, 200, { result: await engine.edit(b.i, b.text) }); }
+        if (req.method === 'POST' && url.pathname === '/api/split') { const b = await body(req); return json(res, 200, { result: await engine.split(b.i, b.keep) }); }   // the tail of message i (from char `keep`) becomes the writer's own message
         if (req.method === 'POST' && url.pathname === '/api/attach') { const b = await body(req); if (!/^data:image\//.test(String(b.dataUrl || ''))) return json(res, 400, { error: 'image data URL only' }); return json(res, 200, { result: await engine.attach(b.dataUrl, b.name) }); }
         if (req.method === 'POST' && url.pathname === '/api/impersonate') { const b = await body(req); return json(res, 200, { text: await engine.impersonate(b.hint) }); }
         if (req.method === 'POST' && url.pathname === '/api/mute') { const b = await body(req); return json(res, 200, { result: await engine.mute(b.name, b.on) }); }

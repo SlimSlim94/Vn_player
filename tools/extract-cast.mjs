@@ -26,12 +26,16 @@ function literal(name) {   // the `{ ... }` (or `new Set([...])`) after `const N
 }
 
 const voices = literal('REAL_VOICES'), directions = literal('VOICE_DIRECTION');
+// the stage roster (key -> [label, colour, names]) decides who is who, and the female list is keyed by it
+const stage = fs.readFileSync(SRC.replace(/index\.js$/, 'pixel-stage.js'), 'utf8'); const rAt = stage.indexOf('const ROSTER = ');
+const roster = (() => { let i = stage.indexOf('{', rAt), depth = 0, j = i, quote = null; for (; j < stage.length; j++) { const c = stage[j]; if (quote) { if (c === '\\') j++; else if (c === quote) quote = null; continue; } if (c === '"' || c === "'" || c === '`') { quote = c; continue; } if (c === '/' && stage[j + 1] === '/') { j = stage.indexOf('\n', j); continue; } if (c === '{' || c === '[') depth++; else if (c === '}' || c === ']') { depth--; if (depth === 0) break; } } return new Function(`return (${stage.slice(i, j + 1)})`)(); })();
 const m = src.match(/for \(const \[a, b\] of (\[\[[\s\S]*?\]\])\) VOICE_DIRECTION\[a\] = VOICE_DIRECTION\[b\]/);
 if (m) for (const [a, b] of new Function(`return (${m[1]})`)()) directions[a] = directions[b];
 const cast = {
     voices, directions,
     aliases: { ...literal('VOICE_ALIASES'), ...literal('REAL_ALIASES') },
     female: [...literal('VOICE_FEMALE')],
+    roster: Object.fromEntries(Object.entries(roster).map(([k, r]) => [k, Array.isArray(r) ? r[2] : (r.names || [])])),   // key -> the names that mean this character
     male: literal('REAL_MALE'),
     any: literal('VOICE_DIRECTION_ANY'),
     moods: literal('VOICE_MOOD_DIRECTION'),
@@ -40,4 +44,4 @@ const cast = {
 fs.writeFileSync(new URL('../cast.json', import.meta.url), JSON.stringify(cast, null, 1));
 // the outfit detector is a pure module in VN-FX (no ST imports): the player uses a verbatim copy
 fs.copyFileSync(SRC.replace(/index\.js$/, 'outfits.js'), new URL('../public/outfits.mjs', import.meta.url));
-console.log(`cast.json: ${Object.keys(voices).length} voices, ${Object.keys(directions).length} directions, from VN-FX ${cast.source.version}`);
+console.log(`cast.json: ${Object.keys(roster).length} roster keys, ${Object.keys(voices).length} voices, ${Object.keys(directions).length} directions, from VN-FX ${cast.source.version}`);

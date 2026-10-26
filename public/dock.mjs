@@ -1,4 +1,4 @@
-// The dock (2026-10-26): a column of small translucent emoji launchers on the left edge of the frame, one per add-on, each
+// The dock (2026-10-26): a row of translucent launchers at the top of the frame, one per add-on, each
 // opening its own sheet with real controls (approve, veto, remove, heal, add) instead of static text. The sheets talk to
 // VN-FX through the engine bridge (/api/vnfx), so what you do here is what the writer is told. Design notes: DESIGN.md "check1".
 const $ = (s) => document.querySelector(s);
@@ -8,6 +8,24 @@ const api = async (fn, ...args) => { const r = await (await fetch('/api/vnfx', {
 const lastReply = () => { const M = V().S.messages; for (let k = M.length - 1; k >= 0; k--) if (!M[k].is_user) return k; return M.length - 1; };
 const note = (el, t) => { if (!el) return; el.hidden = !t; el.textContent = t || ''; };
 const castNames = () => ['Sean', ...(V().S.castInfo || []).map((c) => c.name).filter((n) => !/narrator/i.test(n))];
+
+const DK_COLORS = {
+    sean: '#facc15', momo: '#fb7185', mirko: '#fbbf24', midnight: '#c084fc', juri: '#facc15',
+    bakugo: '#fb923c', midoriya: '#34d399', shoto: '#38bdf8', allmight: '#facc15', iida: '#38bdf8',
+    jiro: '#a78bfa', uraraka: '#f472b6', kirishima: '#f87171', tsuyu: '#4ade80', kaminari: '#fde047',
+    ashido: '#f472b6', aizawa: '#94a3b8', hawks: '#f87171', endeavor: '#fb923c', toga: '#fb7185',
+};
+function dkColor(name) {
+    const k = V()?.keyOf?.(name);
+    return (k && DK_COLORS[k]) || '#7fb7ff';
+}
+function dkAva(name) {
+    const cName = V()?.canon?.(name) || String(name || '').trim();
+    const html = V()?.avatarHtml?.(cName, V()?.S?.page || 0, 'dk-ava');
+    if (html) return html;
+    const initials = String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '?';
+    return `<span class="dk-ava dk-mono">${esc(initials)}</span>`;
+}
 
 // ---- the launchers ----
 const TOOLS = [
@@ -23,6 +41,12 @@ const TOOLS = [
     { id: 'hud', icon: '🧠', label: 'HUD & memories', sheet: '#sheet-hud', badge: () => String(V().S.recall || '').split('\n').filter((l) => l.trim().length > 12).length },
 ];
 const D = { off: null, injN: 0, hideT: 0 };
+function syncActiveDock(sheetId = '') {
+    document.querySelectorAll('#dock .dock-btn').forEach((b) => {
+        const t = TOOLS.find((x) => x.id === b.dataset.tool);
+        b.classList.toggle('on', !!(t && t.sheet === sheetId && !$(t.sheet)?.hidden));
+    });
+}
 function buildDock() {
     const nav = document.createElement('nav'); nav.id = 'dock'; nav.setAttribute('aria-label', 'Add-ons');
     nav.innerHTML = `<button type="button" id="dock-tab" aria-label="Show the add-ons">⋯</button>` + TOOLS.map((t) => `<button type="button" class="dock-btn" data-tool="${t.id}" aria-label="${esc(t.label)}" title="${esc(t.label)}"><span>${t.icon}</span><i class="dock-badge" hidden></i></button>`).join('');
@@ -30,14 +54,34 @@ function buildDock() {
     nav.addEventListener('click', (e) => {
         if (e.target.closest('#dock-tab')) { wake(); return; }
         const b = e.target.closest('[data-tool]'); if (!b) return; const t = TOOLS.find((x) => x.id === b.dataset.tool);
-        if (t.id === 'hud') { $('#btn-hud').click(); return; }
-        if (t.id === 'phone') { $('#opt-phone').click(); return; }
+        wake();
+        if (t.id === 'hud') { $('#btn-hud').click(); syncActiveDock('#sheet-hud'); return; }
+        if (t.id === 'phone') { $('#opt-phone').click(); syncActiveDock('#sheet-phone'); return; }
         if (!$(t.sheet)) return;
-        V().openSheet(t.sheet); if (t.id === 'offscreen') renderOffscreen(); if (t.id === 'chronicle') renderChronicle(); if (t.id === 'inner') renderInner(); if (t.id === 'clock') renderClock(); if (t.id === 'injuries') renderInjuries();
+        V().openSheet(t.sheet);
+        syncActiveDock(t.sheet);
+        if (t.id === 'offscreen') renderOffscreen();
+        if (t.id === 'chronicle') renderChronicle();
+        if (t.id === 'inner') renderInner();
+        if (t.id === 'clock') renderClock();
+        if (t.id === 'injuries') renderInjuries();
     });
+    document.addEventListener('vnp:sheet', (e) => { syncActiveDock(e.detail || ''); });
     wake();
 }
-function wake() { const nav = $('#dock'); const was = nav.classList.contains('idle'); nav.classList.remove('idle'); if (was) document.dispatchEvent(new CustomEvent('vnp:dock')); clearTimeout(D.hideT); D.hideT = setTimeout(() => { nav.classList.add('idle'); document.dispatchEvent(new CustomEvent('vnp:dock')); }, 6000); }
+function wake() {
+    const nav = $('#dock'); if (!nav) return;
+    const was = nav.classList.contains('idle');
+    nav.classList.remove('idle');
+    if (was) document.dispatchEvent(new CustomEvent('vnp:dock'));
+    clearTimeout(D.hideT);
+    D.hideT = setTimeout(() => {
+        const anyOpen = [...document.querySelectorAll('.sheet')].some((s) => !s.hidden);
+        if (anyOpen) return;
+        nav.classList.add('idle');
+        document.dispatchEvent(new CustomEvent('vnp:dock'));
+    }, 8000);
+}
 function badges() {
     for (const t of TOOLS) { const b = $(`#dock [data-tool="${t.id}"] .dock-badge`); if (!b) continue; const n = t.badge ? t.badge() : 0; b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); }
 }
@@ -45,16 +89,17 @@ async function pollOff() { try { D.off = await api('offscreen'); } catch { /* en
 
 // ---- 🕵 Offscreen: the world moving where Sean can't see, with the player's approval ----
 function offCard(m, kind) {
-    return `<div class="dk-card dk-off" data-id="${esc(m.id)}"><div class="dk-head"><b>${esc(m.actor)}</b><i class="dk-tag${m.timing === 'later' ? '' : ' hot'}">${m.timing === 'later' ? 'later' : 'soon'}</i>${kind === 'approved' ? '<i class="dk-tag ok">approved</i>' : ''}</div>
-      <p class="dk-move">${esc(m.move)}</p>${m.why ? `<p class="dk-row"><b>🎯</b>${esc(m.why)}</p>` : ''}${m.visible_sign ? `<p class="dk-row"><b>👁</b>${esc(m.visible_sign)}</p>` : ''}
+    const col = dkColor(m.actor);
+    return `<div class="dk-card dk-off" data-id="${esc(m.id)}" style="--dk-c:${col}"><div class="dk-head">${dkAva(m.actor)}<b>${esc(m.actor)}</b><i class="dk-tag${m.timing === 'later' ? '' : ' hot'}">${m.timing === 'later' ? 'later' : 'soon'}</i>${kind === 'approved' ? '<i class="dk-tag ok">approved</i>' : ''}</div>
+      <p class="dk-move">${esc(m.move)}</p>${m.why ? `<p class="dk-row"><b>🎯</b><span>${esc(m.why)}</span></p>` : ''}${m.visible_sign ? `<p class="dk-row"><b>👁</b><span>${esc(m.visible_sign)}</span></p>` : ''}
       <div class="ex-actions">${kind === 'pending' ? `<button type="button" data-off="approve">✔ Approve</button><button type="button" data-off="reroll">↻ Reroll</button><button type="button" data-off="veto" class="dk-danger">✕ Veto</button>` : `<button type="button" data-off="surfaced">✔ It surfaced</button><button type="button" data-off="drop" class="dk-danger">✕ Drop</button>`}</div></div>`;
 }
 async function renderOffscreen() {
     const body = $('#off-body'); body.innerHTML = '<p class="quiet">Loading…</p>';
     try { D.off = await api('offscreen'); } catch (e) { body.innerHTML = `<p class="quiet">${esc(e.message)}</p>`; return; }
     const o = D.off || { pending: [], approved: [] };
-    body.innerHTML = `<h3>Proposed · waiting for you${o.pending.length ? ` <button type="button" class="dk-clear dk-danger" data-off-all="veto-all">Clear all (${o.pending.length})</button>` : ''}</h3>${o.pending.length ? o.pending.map((m) => offCard(m, 'pending')).join('') : '<p class="quiet">Nothing proposed. Ask for moves, or wait: the muse proposes some every few replies.</p>'}
-      <h3>Approved · waiting to surface${o.approved.length ? ` <button type="button" class="dk-clear dk-danger" data-off-all="drop-all">Drop all (${o.approved.length})</button>` : ''}</h3>${o.approved.length ? o.approved.map((m) => offCard(m, 'approved')).join('') : '<p class="quiet">Nothing in the writer\'s notes right now.</p>'}`;
+    body.innerHTML = `<h3>Proposed · waiting for you${o.pending.length ? ` <button type="button" class="dk-clear dk-danger" data-off-all="veto-all">Clear all (${o.pending.length})</button>` : ''}</h3>${o.pending.length ? o.pending.map((m) => offCard(m, 'pending')).join('') : '<p class="quiet dk-empty">Nothing proposed right now. Ask for moves above, or wait: the muse proposes some every few replies.</p>'}
+      <h3>Approved · waiting to surface${o.approved.length ? ` <button type="button" class="dk-clear dk-danger" data-off-all="drop-all">Drop all (${o.approved.length})</button>` : ''}</h3>${o.approved.length ? o.approved.map((m) => offCard(m, 'approved')).join('') : '<p class="quiet dk-empty">Nothing queued in the writer\'s offscreen notes right now.</p>'}`;
     if (o.pending.some((m) => !m.seen)) { try { await api('offscreenSeen'); } catch { /* ignore */ } }
     badges();
 }
@@ -83,8 +128,8 @@ async function renderChronicle() {
     const days = [...byDay.keys()].sort((a, b) => b - a);
     body.innerHTML = `${eps.length ? `<h3>Episodes</h3><div class="dk-eps">${eps.map((e) => `<button type="button" class="dk-ep" data-i="${e.mesId}"><b>${esc(e.n != null ? 'Ep ' + e.n : e.act || '')}</b><span>${esc(e.title || e.beat || e.act || '')}</span></button>`).join('')}</div>` : ''}
       <h3>Milestones</h3><p class="quiet">Firsts the story reached, by story day. The latest few ride with the writer so it remembers them.</p>
-      ${days.length ? days.map((d) => `<div class="dk-day"><i>Day ${d}</i>${byDay.get(d).slice().reverse().map((m) => `<div class="dk-ms" data-id="${esc(m.id)}"><b>${esc(m.who)}</b><span>${esc(m.text)}${m.flashback ? ' <em>flashback</em>' : ''}${m.src === 'user' ? ' <em>yours</em>' : ''}</span><button type="button" data-ms-del aria-label="Remove">✕</button></div>`).join('')}</div>`).join('') : '<p class="quiet">No milestones yet.</p>'}
-      <h3>Add a milestone</h3><form id="ms-form"><div class="ex-grid"><select id="ms-who" aria-label="Who">${castNames().map((n) => `<option>${esc(n)}</option>`).join('')}<option>Class 1-A</option></select><input id="ms-text" placeholder="first time …" aria-label="Milestone"></div><div class="row"><button type="submit" class="wide">Add</button></div></form>`;
+      ${days.length ? days.map((d) => `<div class="dk-day"><i>Day ${d}</i>${byDay.get(d).slice().reverse().map((m) => `<div class="dk-ms" data-id="${esc(m.id)}" style="--dk-c:${dkColor(m.who)}"><b>${esc(m.who)}</b><span>${esc(m.text)}${m.flashback ? ' <em>flashback</em>' : ''}${m.src === 'user' ? ' <em>yours</em>' : ''}</span><button type="button" data-ms-del aria-label="Remove">✕</button></div>`).join('')}</div>`).join('') : '<p class="quiet dk-empty">No milestones recorded yet.</p>'}
+      <h3>Add a milestone</h3><form id="ms-form"><div class="ex-grid dk-who-grid"><select id="ms-who" aria-label="Who">${castNames().map((n) => `<option>${esc(n)}</option>`).join('')}<option>Class 1-A</option></select><input id="ms-text" placeholder="first time …" aria-label="Milestone"></div><div class="row"><button type="submit" class="wide ex-cta">★ Record Milestone</button></div></form>`;
     $('#ms-form').onsubmit = async (e) => { e.preventDefault(); const t = $('#ms-text').value.trim(); if (!t) return; try { await api('milestoneAdd', $('#ms-who').value, t); await V().refresh(); await renderChronicle(); } catch (err) { V().status('milestone: ' + err.message); } };
 }
 function buildChronicle() {
@@ -100,8 +145,8 @@ function renderInner() {
     const list = (V().S.story?.inner || []).slice().reverse(); const body = $('#inner-body');
     body.innerHTML = `<p class="quiet">A note the writer sees once, for the next reply: what someone is quietly thinking. The side model sharpens your wording.</p>
       ${list.length ? `<div class="dk-tools"><button type="button" data-inner-clear="used">Clear used</button><button type="button" class="dk-danger" data-inner-clear="all">Clear all</button></div>` : ''}
-      ${list.length ? list.map((n) => `<div class="dk-card dk-inner${n.used == null ? ' live' : ''}" data-id="${esc(n.id)}"><div class="dk-head"><b>${esc(n.who)}</b><i class="dk-tag${n.used == null ? ' hot' : ''}">${n.used == null ? 'next reply' : 'used in #' + n.used}</i><button type="button" data-inner-del aria-label="Remove">✕</button></div><p>${esc(n.text || n.raw)}</p>${n.raw && n.text && n.raw !== n.text ? `<p class="quiet">you wrote: ${esc(n.raw)}</p>` : ''}</div>`).join('') : '<p class="quiet">No thoughts queued.</p>'}
-      <form id="inner-form"><div class="ex-grid"><select id="inner-who" aria-label="Who">${castNames().filter((n) => n !== 'Sean').map((n) => `<option>${esc(n)}</option>`).join('')}</select><input id="inner-text" placeholder="what they're quietly thinking…" aria-label="Thought"></div><div class="row"><button type="submit" class="wide">Queue the thought</button></div></form>`;
+      ${list.length ? list.map((n) => `<div class="dk-card dk-inner${n.used == null ? ' live' : ''}" data-id="${esc(n.id)}" style="--dk-c:${dkColor(n.who)}"><div class="dk-head">${dkAva(n.who)}<b>${esc(n.who)}</b><i class="dk-tag${n.used == null ? ' hot' : ''}">${n.used == null ? 'next reply' : 'used in #' + n.used}</i><button type="button" data-inner-del aria-label="Remove">✕</button></div><p>${esc(n.text || n.raw)}</p>${n.raw && n.text && n.raw !== n.text ? `<p class="quiet dk-raw-note"><b>You wrote:</b> ${esc(n.raw)}</p>` : ''}</div>`).join('') : '<p class="quiet dk-empty">No thoughts queued for the next reply.</p>'}
+      <form id="inner-form"><div class="ex-grid dk-who-grid"><select id="inner-who" aria-label="Who">${castNames().filter((n) => n !== 'Sean').map((n) => `<option>${esc(n)}</option>`).join('')}</select><input id="inner-text" placeholder="what they're quietly thinking…" aria-label="Thought"></div><div class="row"><button type="submit" class="wide ex-cta">💭 Queue Inner Thought</button></div></form>`;
     $('#inner-form').onsubmit = async (e) => { e.preventDefault(); const t = $('#inner-text').value.trim(); if (!t) return; await V().slash(`/think ${$('#inner-who').value}: ${t}`); setTimeout(async () => { await V().refresh(); renderInner(); badges(); }, 2500); $('#inner-text').value = ''; V().status('thought queued'); setTimeout(() => V().status(''), 2000); };
 }
 function buildInner() {
@@ -116,8 +161,8 @@ async function renderClock() {
     body.innerHTML = `<p class="quiet">The writer is told the story clock before every reply. Correct it here when the HUD drifts.</p>
       <div class="dk-clock"><span>This scene is</span><div class="dk-step"><button type="button" data-clock="today" data-d="-1">−</button><b>Day ${c.today}</b><button type="button" data-clock="today" data-d="1">+</button></div></div>
       <div class="dk-clock"><span>The next scene starts</span><div class="dk-step"><button type="button" data-clock="next" data-d="-1">−</button><b>Day ${c.next}</b><button type="button" data-clock="next" data-d="1">+</button></div></div>
-      ${c.pending ? '<p class="quiet">A time skip is set: the next reply opens on that day.</p>' : ''}
-      ${when ? `<p class="quiet">The writer's HUD says: ${esc(when)}</p>` : ''}${c.flashLast ? '<p class="quiet">The last reply is a flashback; it does not move the clock.</p>' : ''}`;
+      ${c.pending ? '<p class="quiet dk-clock-meta hot">⏱ Time skip armed: the next reply opens on Day ' + c.next + '.</p>' : ''}
+      ${when ? `<p class="quiet dk-clock-meta">📡 Writer's HUD says: <b>${esc(when)}</b></p>` : ''}${c.flashLast ? '<p class="quiet dk-clock-meta">🎞 The last reply is a flashback; it does not advance the clock.</p>' : ''}`;
 }
 function buildClock() {
     document.body.insertAdjacentHTML('beforeend', `<section id="sheet-clock" class="sheet" hidden aria-label="Story clock"><div class="head"><b>Story clock</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="clock-body"></div></section>`);
@@ -137,12 +182,12 @@ async function renderInjuries() {
     const id = lastReply(); let cur = {}; try { cur = await api('injuries', id) || {}; } catch { /* none */ }
     let cards = '', n = 0;
     for (const [key, byPart] of Object.entries(cur)) { let name = key; try { name = await api('injuryName', key); } catch { /* key */ }
-        for (const [part, x] of Object.entries(byPart)) { n++; cards += `<div class="dk-card dk-inj" data-key="${esc(key)}" data-part="${esc(part)}"><div class="dk-head"><b>${esc(name)}</b><i class="dk-tag${x.lvl >= 3 ? ' hot' : ''}">${esc([x.side, part].filter(Boolean).join(' '))} · ${['', 'light', 'real', 'serious'][x.lvl] || x.lvl}</i></div><p>${esc(parts.desc?.[part]?.[x.lvl] || '')}${x.note && !/^(?:set in the panel|heal)/i.test(x.note) ? ` — ${esc(x.note)}` : ''}</p><div class="ex-actions"><button type="button" data-heal="${Math.max(0, x.lvl - 1)}">Heal a bit</button><button type="button" data-heal="0" class="dk-danger">Healed</button></div></div>`; } }
+        for (const [part, x] of Object.entries(byPart)) { n++; cards += `<div class="dk-card dk-inj" data-key="${esc(key)}" data-part="${esc(part)}" style="--dk-c:${dkColor(name)}"><div class="dk-head">${dkAva(name)}<b>${esc(name)}</b><i class="dk-tag${x.lvl >= 3 ? ' hot' : ''}">${esc([x.side, part].filter(Boolean).join(' '))} · ${['', 'light', 'real', 'serious'][x.lvl] || x.lvl}</i></div><p>${esc(parts.desc?.[part]?.[x.lvl] || '')}${x.note && !/^(?:set in the panel|heal)/i.test(x.note) ? ` — ${esc(x.note)}` : ''}</p><div class="ex-actions"><button type="button" data-heal="${Math.max(0, x.lvl - 1)}">🩹 Heal a bit</button><button type="button" data-heal="0" class="dk-danger">✔ Healed</button></div></div>`; } }
     D.injN = n; badges();
-    body.innerHTML = `<p class="quiet">Only what you record here counts; the writer is told this list before every reply until it heals.</p>${cards ? `<div class="dk-tools"><button type="button" class="dk-danger" data-heal-all>Heal everyone</button></div>` : ''}${cards || '<p class="quiet">Nobody is hurt.</p>'}
-      <h3>Record an injury</h3><form id="injury-form"><div class="ex-grid"><select id="inj-who" aria-label="Who">${castNames().map((x) => `<option>${esc(x)}</option>`).join('')}</select>
+    body.innerHTML = `<p class="quiet">Only what you record here counts; the writer is told this list before every reply until it heals.</p>${cards ? `<div class="dk-tools"><button type="button" class="dk-danger" data-heal-all>✔ Heal everyone</button></div>` : ''}${cards || '<p class="quiet dk-empty ok">✔ All clear — nobody is currently hurt.</p>'}
+      <h3>Record an injury</h3><form id="injury-form"><div class="ex-grid dk-inj-grid"><select id="inj-who" aria-label="Who">${castNames().map((x) => `<option>${esc(x)}</option>`).join('')}</select>
       <div class="seg ex-seg" id="inj-sev"><button type="button" data-lvl="1">light</button><button type="button" data-lvl="2" class="on">real</button><button type="button" data-lvl="3">serious</button></div></div>
-      <input id="inj-note" placeholder="What happened (e.g. twisted his left ankle on the drop)" aria-label="What happened"><div class="row"><button type="submit" class="wide">Record</button></div><p class="quiet ex-note" id="inj-note-out" hidden></p></form>`;
+      <input id="inj-note" placeholder="What happened (e.g. twisted his left ankle on the drop)" aria-label="What happened"><div class="row"><button type="submit" class="wide ex-cta">🩹 Record Injury</button></div><p class="quiet ex-note" id="inj-note-out" hidden></p></form>`;
     $('#inj-sev').onclick = (ev) => { const b = ev.target.closest('[data-lvl]'); if (!b) return; $('#inj-sev').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
     $('#injury-form').onsubmit = async (ev) => { ev.preventDefault(); const text = $('#inj-note').value.trim(); if (!text) { $('#inj-note').focus(); return; } const lvl = Number($('#inj-sev .on')?.dataset.lvl || 2);
         try { const key = await api('injuryKey', $('#inj-who').value); if (!key) throw new Error('unknown character'); await api('injuryRecord', [{ key, part: partOf(text), lvl, side: sideOf(text), note: text }], id); await V().refresh(); await renderInjuries(); } catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); } };
@@ -158,7 +203,7 @@ function buildInjuries() {
 function boot() {
     if (!window.vnp || !$('#frame')) { setTimeout(boot, 200); return; }
     buildOffscreen(); buildChronicle(); buildInner(); buildClock(); buildInjuries(); buildDock();
-    document.querySelectorAll('#sheet-offscreen [data-close], #sheet-chronicle [data-close], #sheet-inner [data-close], #sheet-clock [data-close], #sheet-injuries [data-close]').forEach((b) => { b.onclick = () => V().closeSheets(); });
+    document.querySelectorAll('#sheet-offscreen [data-close], #sheet-chronicle [data-close], #sheet-inner [data-close], #sheet-clock [data-close], #sheet-injuries [data-close]').forEach((b) => { b.onclick = () => { V().closeSheets(); syncActiveDock(''); }; });
     $('#frame').addEventListener('pointerdown', wake, { passive: true });
     document.addEventListener('vnp:bar', () => { badges(); });
     pollOff(); setInterval(pollOff, 45000);

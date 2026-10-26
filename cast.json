@@ -123,6 +123,308 @@
   "nurse",
   "lilly"
  ],
+ "roster": {
+  "sean": [
+   "sean",
+   "boom",
+   "kasura",
+   "sean kasura",
+   "raijin"
+  ],
+  "mirko": [
+   "mirko",
+   "rumi",
+   "usagiyama"
+  ],
+  "midnight": [
+   "midnight",
+   "nemuri",
+   "kayama"
+  ],
+  "juri": [
+   "juri",
+   "ren",
+   "violet-two",
+   "juri ren"
+  ],
+  "lilly": [
+   "lilly",
+   "lily"
+  ],
+  "allmight": [
+   "all might",
+   "toshinori",
+   "yagi",
+   "allmight"
+  ],
+  "momo": [
+   "momo",
+   "yaoyorozu",
+   "creati"
+  ],
+  "endeavor": [
+   "endeavor",
+   "enji"
+  ],
+  "midoriya": [
+   "midoriya",
+   "deku",
+   "izuku"
+  ],
+  "bakugo": [
+   "bakugo",
+   "katsuki",
+   "dynamight",
+   "kacchan"
+  ],
+  "shoto": [
+   "shoto",
+   "todoroki"
+  ],
+  "uraraka": [
+   "uraraka",
+   "ochaco",
+   "uravity"
+  ],
+  "iida": [
+   "iida",
+   "tenya",
+   "ingenium"
+  ],
+  "kirishima": [
+   "kirishima",
+   "eijiro",
+   "red riot"
+  ],
+  "tsuyu": [
+   "tsuyu",
+   "asui",
+   "froppy"
+  ],
+  "jiro": [
+   "jiro",
+   "kyoka"
+  ],
+  "kaminari": [
+   "kaminari",
+   "denki",
+   "chargebolt"
+  ],
+  "tokoyami": [
+   "tokoyami",
+   "fumikage"
+  ],
+  "ashido": [
+   "ashido",
+   "mina",
+   "pinky"
+  ],
+  "ojiro": [
+   "ojiro",
+   "mashirao"
+  ],
+  "sato": [
+   "sato",
+   "rikido"
+  ],
+  "shoji": [
+   "shoji",
+   "mezo",
+   "tentacole"
+  ],
+  "koda": [
+   "koda",
+   "koji"
+  ],
+  "aoyama": [
+   "aoyama",
+   "yuga"
+  ],
+  "hagakure": [
+   "hagakure",
+   "toru"
+  ],
+  "mineta": [
+   "mineta",
+   "minoru"
+  ],
+  "sero": [
+   "sero",
+   "hanta"
+  ],
+  "shigaraki": [
+   "shigaraki",
+   "tomura"
+  ],
+  "dabi": [
+   "dabi",
+   "touya"
+  ],
+  "toga": [
+   "toga",
+   "himiko"
+  ],
+  "twice": [
+   "twice",
+   "jin",
+   "bubaigawara"
+  ],
+  "spinner": [
+   "spinner",
+   "shuichi"
+  ],
+  "compress": [
+   "compress",
+   "mr compress",
+   "atsuhiro"
+  ],
+  "kurogiri": [
+   "kurogiri"
+  ],
+  "afo": [
+   "all for one",
+   "afo"
+  ],
+  "hawks": [
+   "hawks",
+   "keigo"
+  ],
+  "aizawa": [
+   "aizawa",
+   "eraserhead",
+   "eraser head",
+   "shota"
+  ],
+  "orca": [
+   "gang orca",
+   "orca"
+  ],
+  "mic": [
+   "present mic",
+   "mic",
+   "hizashi",
+   "yamada"
+  ],
+  "overhaul": [
+   "overhaul",
+   "chisaki"
+  ],
+  "nomu": [
+   "nomu",
+   "high-end nomu",
+   "high end nomu"
+  ],
+  "cementoss": [
+   "cementoss",
+   "cement",
+   "ishiyama"
+  ],
+  "ectoplasm": [
+   "ectoplasm"
+  ],
+  "hounddog": [
+   "hound dog",
+   "hounddog",
+   "inui"
+  ],
+  "powerloader": [
+   "power loader",
+   "powerloader",
+   "maijima"
+  ],
+  "snipe": [
+   "snipe"
+  ],
+  "thirteen": [
+   "thirteen"
+  ],
+  "vladking": [
+   "vlad king",
+   "vladking",
+   "vlad",
+   "kan"
+  ],
+  "recoverygirl": [
+   "recovery girl",
+   "recoverygirl",
+   "chiyo",
+   "shuzenji"
+  ],
+  "nezu": [
+   "nezu",
+   "principal",
+   "principal nezu"
+  ],
+  "tsukauchi": [
+   "tsukauchi",
+   "naomasa",
+   "detective tsukauchi"
+  ],
+  "lumen": [
+   "lumen"
+  ],
+  "ferryman": [
+   "ferryman",
+   "the ferryman"
+  ],
+  "brute": [
+   "brute",
+   "heavy",
+   "big villain",
+   "rock villain",
+   "enforcer"
+  ],
+  "hero": [
+   "hero",
+   "pro hero",
+   "sidekick",
+   "rookie hero",
+   "patrol hero"
+  ],
+  "soldier": [
+   "soldier",
+   "trooper",
+   "commando",
+   "operative",
+   "mercenary",
+   "merc"
+  ],
+  "police": [
+   "police",
+   "cop",
+   "officer",
+   "policeman",
+   "detective"
+  ],
+  "doctor": [
+   "doctor",
+   "surgeon",
+   "medic",
+   "physician"
+  ],
+  "nurse": [
+   "nurse"
+  ],
+  "reporter": [
+   "reporter",
+   "journalist",
+   "correspondent"
+  ],
+  "judge": [
+   "judge"
+  ],
+  "ninja": [
+   "ninja",
+   "thug",
+   "goon",
+   "grunt",
+   "mook",
+   "enemy",
+   "villain",
+   "assassin",
+   "street villain"
+  ]
+ },
  "male": "ref:cast_obito.wav",
  "any": "Natural, expressive anime voice acting.",
  "moods": {
@@ -131,7 +433,7 @@
  },
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
-  "version": "1.134.2",
-  "at": "2026-10-26T00:34:48.337Z"
+  "version": "1.135.0",
+  "at": "2026-10-26T12:51:49.865Z"
  }
 }

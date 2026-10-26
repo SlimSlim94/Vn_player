@@ -15,13 +15,25 @@ let cast = null; const castPath = path.join(HERE, 'cast.json');
 function castData() { if (!cast) cast = JSON.parse(fs.readFileSync(castPath, 'utf8')); return cast; }
 const inflight = new Map();   // key -> Promise<file>
 
-// the same voice choice as the phone made before: the cast's clone + direction, the Narrator's voice for an unknown woman, the male default otherwise
+// VN-FX's own voice choice: the speaker resolves to a roster key (pixel-stage ROSTER, via cast.json), the cast's clone +
+// direction when there is one, the Narrator's voice for a woman on the roster's female list, the male default otherwise.
+// FX cards ("Broadcast") are read by the Narrator.
+let keyByName = null;
+export function keyOfName(name) {
+    const c = castData(); if (!keyByName) { keyByName = new Map(); for (const [k, r] of Object.entries(c.roster || {})) { keyByName.set(k, k); for (const n of (Array.isArray(r) ? r : r?.names || [])) keyByName.set(String(n).toLowerCase(), k); } }
+    const l = String(name || '').trim().toLowerCase(); if (!l) return null;
+    if (keyByName.has(l)) return keyByName.get(l);
+    const a = c.aliases?.[l]; if (a && keyByName.has(String(a).toLowerCase())) return keyByName.get(String(a).toLowerCase());
+    return [...keyByName.keys()].find((n) => n.length > 3 && l.split(/\s+/).includes(n)) ? keyByName.get([...keyByName.keys()].find((n) => n.length > 3 && l.split(/\s+/).includes(n))) : null;
+}
 export function voiceFor(name) {
-    const c = castData(); const raw = String(name || '').trim(); const l = raw.toLowerCase();
-    const canon = c.aliases?.[l] || Object.keys(c.voices).find((k) => k.toLowerCase() === l) || Object.keys(c.directions).find((k) => k.toLowerCase() === l) || Object.keys(c.voices).find((k) => l.split(/\s+/).includes(k.toLowerCase())) || raw;
+    const c = castData(); const raw = /^broadcast$/i.test(String(name || '').trim()) ? 'Narrator' : String(name || '').trim(); const l = raw.toLowerCase(); const key = keyOfName(raw);
+    const names = key ? [key, ...(c.roster[key] || [])].map((n) => String(n).toLowerCase()) : [l];   // every name that means this character, so "Mina" finds the Ashido voice or direction and vice versa
+    const canon = c.aliases?.[l] || Object.keys(c.voices).find((k) => names.includes(k.toLowerCase())) || Object.keys(c.directions).find((k) => names.includes(k.toLowerCase())) || Object.keys(c.voices).find((k) => l.split(/\s+/).includes(k.toLowerCase())) || raw;
     const find = (o) => o[canon] || o[raw] || o[Object.keys(o).find((k) => k.toLowerCase() === canon.toLowerCase()) || ''];
-    let ref = find(c.voices); if (!ref) ref = (c.female || []).some((f) => l === f || l.split(/\s+/).includes(f) || canon.toLowerCase() === f) ? c.voices.Narrator : c.male;
-    return { ref: String(ref).replace(/^ref:/, ''), instruction: find(c.directions) || c.any, canon };
+    let ref = find(c.voices);
+    if (!ref) ref = (key ? (c.female || []).includes(key) : (c.female || []).some((f) => l === f || l.split(/\s+/).includes(f) || canon.toLowerCase() === f)) ? c.voices.Narrator : c.male;
+    return { ref: String(ref).replace(/^ref:/, ''), instruction: find(c.directions) || c.any, canon, key };
 }
 export const keyOf = (who, text) => `${who}|${plain(text)}`;
 const hash = (k) => crypto.createHash('sha1').update(k).digest('hex');
@@ -34,6 +46,8 @@ export function render(page) {
     if (inflight.has(key)) return inflight.get(key);
     const job = (async () => {
         let text = plain(page.text); if (!text) throw new Error('empty');
+        // Breeze answers 500 to a middle dot ("HERO COSTUME · FIRST FIELD USE"), and a card's row separators are read as sentence breaks
+        text = text.replace(/\s*\|\|\s*/g, '. ').replace(/\s*[·•]\s*/g, ', ').replace(/([.!?])\s*\.\s/g, '$1 ').replace(/\s+/g, ' ').trim();
         // a "NOW PLAYING" radio card (an FX block: FM 89.4 · NOW PLAYING / WHAT I'VE DONE / LINKIN PARK) is read as a sentence, not a station number
         if (page.kind === 'callout' && /now\s+playing/i.test(text)) { const rows = String(page.text).split(' || ').map((r) => plain(r)).filter(Boolean); const k = rows.findIndex((r) => /now\s+playing/i.test(r)); const after = (rows[k].split(/now\s+playing/i)[1] || '').replace(/^[\s:·\-–—]+/, ''); const rest = [after, ...rows.slice(k + 1)].filter(Boolean); const tc = (t) => /[a-z]/.test(t) ? t : t.toLowerCase().replace(/(^|[\s(\-/"“])([a-z])/g, (m, p, c) => p + c.toUpperCase()).replace(/\bi\b/g, 'I'); if (rest[0]) text = `The radio plays ${tc(rest[0])}${rest[1] ? ' by ' + tc(rest[1]) : ''}.`; }
         const v = voiceFor(page.who);

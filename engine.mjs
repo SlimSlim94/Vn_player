@@ -164,7 +164,7 @@ export class Engine {
             const tpl = kind === 'continue' ? (gg.promptGuidedContinue || '[Continue the story based on the following input: {{input}}]') : kind === 'regen' ? (gg.promptGuidedSwipe || '[Take the following into special consideration for your next message: {{input}}]') : (gg.promptGuidedResponse || '[Take the following into special consideration for your next message: {{input}}]');
             const prompt = String(tpl).replace('{{input}}', clean); const depth = Number(kind === 'regen' ? gg.depthPromptGuidedSwipe : gg.depthPromptGuidedResponse) || 0; const role = gg.injectionEndRole || 'system';
             await ctx.executeSlashCommandsWithOptions(`/inject id=instruct position=chat ephemeral=true scan=true depth=${depth} role=${role} ${prompt}`);
-            if (kind === 'continue') { ctx.executeSlashCommandsWithOptions('/continue').catch(() => {}); return 'continue'; }
+            if (kind === 'continue' && !ctx.chat?.[ctx.chat.length - 1]?.is_user) { ctx.executeSlashCommandsWithOptions('/continue').catch(() => {}); return 'continue'; }   // continuing your own line would write the reply into it; a reply is triggered instead
             if (kind === 'regen') { const b = document.querySelector('#option_regenerate'); if (!b) return 'no regenerate'; b.click(); return 'regenerate'; }
             const who = String(member || '').replace(/[|{}]/g, '').trim();
             ctx.executeSlashCommandsWithOptions(who ? `/trigger await=true ${who}` : '/trigger await=true').catch(() => {});
@@ -175,7 +175,26 @@ export class Engine {
     async slash(cmd) {
         const c = String(cmd || '').trim();
         if (!/^\/(profile|continue|del|swipes-swipe|impersonate|think|trigger)\b/.test(c)) return 'refused';
+        // "continue" on your own line makes ST write the reply INTO your message (it did, 2026-10-26); a reply is what is wanted
+        if (/^\/continue\b/.test(c)) { const last = await this.lastMessage().catch(() => null); if (last?.is_user) { await this.slash('/trigger await=true'); return 'triggered instead'; } }
         return this.page.evaluate(async (x) => { const r = await SillyTavern.getContext().executeSlashCommandsWithOptions(x); return r?.pipe ?? 'ok'; }, c);
+    }
+
+    /** Split a message at a character offset: the head stays, the tail becomes a new message by the writer right after it
+     *  (the identity of the last non-user message before it). Repairs a reply that was continued into the user's own line. */
+    async split(i, keep) {
+        return this.page.evaluate(async ([i, keep]) => {
+            const ctx = SillyTavern.getContext(); const chat = ctx.chat; const m = chat?.[i]; if (!m) return 'no message';
+            const full = String(m.mes || ''); const head = full.slice(0, keep).trimEnd(); const tail = full.slice(keep).trim(); if (!head || !tail) return 'bad split';
+            let src = null; for (let j = i - 1; j >= 0; j--) { if (!chat[j].is_user && !chat[j].is_system) { src = chat[j]; break; } }
+            const now = typeof ctx.humanizedDateTime === 'function' ? ctx.humanizedDateTime() : new Date().toISOString();
+            m.mes = head; if (Array.isArray(m.swipes) && m.swipe_id != null && m.swipes[m.swipe_id] != null) m.swipes[m.swipe_id] = head;
+            const nm = { name: src?.name || 'Narrator', is_user: false, is_system: false, send_date: now, mes: tail, extra: {}, swipe_id: 0, swipes: [tail], swipe_info: [{ send_date: now, gen_started: now, gen_finished: now, extra: {} }] };
+            if (src?.force_avatar) nm.force_avatar = src.force_avatar; if (src?.original_avatar) nm.original_avatar = src.original_avatar;
+            chat.splice(i + 1, 0, nm);
+            await ctx.saveChat(); await ctx.reloadCurrentChat();
+            return `ok: #${i} keeps ${head.length} chars, #${i + 1} is ${nm.name}'s (${tail.length} chars)`;
+        }, [Number(i), Number(keep)]);
     }
 
     /** VN-FX's bridge in the engine tab (window.vnfxApi): Plot Muse, Scene Moves, relations, injuries, the phone. */
