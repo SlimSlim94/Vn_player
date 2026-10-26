@@ -154,7 +154,10 @@ components:
 3. **Dynamic Character Signature Accents (`CHAR_ACCENT` / `--speaker-accent` / `--char-color`):**
    - While Disc Blue (`#7fb7ff`) remains the core system accent, each cast member now carries a signature hue (`Sean: #a78bfa` violet, `Momo: #fb7185` crimson-rose, `Mirko: #fbbf24` lunar gold, `Midnight: #c084fc` orchid, `Bakugo: #fb923c` nitro orange, `Midoriya: #34d399` emerald, `Todoroki: #38bdf8` frost cyan, `All Might: #facc15` gold, etc.).
    - `--speaker-accent` dynamically tints `#sub-who`, the dialogue box's top specular edge, the speaking sprite's rim glow, and each speaker's left bar & header in the `#script` overlay (`--char-color`).
-4. **Atmospheric Time-of-Day Optical Grading (`#frame[data-time]`):**
+4. **Inline Character Thought Peek Banner (`#mind-bar`):**
+   - `extractMinds()` parses `mind <Name>: <thought> → <intent>` entries from `<hud>` (as well as `<peek>`) and renders a translucent frosted-glass whisper banner at the top of `#frame` (`#mind-bar`).
+   - It automatically highlights the currently speaking NPC's inner thought (or the primary on-stage listener's thought when Sean/Narrator is speaking) tinted with their signature `--mind-color`, and provides one-tap character pills (`Momo`, `Mirko`, `Bakugo`, `Iida`, `All Might`) plus a collapse/expand toggle (`▴`/`▾`) so the player can inspect any character's private thoughts right on stage without opening the HUD sheet.
+5. **Atmospheric Time-of-Day Optical Grading (`#frame[data-time]`):**
    - `updateTimeGrade()` reads the scene's `time` attribute and HUD `when` field (`morning`, `day`, `dusk`/`evening`, `night`) and sets `data-time` on `#frame`, applying a subtle multi-stop optical vignette and color grade over the scene plate.
 5. **Sleek Broadcast Header (`#bar-top`) & Director Transport Deck (`#bar-bot`):**
    - **Top Bar:** Added a live glowing indicator dot before `#day`, an accent left-bar on `#where`, and compact `36px` obsidian-glass control buttons so `#day` has more breathing room.

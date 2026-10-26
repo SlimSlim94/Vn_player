@@ -11,6 +11,7 @@ const S = {
     cast: null, assets: null, outfit: null, scene: { file: '', label: '' }, hud: null, lastAct: null,
     voice: true, auto: false, camera: true, generating: false, audio: null, playKey: 0, cache: new Map(), ready: new Set(), prefetching: null, played: new Set(),
     lastTouch: 0, autoTimer: 0, sceneCache: new Map(), attach: null, streamFetched: new Set(),
+    mindWho: null, mindOpen: true,
 };
 
 // ---------- text ----------
@@ -92,6 +93,20 @@ function hudFields(raw) {
     const f = {};
     for (const line of String(raw).split('\n')) { const m = line.match(/^\s*([a-z][\w ]{0,24}?)\s*:\s*(.+)$/i); if (m) f[m[1].trim().toLowerCase()] = m[2].trim(); }
     return f;
+}
+function extractMinds(meta) {
+    const out = []; const seen = new Set();
+    const f = meta?.hudFields || {};
+    for (const [k, v] of Object.entries(f)) {
+        const m = k.match(/^mind\s+(.+)$/i); if (!m || !v) continue;
+        const who = canon(m[1].trim()); if (seen.has(who)) continue; seen.add(who);
+        const parts = String(v).split(/\s*(?:→|->)\s*/);
+        out.push({ who, thought: parts[0].trim(), intent: parts.slice(1).join(' → ').trim(), color: charColor(who) });
+    }
+    if (meta?.peek?.trim()) {
+        out.push({ who: 'Peek', thought: meta.peek.trim(), intent: '', color: '#7fb7ff' });
+    }
+    return out;
 }
 const actOf = (fields) => (String(fields?.arc || '').match(/Act\s*\d+[^·→]*/i) || [''])[0].trim();
 
@@ -288,12 +303,45 @@ function setMode(mode) {
 function show(i, page = 0, { push = true } = {}) {
     const m = S.messages[i]; if (!m) return;
     const changed = i !== S.cur;
+    if (changed) S.mindWho = null;
     S.cur = i; const { pages, meta } = parse(m.mes, { user: m.is_user }); S.pages = pages; S.meta = meta;
     S.page = Math.max(0, Math.min(page, Math.max(0, pages.length - 1)));
     try { S.outfit = outfitState({ chat: S.messages, upto: i, place: S.scene.label, settings: null })?.state || null; } catch { S.outfit = null; }
     if (changed) { renderScene(); renderBar(); renderHud(); renderScript(); }
     renderPage();
     if (push) history.pushState({ cur: i, page: S.page }, '');
+}
+function renderMindBanner() {
+    let bar = $('#mind-bar');
+    if (!bar) {
+        bar = document.createElement('aside');
+        bar.id = 'mind-bar';
+        bar.setAttribute('aria-label', 'Inner thought peek');
+        $('#frame').insertBefore(bar, $('#sub'));
+    }
+    const minds = extractMinds(S.meta);
+    if (!minds.length || S.mode !== 'play') { bar.hidden = true; return; }
+    const p = S.pages[S.page];
+    const speaker = p?.kind === 'say' ? canon(p.who) : null;
+    const speakerMind = speaker && minds.find((m) => m.who === speaker);
+    const castNames = stageCast().map((c) => c.name);
+    const stageMind = minds.find((m) => castNames.includes(m.who));
+    const active = speakerMind || minds.find((m) => m.who === S.mindWho) || stageMind || minds[0];
+    const topOffset = (!$('#nowplaying').hidden || !$('#status').hidden) ? '38px' : '10px';
+    bar.style.top = topOffset;
+    bar.style.setProperty('--mind-color', active.color);
+    bar.classList.toggle('collapsed', !S.mindOpen);
+    bar.hidden = false;
+    bar.innerHTML = `
+      <div class="mind-head">
+        <span class="mind-tag">✦ Inner thought</span>
+        <div class="mind-pills">
+          ${minds.map((m) => `<button type="button" class="mind-pill${m.who === active.who ? ' on' : ''}" data-mind="${esc(m.who)}" style="--pill-c:${m.color}">${esc(m.who)}</button>`).join('')}
+        </div>
+        <button type="button" class="mind-toggle" data-mind-toggle aria-label="${S.mindOpen ? 'Collapse thought' : 'Expand thought'}">${S.mindOpen ? '▴' : '▾'}</button>
+      </div>
+      ${S.mindOpen ? `<div class="mind-body"><p class="mind-quote">“${inline(active.thought.replace(/^["“]|["”]$/g, ''))}”</p>${active.intent ? `<p class="mind-intent"><span>→</span> ${inline(active.intent)}</p>` : ''}</div>` : ''}
+    `;
 }
 function renderPage() {
     const p = S.pages[S.page], m = S.messages[S.cur];
@@ -307,7 +355,7 @@ function renderPage() {
     }, 120);
     $('#pageno').textContent = S.pages.length ? `${S.page + 1} / ${S.pages.length}` : '';
     $('#scrub-fill').style.width = S.pages.length > 1 ? `${(100 * (S.page + 1)) / S.pages.length}%` : (S.pages.length ? '100%' : '0');
-    renderCast(); renderChoices();
+    renderCast(); renderChoices(); renderMindBanner();
     document.querySelectorAll('#script-text p.cur').forEach((el) => el.classList.remove('cur'));
     const cur = document.querySelector(`#script-text p[data-page="${S.page}"]`); if (cur) cur.classList.add('cur');
     if (S.mode === 'play') { fxForPage(); speak(p); }
@@ -444,8 +492,17 @@ function confirmBar(text, onYes) {
 const closeSheets = () => document.querySelectorAll('.sheet').forEach((s) => { s.hidden = true; });
 function openSheet(id) { closeSheets(); $(id).hidden = false; document.dispatchEvent(new CustomEvent('vnp:sheet', { detail: id })); }
 $('#frame').addEventListener('click', (e) => {
+    const mp = e.target.closest('[data-mind]');
+    if (mp) {
+        const w = mp.dataset.mind;
+        if (S.mindOpen && S.mindWho === w) S.mindOpen = false;
+        else { S.mindWho = w; S.mindOpen = true; }
+        renderMindBanner();
+        return;
+    }
+    if (e.target.closest('[data-mind-toggle]')) { S.mindOpen = !S.mindOpen; renderMindBanner(); return; }
     const ch = e.target.closest('[data-choice]'); if (ch) { useChoice(ch.dataset.choice); return; }
-    if (e.target.closest('button, #script, #eyecatch')) return;
+    if (e.target.closest('button, #script, #eyecatch, #mind-bar')) return;
     if (S.mode === 'play') nextPage();
 });
 $('#script').addEventListener('click', (e) => {

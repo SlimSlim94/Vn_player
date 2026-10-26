@@ -251,7 +251,7 @@ input:focus, textarea:focus {
 #frame[data-camera="on"][data-cam="center"] .plate.on { transform-origin: 50% 52%; }
 
 #frame.dim .plate.on { opacity: .2; filter: saturate(0.7) blur(2px); }
-#frame.dim #cast, #frame.dim #choices, #frame.dim #nowplaying, #frame.dim #sub { opacity: 0; pointer-events: none; }
+#frame.dim #cast, #frame.dim #choices, #frame.dim #nowplaying, #frame.dim #sub, #frame.dim #mind-bar { opacity: 0; pointer-events: none; }
 
 /* Deep cinema floor scrim behind the dialogue stage */
 #frame::after {
@@ -497,6 +497,116 @@ input:focus, textarea:focus {
   transition: opacity .5s var(--ease);
 }
 #nowplaying svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+
+/* ---- INLINE CHARACTER THOUGHT PEEK BANNER (#mind-bar) ---- */
+#mind-bar {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  padding: 9px 13px 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(10, 14, 24, 0.80) 0%, rgba(6, 9, 16, 0.88) 100%);
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 3px solid var(--mind-color, var(--accent));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: opacity .22s var(--ease), transform .22s var(--ease), border-color .25s var(--ease);
+  animation: fade .24s var(--ease);
+}
+#mind-bar.collapsed {
+  padding: 6px 11px;
+}
+#mind-bar .mind-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#mind-bar .mind-tag {
+  font-family: var(--caps);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--mind-color, var(--accent));
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#mind-bar .mind-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  flex: 1;
+  scrollbar-width: none;
+}
+#mind-bar .mind-pills::-webkit-scrollbar { display: none; }
+#mind-bar .mind-pill {
+  width: auto;
+  height: 23px;
+  border-radius: 999px;
+  padding: 0 9px;
+  font-family: var(--caps);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--fg2);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+#mind-bar .mind-pill.on {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--pill-c, var(--accent)) 22%, rgba(10, 14, 22, 0.85));
+  border-color: var(--pill-c, var(--accent));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--pill-c, var(--accent)) 30%, transparent);
+}
+#mind-bar .mind-toggle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 11px;
+  color: var(--mute);
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+#mind-bar .mind-body {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+#mind-bar .mind-quote {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 13.5px;
+  line-height: 1.42;
+  color: #eef2f7;
+}
+#mind-bar .mind-intent {
+  margin: 4px 0 0;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--fg2);
+}
+#mind-bar .mind-intent span {
+  color: var(--mind-color, var(--accent));
+  font-weight: 700;
+  margin-right: 3px;
+}
+@media (min-width: 900px) {
+  #mind-bar {
+    left: 24px;
+    right: 24px;
+    top: 14px;
+    padding: 10px 18px 12px;
+  }
+}
 
 /* ---- WRITER'S CHOICES (VN Decision Cards) ---- */
 #choices, #script-choices {
