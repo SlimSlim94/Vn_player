@@ -76,8 +76,9 @@ export class Engine {
                 members: (group?.members || []).map((a) => ctx.characters?.find((c) => c.avatar === a)?.name).filter(Boolean),
                 cast: (group?.members || []).map((a) => ({ name: ctx.characters?.find((c) => c.avatar === a)?.name, avatar: a, muted: (group.disabled_members || []).includes(a) })).filter((c) => c.name),
                 recall: String(ctx.extensionPrompts?.['3_vectfox']?.value || ''),   // what VectFox recalled for the latest turn
+                vnfx: (() => { const v = ctx.extensionSettings?.vn_reaction_fx || {}; return { userOutfit: v.userOutfit || 'auto', userHood: v.userHood || 'auto', momoOutfit: v.momoOutfit || 'auto', outfitPins: v.outfitPins || {}, momoHeroLook: v.momoHeroLook || '' }; })(),   // the outfit pins the ST stage honours
                 // VN-FX's bookkeeping (the engine tab keeps it current): episodes, inner-thought notes, injuries, minds, milestones, offscreen moves
-                story: (() => { const md = ctx.chatMetadata || {}; const pick = (k) => md[k] ?? null; return { episodes: pick('vnfx_episodes')?.list ?? null, inner: pick('vnfx_inner')?.list ?? null, injuries: pick('vnfx_injuries')?.hist ?? null, minds: pick('vnfx_minds'), milestones: pick('vnfx_milestones'), offscreen: pick('vnfx_offscreen') }; })(),
+                story: (() => { const md = ctx.chatMetadata || {}; const pick = (k) => md[k] ?? null; return { episodes: pick('vnfx_episodes')?.list ?? null, inner: pick('vnfx_inner')?.list ?? null, injuries: pick('vnfx_injuries')?.hist ?? null, damage: pick('vnfx_pix_dmg'), minds: pick('vnfx_minds'), milestones: pick('vnfx_milestones'), offscreen: pick('vnfx_offscreen') }; })(),
                 generating: !!document.querySelector('#mes_stop:not([style*="display: none"])') && $('#mes_stop').is(':visible'),
                 messages: (ctx.chat || []).map((m, i) => ({
                     i, is_user: !!m.is_user, is_system: !!m.is_system, name: m.name, mes: m.mes ?? '',

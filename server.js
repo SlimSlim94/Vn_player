@@ -26,6 +26,7 @@ function broadcast(ev) {
 // ---- ST assets: backgrounds and sprites are read straight from ST's data folder (index) and proxied with ST's basic auth (files) ----
 import YAML from 'yaml';
 const DATA = `${ST}/data/default-user`;
+const VNFX = `${ST}/public/scripts/extensions/third-party/VN-Reaction-FX`;   // the run-2 big-sprite sets live in the extension (pixel/big)
 const stCfg = YAML.parse(fs.readFileSync(`${ST}/config.yaml`, 'utf8'));
 const stAuth = stCfg.basicAuthMode ? 'Basic ' + Buffer.from(`${stCfg.basicAuthUser.username}:${stCfg.basicAuthUser.password}`).toString('base64') : null;
 let assetsCache = null;
@@ -40,12 +41,13 @@ function assets() {
     }
     let bg = {};
     try { bg = JSON.parse(fs.readFileSync(`${DATA}/settings.json`, 'utf8')).extension_settings?.vn_scene_backgrounds || {}; } catch { /* no map */ }
-    const data = { backgrounds, bgMap: bg.generated || {}, bgAliases: bg.aliases || '', sprites };
+    let big = {}; try { big = JSON.parse(fs.readFileSync(`${VNFX}/pixel/big/index.json`, 'utf8')); } catch { /* no big sets */ }
+    const data = { backgrounds, bgMap: bg.generated || {}, bgAliases: bg.aliases || '', sprites, big };
     assetsCache = { at: Date.now(), data }; return data;
 }
 function proxySt(req, res, p) {
-    if (!/^\/(backgrounds|characters|user)\//.test(p) || p.includes('..')) { res.writeHead(404); return res.end(); }
-    const u = new URL(p, ST_URL);
+    if (!/^\/(backgrounds|characters|user|big)\//.test(p) || p.includes('..')) { res.writeHead(404); return res.end(); }
+    const u = new URL(p.startsWith('/big/') ? '/scripts/extensions/third-party/VN-Reaction-FX/pixel' + p : p, ST_URL);
     const up = http.request({ host: u.hostname, port: u.port, path: u.pathname, method: 'GET', headers: { ...(stAuth ? { Authorization: stAuth } : {}), 'If-None-Match': req.headers['if-none-match'] || '' } }, (r) => {
         res.writeHead(r.statusCode, { 'Content-Type': r.headers['content-type'] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400', ...(r.headers.etag ? { ETag: r.headers.etag } : {}) });
         r.pipe(res);

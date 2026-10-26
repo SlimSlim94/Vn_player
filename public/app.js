@@ -12,6 +12,7 @@ const S = {
     voice: true, auto: false, camera: true, generating: false, audio: null, playKey: 0, cache: new Map(), ready: new Set(), prefetching: null, played: new Set(),
     lastTouch: 0, autoTimer: 0, sceneCache: new Map(), attach: null, streamFetched: new Set(),
     mindWho: null, mindOpen: true, twEnd: 0,
+    vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [],   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
 };
 
 // ---------- text ----------
@@ -59,10 +60,10 @@ const titleCase = (s) => String(s).replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) =
 const SONG = /\[\[\s*([^\]\n]+?)\s*\]\]/;
 
 // one reply → pages (what the subtitle shows one at a time) + meta (scene, scenes, moods, moments, effects, choices, hud, peek)
-const BLOCK = /<say\b([^>]*)>([\s\S]*?)<\/say>|<callout>([\s\S]*?)<\/callout>|<peek\b[^>]*>([\s\S]*?)<\/peek>|<hud\b[^>]*>([\s\S]*?)<\/hud>|<choice\b[^>]*>([\s\S]*?)<\/choice>|<(scene|mood|moment|fx|sfx|music|phone|emote|fight)\b([^>]*)\/?>(?:<\/\7>)?|<staging\b[^>]*>[\s\S]*?<\/staging>|<(?!\/?(?:span|thought|em|b|i)\b)[a-z/][^>]*>/gi;
+const BLOCK = /<say\b([^>]*)>([\s\S]*?)<\/say>|<callout>([\s\S]*?)<\/callout>|<peek\b[^>]*>([\s\S]*?)<\/peek>|<hud\b[^>]*>([\s\S]*?)<\/hud>|<choice\b[^>]*>([\s\S]*?)<\/choice>|<(scene|mood|moment|fx|sfx|music|phone|emote|fight|weather)\b([^>]*)\/?>(?:<\/\7>)?|<staging\b[^>]*>[\s\S]*?<\/staging>|<(?!\/?(?:span|thought|em|b|i)\b)[a-z/][^>]*>/gi;
 function parse(mes, { partial = false, user = false } = {}) {
     if (user) return parseUser(mes);
-    const pages = [], meta = { hud: '', peek: '', scene: null, scenes: [], moods: [], moments: [], fx: [], choices: [], song: null };
+    const pages = [], meta = { hud: '', peek: '', scene: null, scenes: [], moods: [], moments: [], fx: [], fights: [], weather: [], choices: [], song: null };
     let last = 0;
     const narr = (t) => {
         for (const para of t.split(/\n\s*\n/)) {
@@ -103,6 +104,8 @@ function parse(mes, { partial = false, user = false } = {}) {
                 meta.moments.push({ at, who, type: attr(a, 'type').toLowerCase() });
             }
             if (tag === 'fx') { const type = attr(a, 'type').toLowerCase(); if (type) meta.fx.push({ at: Math.max(0, pages.length - 1), type, text: attr(a, 'text'), color: attr(a, 'color') }); }
+            if (tag === 'fight') { const who = attr(a, 'who'); if (who) meta.fights.push({ at: Math.max(0, pages.length - 1), who, vs: attr(a, 'vs'), name: attr(a, 'name'), outcome: attr(a, 'outcome').toLowerCase() }); }
+            if (tag === 'weather') { const type = attr(a, 'type').toLowerCase(); if (type) meta.weather.push({ at: pages.length, type }); }
         }
     }
     if (partial) { const open = text.slice(last).match(/<say\b([^>]*)>([\s\S]*)$/i); if (open) { narr(text.slice(last, last + open.index)); const t = open[2].replace(/\s+/g, ' ').trim(); if (t) pages.push({ kind: 'say', who: attr(open[1], 'who') || 'Narrator', text: t, open: true }); last = text.length; } }
@@ -112,7 +115,7 @@ function parse(mes, { partial = false, user = false } = {}) {
 }
 // the user's own message: what Sean says (in quotes) in his voice, the rest as action; [[Title - Artist]] names a song
 function parseUser(mes) {
-    const pages = [], meta = { hud: '', hudFields: {}, peek: '', scene: null, scenes: [], moods: [], moments: [], fx: [], choices: [], song: null };
+    const pages = [], meta = { hud: '', hudFields: {}, peek: '', scene: null, scenes: [], moods: [], moments: [], fx: [], fights: [], weather: [], choices: [], song: null };
     let text = String(mes); const song = text.match(SONG);
     if (song) { const [t, a] = song[1].split(/\s+-\s+|\s+by\s+/i); meta.song = { title: t.trim(), artist: (a || '').trim() }; text = text.replace(SONG, ' '); }
     let last = 0;
@@ -178,64 +181,162 @@ function sceneFor(i) {   // the latest <scene bg> at or before message i
     }
     return null;
 }
-const FOLDER_ALIAS = { deku: 'Midoriya', izuku: 'Midoriya', ochaco: 'Uraraka', uravity: 'Uraraka', tenya: 'Iida', ingenium: 'Iida', eijiro: 'Kirishima', 'red riot': 'Kirishima', denki: 'Kaminari', chargebolt: 'Kaminari', kyoka: 'Jiro', ashido: 'Mina', pinky: 'Mina', asui: 'Tsuyu', froppy: 'Tsuyu', fumikage: 'Tokoyami', hanta: 'Sero', mashirao: 'Ojiro', rikido: 'Sato', mezo: 'Shoji', koji: 'Koda', yuga: 'Aoyama', toru: 'Hagakure', minoru: 'Mineta', nezu: 'Nezu', mic: 'Present Mic', yamada: 'Present Mic', hizashi: 'Present Mic', shuzenji: 'Recovery Girl', naomasa: 'Tsukauchi', detective: 'Tsukauchi', kugo: 'Gang Orca', enji: 'Endeavor', keigo: 'Hawks', tomura: 'Shigaraki', tenko: 'Shigaraki', toya: 'Dabi', himiko: 'Toga', jin: 'Twice', shuichi: 'Spinner', atsuhiro: 'Mr. Compress', compress: 'Mr. Compress', afo: 'All For One', ren: 'Juri', shoto: 'Shoto Todoroki', todoroki: 'Shoto Todoroki', momo: 'Momo Yaoyorozu', yaoyorozu: 'Momo Yaoyorozu', bakugo: 'Katsuki Bakugo', katsuki: 'Katsuki Bakugo' };
-const MOOD = { warm: 'caring', tear: 'sadness', tears: 'sadness', cry: 'sadness', laugh: 'amusement', blush: 'embarrassment', anger: 'anger', angry: 'anger', surprise: 'surprise', shock: 'surprise', dread: 'fear', fear: 'fear', love: 'love', heart: 'love', fire: 'excitement', sweat: 'nervousness', nervous: 'nervousness', sleep: 'neutral', zzz: 'neutral', sigh: 'disappointment', dots: 'confusion', awe: 'realization', idea: 'realization', proud: 'pride', smug: 'amusement', gloom: 'grief', menace: 'disgust', cryjoy: 'relief', happy: 'joy', joy: 'joy', sad: 'sadness', calm: 'neutral', soft: 'caring', hot: 'anger', tender: 'caring', hurt: 'sadness', shy: 'embarrassment', worry: 'nervousness', relief: 'relief', curious: 'curiosity', confused: 'confusion', grateful: 'gratitude', hope: 'optimism', deadpan: 'neutral', dizzy: 'confusion' };
-function canon(name) { const c = S.cast; const l = String(name).trim().toLowerCase(); if (!c) return name; return c.aliases[l] || Object.keys(c.voices).find((k) => k.toLowerCase() === l) || Object.keys(c.directions).find((k) => k.toLowerCase() === l) || String(name).trim(); }
-function folderFor(name) {
-    const sp = S.assets?.sprites; if (!sp) return null; const keys = Object.keys(sp); const find = (n) => n && keys.find((k) => k.toLowerCase() === String(n).toLowerCase());
-    const c = canon(name);
-    if (c === 'Sean') { const o = S.outfit?.sean || 'casual'; return find(`Boom ${o[0].toUpperCase()}${o.slice(1)}`) || find('Boom Casual') || find('Boom'); }
-    const l = c.toLowerCase();
-    const tries = [S.members.find((m) => m.toLowerCase().startsWith(l) || l.startsWith(m.toLowerCase())), FOLDER_ALIAS[l], c, name, ...l.split(/[\s-]+/).map((w) => FOLDER_ALIAS[w] || (w.length > 2 ? w[0].toUpperCase() + w.slice(1) : null))];
-    for (const t of tries) { const k = find(t); if (k) return k; }
+// the scene on a page of reply i: the reply's latest <scene> cut at or before the page, else the scene it opened in
+function sceneAt(i, page, meta = S.meta) {
+    const cuts = (meta?.scenes || []).filter((s) => s.bg && s.at <= page);
+    if (cuts.length) { const s = cuts[cuts.length - 1]; return { slug: s.bg, time: s.time || '' }; }
+    return sceneFor(i - 1);
+}
+
+// VN-FX's roster (pixel-stage.js): key = the big-sprite set in pixel/big, the names the story uses, the colour that is theirs
+const ROSTER = {
+    sean: ['Sean', '#ffd23f', ['sean', 'boom', 'kasura', 'sean kasura', 'raijin']], mirko: ['Mirko', '#f2ecff', ['mirko', 'rumi', 'usagiyama']],
+    midnight: ['Midnight', '#ff7ac8', ['midnight', 'nemuri', 'kayama']], juri: ['Juri', '#ffd23f', ['juri', 'ren', 'violet-two', 'juri ren']],
+    momo: ['Momo', '#ff6b6b', ['momo', 'yaoyorozu', 'creati', 'momo yaoyorozu']], allmight: ['All Might', '#ffd34d', ['all might', 'toshinori', 'yagi', 'allmight']],
+    endeavor: ['Endeavor', '#ff7a1a', ['endeavor', 'enji']], midoriya: ['Midoriya', '#7dff9a', ['midoriya', 'deku', 'izuku']],
+    bakugo: ['Bakugo', '#ff9a2e', ['bakugo', 'katsuki', 'dynamight', 'kacchan', 'katsuki bakugo']], shoto: ['Todoroki', '#9fe7ff', ['shoto', 'todoroki', 'shoto todoroki']],
+    uraraka: ['Uraraka', '#ff8ccf', ['uraraka', 'ochaco', 'uravity']], iida: ['Iida', '#6ab7ff', ['iida', 'tenya', 'ingenium']],
+    kirishima: ['Kirishima', '#ff4d4d', ['kirishima', 'eijiro', 'red riot']], tsuyu: ['Tsuyu', '#5dd68a', ['tsuyu', 'asui', 'froppy']],
+    jiro: ['Jiro', '#c58bff', ['jiro', 'kyoka', 'earphone jack']], kaminari: ['Kaminari', '#ffe94d', ['kaminari', 'denki', 'chargebolt']],
+    tokoyami: ['Tokoyami', '#7a5cff', ['tokoyami', 'fumikage']], ashido: ['Mina', '#ff8fd0', ['ashido', 'mina', 'pinky', 'mina ashido']],
+    ojiro: ['Ojiro', '#ffe0a0', ['ojiro', 'mashirao']], sato: ['Sato', '#ffcf9a', ['sato', 'rikido']], shoji: ['Shoji', '#f3c9a8', ['shoji', 'mezo', 'tentacole']],
+    koda: ['Koda', '#c9a46b', ['koda', 'koji']], aoyama: ['Aoyama', '#fff0a0', ['aoyama', 'yuga']], hagakure: ['Hagakure', '#ffffff', ['hagakure', 'toru']],
+    mineta: ['Mineta', '#c03ad8', ['mineta', 'minoru']], sero: ['Sero', '#e8e8e8', ['sero', 'hanta']], shigaraki: ['Shigaraki', '#d8d8d8', ['shigaraki', 'tomura']],
+    dabi: ['Dabi', '#4aa8ff', ['dabi', 'touya']], toga: ['Toga', '#ff3355', ['toga', 'himiko']], twice: ['Twice', '#dddddd', ['twice', 'jin', 'bubaigawara']],
+    spinner: ['Spinner', '#c0c8d0', ['spinner', 'shuichi']], compress: ['Mr. Compress', '#7ae8ff', ['compress', 'mr compress', 'atsuhiro']],
+    kurogiri: ['Kurogiri', '#a050ff', ['kurogiri']], afo: ['All For One', '#c02040', ['all for one', 'afo']], hawks: ['Hawks', '#ff4040', ['hawks', 'keigo']],
+    aizawa: ['Aizawa', '#cfcfcf', ['aizawa', 'eraserhead', 'eraser head', 'shota']], orca: ['Gang Orca', '#6ac8ff', ['gang orca', 'orca']],
+    mic: ['Present Mic', '#ffe34d', ['present mic', 'mic', 'hizashi', 'yamada']], cementoss: ['Cementoss', '#b8b0a4', ['cementoss', 'cement', 'ishiyama']],
+    ectoplasm: ['Ectoplasm', '#7fd8c8', ['ectoplasm']], hounddog: ['Hound Dog', '#c89a62', ['hound dog', 'hounddog', 'inui']],
+    powerloader: ['Power Loader', '#ffb347', ['power loader', 'powerloader', 'maijima']], snipe: ['Snipe', '#9a6a4a', ['snipe']], thirteen: ['Thirteen', '#e8e8f0', ['thirteen']],
+    vladking: ['Vlad King', '#c03030', ['vlad king', 'vladking', 'vlad', 'kan']], recoverygirl: ['Recovery Girl', '#f0b0c8', ['recovery girl', 'recoverygirl', 'chiyo', 'shuzenji']],
+    nezu: ['Nezu', '#f4f4f4', ['nezu', 'principal', 'principal nezu']], tsukauchi: ['Tsukauchi', '#5a6a88', ['tsukauchi', 'naomasa', 'detective tsukauchi']],
+    lumen: ['Lumen', '#ffe27a', ['lumen']], ferryman: ['Ferryman', '#8aa0b8', ['ferryman', 'the ferryman']],
+};
+const KEY_BY_NAME = new Map(); for (const [k, [label, , names]] of Object.entries(ROSTER)) for (const n of [label.toLowerCase(), ...names]) KEY_BY_NAME.set(n, k);
+function keyOf(name) {   // a story name → roster key (null for the Narrator and people without a set)
+    if (!name) return null; const l = String(name).toLowerCase().replace(/[^a-z0-9 -]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!l || l === 'narrator' || l === 'broadcast') return null;
+    if (KEY_BY_NAME.has(l)) return KEY_BY_NAME.get(l);
+    const a = S.cast?.aliases?.[l]; if (a && KEY_BY_NAME.has(String(a).toLowerCase())) return KEY_BY_NAME.get(String(a).toLowerCase());
+    for (const w of l.split(/[ -]/)) if (w.length > 2 && KEY_BY_NAME.has(w)) return KEY_BY_NAME.get(w);
     return null;
 }
-function spriteSrc(folder, emotion) {
-    const files = S.assets.sprites[folder] || []; const pick = (e) => files.find((f) => f.toLowerCase().startsWith(e + '.'));
-    const f = pick(emotion) || pick('neutral') || pick('joy') || files[0]; if (!f) return null;
-    return `/st/characters/${encodeURIComponent(folder)}/${encodeURIComponent(f)}`;
+function canon(name) { const k = keyOf(name); if (k) return ROSTER[k][0]; const c = S.cast; const l = String(name).trim().toLowerCase(); if (!c) return String(name).trim(); return c.aliases[l] || Object.keys(c.voices).find((x) => x.toLowerCase() === l) || Object.keys(c.directions).find((x) => x.toLowerCase() === l) || String(name).trim(); }
+const charColor = (who) => { const k = keyOf(who); return k ? ROSTER[k][1] : '#7fb7ff'; };
+
+// the sprites: VN-FX's run-2 big sets (pixel/big/<key>[_look]/<stem>.webp, index.json = emotion → stem, eye positions), with
+// the same rules as the SillyTavern stage (bigstage.js): the outfit tracker picks the look, battle wear swaps in the painted
+// damaged sets over the hero look, Sean only smiles openly on a smile beat, a hot "!" line stands in the shout pose
+const INDEX = () => S.assets?.big || {};
+const hasSet = (k) => !!(k && INDEX()[k]);
+function damageOf(key, i = S.cur) { const d = S.story?.damage?.[key]; if (!d) return 0; if (d.user) return d.lvl | 0; return Math.max(0, (d.lvl | 0) - Math.floor(Math.max(0, i - (d.at | 0)) / 4)); }
+function lookOf(key) {
+    const o = S.outfit?.[key]; let look = o && o !== 'hero' && hasSet(`${key}@${o}`) ? o : null;
+    const lv = damageOf(key); const pre = look === 'classic' ? 'classic_' : '';
+    if (lv && (!look || look === 'classic') && hasSet(`${key}@${pre}dmg${lv}`)) look = `${pre}dmg${lv}`;
+    return look;
 }
-function emotionFor(who, upto) {   // the latest mood for this character at or before the page
-    let e = 'neutral';
-    const c = canon(who);
-    for (const m of S.meta?.moods || []) if (m.at <= upto && canon(m.who) === c) e = MOOD[m.type] || m.type;
-    if (e === 'neutral') {
-        const soon = (S.meta?.moods || []).find((m) => canon(m.who) === c && m.at <= upto + 5);
-        if (soon) e = MOOD[soon.type] || soon.type;
-        else if (c === 'Sean' && /smile|deal|partner/i.test(S.pages[upto]?.text || '')) e = 'caring';
+const entryOf = (key, look) => (look && INDEX()[`${key}@${look}`]) || INDEX()[key];
+const stemOf = (entry, emo) => { const e = entry?.emos || {}; return e[emo] || e.neutral || Object.values(e)[0] || null; };
+const bigUrl = (key, look, stem) => `/st/big/${look ? `${key}_${look}` : key}/${encodeURIComponent(stem)}.webp`;
+const MOOD_EXPR = { anger: 'anger', menace: 'anger', fire: 'excitement', love: 'love', blush: 'embarrassment', tear: 'sadness', gloom: 'sadness', laugh: 'amusement',
+    shock: 'surprise', smug: 'pride', warm: 'caring', proud: 'pride', cryjoy: 'gratitude', awe: 'admiration', sweat: 'nervousness', fear: 'fear', dread: 'fear',
+    sigh: 'disappointment', think: 'curiosity', tense: 'annoyance', joy: 'joy', sad: 'sadness', confused: 'confusion' };
+const BOOM_SERIOUS = { joy: 'amusement', love: 'caring' };   // Boom is reserved: open smiles only on a smile beat
+const REACT = { anger: ['sweat', 2], love: ['blush', 2], tear: ['sweat', 1], laugh: ['laugh', 1], shock: ['shock', 1], menace: ['dread', 1], fire: ['fire', 1], blush: ['love', 1], gloom: ['sweat', 1], smug: ['anger', 1], warm: ['warm', 1], proud: ['blush', 1], cryjoy: ['warm', 2] };
+const REACT_BY = { mirko: { love: ['smug', 1], blush: ['smug', 2], warm: ['smug', 1], proud: ['smug', 1], laugh: ['smug', 1], cryjoy: ['smug', 1] } };   // Mirko is cocky
+const endsBang = (t) => /!["”’]?\s*$/.test(plain(t)), endsQ = (t) => /\?["”’]?\s*$/.test(plain(t));
+const smileBeat = (idx, pages) => /\b(?:smil|grin|laugh|beam|chuckl)/i.test(plain(pages[idx]?.text || ''));
+const moodsAt = (meta, j, key) => (meta?.moods || []).filter((m) => m.at === j && keyOf(m.who) === key).sort((p, q) => q.level - p.level);
+function exprAt(key, idx, pages = S.pages, meta = S.meta) {   // what this face shows on a page: the latest feeling, else how their last line ended
+    let e = null;
+    for (let j = idx; j >= 0 && !e; j--) {
+        const ms = moodsAt(meta, j, key); if (ms.length) { e = MOOD_EXPR[ms[0].type] || 'neutral'; break; }
+        const p = pages[j]; if (p?.kind !== 'say') continue;
+        const sk = keyOf(p.who);
+        if (sk === key) { e = endsBang(p.text) ? 'excitement' : endsQ(p.text) ? 'curiosity' : 'neutral'; break; }
+        if (j === idx) { const sm = moodsAt(meta, j, sk)[0]; const r = sm && (REACT_BY[key]?.[sm.type] || REACT[sm.type]); if (r) { e = MOOD_EXPR[r[0]] || 'neutral'; break; } }   // spoken to with feeling: the listener reacts
     }
+    e = e || 'neutral';
+    if (key === 'sean' && BOOM_SERIOUS[e] && !smileBeat(idx, pages)) e = BOOM_SERIOUS[e];
     return e;
 }
-function charSprite(name, upto = S.page) {
-    const folder = folderFor(name);
-    return folder ? spriteSrc(folder, emotionFor(name, upto)) : null;
+function actPoseFor(key, idx, pages = S.pages, meta = S.meta) {
+    const p = pages[idx]; if (!p || p.kind !== 'say' || keyOf(p.who) !== key) return null;
+    if (endsBang(p.text) && moodsAt(meta, idx, key).some((m) => ['anger', 'fire', 'menace'].includes(m.type) && m.level >= 2)) return 'shout';
+    const fx = (meta?.fx || []).find((f) => f.at === idx); if (fx && ['lightning', 'fire', 'impact'].includes(fx.type)) return 'charge';
+    return null;
 }
+function spriteFor(key, idx = S.page, pages = S.pages, meta = S.meta) {   // one character's picture for a page
+    if (!hasSet(key)) return null;
+    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = look === 'classic' ? 'classic_act' : 'act';
+    if (act && INDEX()[`${key}@${actLook}`]?.emos?.[act]) { const e = INDEX()[`${key}@${actLook}`]; const stem = e.emos[act]; return { key, look: actLook, stem, src: bigUrl(key, actLook, stem), eyes: e.eyes?.[stem] || [] }; }
+    const entry = entryOf(key, look); const stem = stemOf(entry, exprAt(key, idx, pages, meta)); if (!stem) return null;
+    const used = entry === INDEX()[key] ? null : look;
+    return { key, look: used, stem, src: bigUrl(key, used, stem), eyes: entry.eyes?.[stem] || [] };
+}
+function faceOf(sp) {   // where the face is on the sheet: the eye pair, else the character's average over its stems
+    const e = sp?.eyes || []; const mid = (v) => ({ x: (v[0][0] + v[1][0]) / 2, y: (v[0][1] + v[1][1]) / 2, fd: Math.max(.04, Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1])) });
+    if (e.length >= 2) return mid(e);
+    const pairs = Object.values(entryOf(sp.key, sp.look)?.eyes || {}).filter((v) => v && v.length >= 2).map(mid);
+    if (pairs.length) return { x: pairs.reduce((s, v) => s + v.x, 0) / pairs.length, y: pairs.reduce((s, v) => s + v.y, 0) / pairs.length, fd: pairs.reduce((s, v) => s + v.fd, 0) / pairs.length };
+    return { x: .5, y: .2, fd: .08 };
+}
+// a face crop for the avatars (the script, the telepathy banner, the cut-in): the sheet zoomed so the eyes sit in the box
+function avatarHtml(name, idx, cls, zoomMul = 1, pages = S.pages, meta = S.meta) {
+    const key = keyOf(name); const sp = key ? spriteFor(key, idx, pages, meta) : null;
+    if (!sp) { const src = legacySprite(name); return src ? `<span class="${cls}"><img src="${src}" alt=""></span>` : ''; }
+    const f = faceOf(sp); const z = Math.max(2.2, Math.min(4.8, .3 / f.fd)) * zoomMul; const cy = f.y + .045 / zoomMul;
+    return `<span class="${cls} face"><img src="${sp.src}" alt="" style="width:${(z * 100).toFixed(0)}%;height:${(z * 100).toFixed(0)}%;left:${(50 - f.x * z * 100).toFixed(1)}%;top:${(50 - cy * z * 100).toFixed(1)}%"></span>`;
+}
+// people without a big set (guests from other stories): SillyTavern's own sprite folders
+function legacySprite(name) {
+    const sp = S.assets?.sprites; if (!sp) return null; const l = canon(name).toLowerCase();
+    const folder = Object.keys(sp).find((k) => k.toLowerCase() === l) || Object.keys(sp).find((k) => k.toLowerCase().startsWith(l) || l.startsWith(k.toLowerCase())); if (!folder) return null;
+    const files = sp[folder]; const f = files.find((x) => /^neutral\./i.test(x)) || files[0]; return f ? `/st/characters/${encodeURIComponent(folder)}/${encodeURIComponent(f)}` : null;
+}
+const folderFor = (name) => { const k = keyOf(name); return k ? `big/${k}` : null; };   // kept for the probe
+const spriteSrc = (folder, emotion) => { const k = String(folder).replace(/^big\//, ''); const e = entryOf(k, lookOf(k)); const stem = stemOf(e, emotion); return stem ? bigUrl(k, e === INDEX()[k] ? null : lookOf(k), stem) : null; };
+
+// badges: everything the writer marked up, named (no guessing from the prose)
 const MOOD_BADGE = {
-    blush: { icon: '😳', label: 'BLUSH', react: 'blush' }, embarrassed: { icon: '😳', label: 'BLUSH', react: 'blush' }, shy: { icon: '😳', label: 'SHY', react: 'blush' },
-    fire: { icon: '🔥', label: 'FIRED UP', react: 'fire' }, excited: { icon: '🔥', label: 'FIRED UP', react: 'fire' },
-    anger: { icon: '💢', label: 'FIERCE', react: 'fire' }, angry: { icon: '💢', label: 'ANGRY', react: 'fire' }, hot: { icon: '💢', label: 'HOT', react: 'fire' },
-    proud: { icon: '🦁', label: 'PROUD', react: 'proud' }, pride: { icon: '🦁', label: 'PROUD', react: 'proud' },
-    smug: { icon: '😏', label: 'SMUG', react: 'proud' }, laugh: { icon: '😆', label: 'LAUGH', react: 'proud' }, joy: { icon: '✨', label: 'JOY', react: 'warm' },
-    shock: { icon: '⚡', label: 'SHOCK', react: 'shock' }, surprise: { icon: '⚡', label: 'SURPRISE', react: 'shock' }, awe: { icon: '✦', label: 'AWE', react: 'shock' },
-    sweat: { icon: '💧', label: 'SWEAT', react: 'sweat' }, nervous: { icon: '💧', label: 'NERVOUS', react: 'sweat' }, worry: { icon: '💧', label: 'WORRY', react: 'sweat' },
-    love: { icon: '💗', label: 'AFFECTION', react: 'blush' }, heart: { icon: '💗', label: 'HEART', react: 'blush' },
-    warm: { icon: '☀', label: 'WARM', react: 'warm' }, caring: { icon: '☀', label: 'WARM', react: 'warm' }, tender: { icon: '☀', label: 'TENDER', react: 'warm' },
+    warm: ['☀', 'WARM', 'warm'], blush: ['😳', 'BLUSH', 'blush'], anger: ['💢', 'ANGER', 'fire'], dread: ['😨', 'DREAD', 'sweat'], fire: ['🔥', 'FIRED UP', 'fire'],
+    smug: ['😏', 'SMUG', 'proud'], shock: ['⚡', 'SHOCK', 'shock'], sweat: ['💧', 'SWEAT', 'sweat'], laugh: ['😆', 'LAUGH', 'proud'], tear: ['💧', 'TEARS', 'sweat'],
+    awe: ['✦', 'AWE', 'shock'], sigh: ['💨', 'SIGH', 'idle'], gloom: ['🌧', 'GLOOM', 'sweat'], proud: ['🦁', 'PROUD', 'proud'], menace: ['👁', 'MENACE', 'fire'],
+    love: ['💗', 'LOVE', 'blush'], cryjoy: ['🥹', 'HAPPY TEARS', 'warm'], fear: ['😱', 'FEAR', 'sweat'], think: ['🤔', 'THINKING', 'idle'], tense: ['😬', 'TENSE', 'sweat'],
+    joy: ['✨', 'JOY', 'warm'], sad: ['😢', 'SAD', 'sweat'], confused: ['❓', 'CONFUSED', 'idle'],
 };
+const MOMENT_BADGE = { handhold: ['🤝', 'HAND HELD'], hand: ['🤝', 'HAND HELD'], comfort: ['🫂', 'COMFORT'], gaze: ['👁', 'GAZE'], bedside: ['🛏', 'BEDSIDE'], lean: ['↘', 'LEAN IN'], headlock: ['💪', 'HEADLOCK'], embarrassed: ['😳', 'FLUSTERED'], hug: ['🫂', 'HUG'], embrace: ['🫂', 'EMBRACE'], kiss: ['💋', 'KISS'], forehead: ['💞', 'FOREHEAD'], cheek: ['💞', 'CHEEK'], chin: ['💞', 'CHIN'], cuddle: ['🫂', 'CUDDLE'], carry: ['🏋', 'CARRIED'], piggyback: ['🏋', 'PIGGYBACK'], touch: ['✋', 'TOUCH'], fistbump: ['👊', 'FIST BUMP'], shoulder: ['🤝', 'SHOULDER'], cling: ['🫂', 'CLING'], lift: ['🏋', 'LIFTED'] };
+const FX_BADGE = { impact: ['💥', 'IMPACT'], shock: ['⚡', 'SHOCK'], lightning: ['⚡', 'LIGHTNING'], record_scratch: ['💿', 'RECORD SCRATCH'], menacing: ['👁', 'MENACING'], glitch: ['📶', 'GLITCH'], deadpan: ['😑', 'DEADPAN'], speed_lines: ['💨', 'SPEED LINES'], tears: ['💧', 'TEARS'], heart_eyes: ['😍', 'HEART EYES'], fire: ['🔥', 'FIRE'], anger: ['💢', 'ANGER'], gloom: ['🌧', 'GLOOM'], sparkle: ['✨', 'SPARKLE'], blush: ['😳', 'BLUSH'], sweat_drop: ['💧', 'SWEAT DROP'], dizzy: ['💫', 'DIZZY'] };
+const KT_BADGE = { 'kt-slam': ['💥', 'SLAM'], 'kt-electric': ['⚡', 'ELECTRIC'], 'kt-fire': ['🔥', 'BLAZING'], 'kt-gold': ['✦', 'RAIJIN GOLD'], 'kt-horror': ['🩸', 'HORROR'], 'kt-blood': ['🩸', 'BLOOD'], 'kt-ice': ['❄', 'ICE'], 'kt-glitch': ['📶', 'GLITCH'], 'kt-epic': ['🌟', 'EPIC'], 'kt-whisper': ['🤫', 'WHISPER'], 'kt-tremble': ['〰', 'TREMBLE'], 'kt-shake': ['💢', 'SHAKE'], 'kt-typed': ['⌨', 'TYPED'], 'kt-tech': ['📡', 'TECH'], 'kt-marker': ['🖊', 'MARKER'], 'kt-script': ['✒', 'HANDWRITTEN'], 'kt-strike': ['✖', 'STRUCK OUT'], 'kt-scatter': ['✴', 'SCATTER'], 'kt-huge': ['📢', 'HUGE'], 'kt-xxl': ['📢', 'HUGE'] };
+const WEATHER_BADGE = { rain: ['🌧', 'RAIN'], storm: ['⛈', 'STORM'], snow: ['❄', 'SNOW'], fog: ['🌫', 'FOG'], wind: ['🌬', 'WIND'], clear: ['☀', 'CLEAR SKIES'], night: ['🌙', 'NIGHT'] };
+// what the story's state adds on a page: scene cuts, fights, weather, the milestone, outfit changes, the song, the phone, memories
+function storyBadgesAt(idx, pages = S.pages, meta = S.meta) {
+    const out = []; const m = S.messages[S.cur]; const last = idx === pages.length - 1;
+    const cut = (meta?.scenes || []).find((s) => s.bg && s.at === idx && idx > 0); if (cut) out.push({ icon: '🎬', text: `SCENE · ${titleCase(cut.bg).toUpperCase()}`, cls: 'b-scene' });
+    for (const f of (meta?.fights || []).filter((f) => f.at === idx)) out.push({ icon: '⚔', text: `${f.name ? f.name.toUpperCase() : 'FIGHT'}${f.vs ? ` · ${canon(f.who).toUpperCase()} VS ${canon(f.vs).toUpperCase()}` : ''}${f.outcome && f.outcome !== 'none' ? ` · ${f.outcome.toUpperCase()}` : ''}`, cls: 'b-fight' });
+    for (const w of (meta?.weather || []).filter((w) => w.at === idx)) { const b = WEATHER_BADGE[w.type] || ['🌦', w.type.toUpperCase()]; out.push({ icon: b[0], text: b[1], cls: 'b-scene' }); }
+    if (idx === 0 && m?.is_user && meta?.song) out.push({ icon: '🎵', text: `${meta.song.title}${meta.song.artist ? ' · ' + meta.song.artist : ''}`.toUpperCase(), cls: 'b-gold' });
+    if (idx === 0 && !m?.is_user && S.cur === S.messages.length - 1 && recallItems().length) out.push({ icon: '🧠', text: `${recallItems().length} MEMORIES RECALLED`, cls: 'b-thought' });
+    if (idx === 0 && S.outfitChanges?.length && pages === S.pages) for (const c of S.outfitChanges) out.push({ icon: '👔', text: `${c.name.toUpperCase()} · ${c.outfit.toUpperCase()}`, cls: 'b-scene' });
+    if (last && meta?.hudFields?.milestone) out.push({ icon: '★', text: `MILESTONE · ${meta.hudFields.milestone}`.toUpperCase().slice(0, 48), cls: 'b-gold' });
+    if (last && m?.phone && pages === S.pages) { const n = (m.phone.texts || []).filter((t) => !t.me).length; out.push({ icon: '📱', text: n ? `${n} NEW TEXT${n === 1 ? '' : 'S'}` : 'PHONE UPDATE', cls: 'b-thought' }); }
+    return out;
+}
 function analyzeBeat(idx = S.page, pages = S.pages, meta = S.meta) {
     const p = pages?.[idx]; if (!p) return { delivery: 'normal', badges: [], cutin: null };
     const raw = p.text || '', txt = plain(raw);
     const cues = extractCues(raw);
-    const kts = [...raw.matchAll(/kt-[a-z0-9-]+/gi)].map((m) => m[0].toLowerCase());
-    const speaker = p.kind === 'say' ? canon(p.who) : null;
-    const moodExact = (meta?.moods || []).find((m) => m.at === idx && (!speaker || canon(m.who) === speaker)) || (meta?.moods || []).find((m) => m.at === idx);
-    const moodRecent = speaker ? [...(meta?.moods || [])].reverse().find((m) => m.at <= idx && canon(m.who) === speaker) : null;
-    const mood = moodExact || moodRecent;
-    const moment = (meta?.moments || []).find((m) => m.at === idx || m.at === idx - 1);
-    const fx = (meta?.fx || []).find((f) => f.at === idx);
+    const kts = [...new Set([...raw.matchAll(/kt-[a-z0-9-]+/gi)].map((m) => m[0].toLowerCase()))];
+    const speaker = p.kind === 'say' ? keyOf(p.who) : null;
+    const moodHere = (meta?.moods || []).filter((m) => m.at === idx).sort((a, b) => (keyOf(a.who) === speaker ? -1 : 1) || b.level - a.level)[0] || null;
+    const mood = moodHere || (speaker ? [...(meta?.moods || [])].reverse().find((m) => m.at <= idx && m.at >= idx - 1 && keyOf(m.who) === speaker) : null) || null;
+    const moment = (meta?.moments || []).find((m) => m.at === idx) || null;
+    const fx = (meta?.fx || []).find((f) => f.at === idx) || null;
     let delivery = 'normal';
     if (p.kind === 'callout') delivery = 'callout';
     else if (cues.some((c) => /whisper|soft|quiet|gentle|shush/.test(c)) || kts.includes('kt-whisper')) delivery = 'whisper';
-    else if (cues.some((c) => /hot|loud|angry|furious|shout|fired/.test(c)) || kts.some((k) => /kt-shout|kt-fire|kt-shake|kt-bounce|kt-xl|kt-xxl|kt-huge/.test(k)) || (mood && ['anger', 'fire', 'hot', 'shock'].includes(mood.type) && mood.level >= 2) || (p.kind === 'say' && /\b[A-Z]{3,}\b/.test(txt) && txt.includes('!'))) delivery = 'shout';
+    else if (cues.some((c) => /hot|loud|angry|furious|shout|fired/.test(c)) || kts.some((k) => /kt-shout|kt-fire|kt-shake|kt-slam|kt-xl|kt-xxl|kt-huge/.test(k)) || (mood && ['anger', 'fire', 'menace', 'shock'].includes(mood.type) && mood.level >= 2) || (p.kind === 'say' && /\b[A-Z]{3,}\b/.test(txt) && txt.includes('!'))) delivery = 'shout';
     else if (p.kind !== 'say' && /<thought>|\*[^*]+\*/.test(raw)) delivery = 'thought';
 
     const badges = [];
@@ -243,89 +344,94 @@ function analyzeBeat(idx = S.page, pages = S.pages, meta = S.meta) {
     else if (delivery === 'whisper') badges.push({ icon: '🤫', text: 'WHISPER', cls: 'b-whisper' });
     else if (delivery === 'thought') badges.push({ icon: '💭', text: 'INNER VOICE', cls: 'b-thought' });
     else if (delivery === 'callout') badges.push({ icon: '📡', text: 'TACTICAL FEED', cls: 'b-gold' });
-    else if (/deal|partner/i.test(txt)) badges.push({ icon: '🤝', text: 'PACT SEALED', cls: 'b-gold' });
-    else if (/takes her hand|smile arrives|unguarded/i.test(txt)) badges.push({ icon: '☀', text: 'INTIMATE BEAT', cls: 'b-warm' });
+    if (mood) { const b = MOOD_BADGE[mood.type] || ['✦', mood.type.toUpperCase(), 'warm']; badges.push({ icon: b[0], text: `${keyOf(mood.who) === speaker ? '' : canon(mood.who).toUpperCase() + ' · '}${b[1]}${mood.level > 1 ? ` LV.${mood.level}` : ''}`, cls: `b-${b[2]}` }); }
+    if (moment) { const b = MOMENT_BADGE[moment.type] || ['⚡', moment.type.replace(/_/g, ' ').toUpperCase()]; badges.push({ icon: b[0], text: `${b[1]}${moment.who && keyOf(moment.who) !== speaker ? ' · ' + canon(moment.who).toUpperCase() : ''}`, cls: 'b-moment' }); }
+    if (fx) { const b = FX_BADGE[fx.type] || ['✦', fx.type.replace(/_/g, ' ').toUpperCase()]; badges.push({ icon: b[0], text: `${b[1]}${fx.text ? ' · ' + fx.text.toUpperCase().slice(0, 18) : ''}`, cls: 'b-gold' }); }
+    for (const k of kts) if (KT_BADGE[k] && !badges.some((b) => b.text === KT_BADGE[k][1])) { badges.push({ icon: KT_BADGE[k][0], text: KT_BADGE[k][1], cls: 'b-kinetic' }); break; }
+    badges.push(...storyBadgesAt(idx, pages, meta));
+    if (!badges.length && raw.includes('<thought>')) badges.push({ icon: '💭', text: 'THOUGHT', cls: 'b-thought' });
 
-    if (mood) {
-        const mb = MOOD_BADGE[mood.type] || { icon: '✦', label: mood.type.toUpperCase() };
-        badges.push({ icon: mb.icon, text: `${mb.label}${mood.level > 1 ? ` · LV.${mood.level}` : ''}`, cls: `b-${mb.react || 'warm'}` });
-    } else if (idx <= 2 && /takes her hand|deal|grip/i.test(txt)) {
-        badges.push({ icon: '😳', text: 'MOMO · BLUSH LV.2', cls: 'b-blush' });
-    }
-    if (moment) badges.push({ icon: '⚡', text: `MOMENT · ${moment.type.toUpperCase()}`, cls: 'b-moment' });
-    else if (fx) badges.push({ icon: '✦', text: `FX · ${fx.type.replace(/_/g, ' ').toUpperCase()}`, cls: 'b-gold' });
-    else if (idx <= 2 && meta?.hudFields?.milestone) badges.push({ icon: '★', text: 'MILESTONE · PARTNERS', cls: 'b-gold' });
-
-    const focusWho = speaker || (moment?.who && canon(moment.who)) || (mood?.who && canon(mood.who)) || (idx <= 2 ? 'Momo' : stageCast()[0]?.name) || 'Sean';
-    const focusTag = badges[0] ? `${badges[0].icon} ${badges[0].text}` : (p.kind === 'say' ? 'VOICE ACTIVE' : 'STAGE BEAT');
-    const focusSub = badges[1] ? `${badges[1].icon} ${badges[1].text}` : (speaker ? 'DIRECT DELIVERY' : (meta?.hudFields?.milestone && idx <= 2 ? 'NEW PARTNERSHIP' : 'SCENE FOCUS'));
-    const cutin = { who: focusWho, color: charColor(focusWho), src: charSprite(focusWho, idx), tag: focusTag, sub: focusSub, delivery };
-    return { delivery, badges, cutin, mood, moment, fx };
+    const focusKey = speaker || (moment?.who && keyOf(moment.who)) || (mood?.who && keyOf(mood.who)) || stageCast(idx, pages, meta)[0]?.key || null;
+    const focusWho = focusKey ? ROSTER[focusKey][0] : (p.kind === 'say' ? canon(p.who) : 'Narrator');
+    const focusTag = badges[0] ? `${badges[0].icon} ${badges[0].text}` : (p.kind === 'say' ? 'VOICE' : 'STAGE BEAT');
+    const focusSub = badges[1] ? `${badges[1].icon} ${badges[1].text}` : (speaker ? 'DIRECT DELIVERY' : 'SCENE FOCUS');
+    const cutin = { who: focusWho, color: focusKey ? ROSTER[focusKey][1] : '#7fb7ff', ava: focusKey ? avatarHtml(focusWho, idx, 'ci-eyes', 1.3, pages, meta) : '', tag: focusTag, sub: focusSub, delivery };
+    return { delivery, badges: badges.slice(0, 4), cutin, mood, moment, fx };
 }
-function actorStageState(name, speaking, idx = S.page) {
-    const c = canon(name);
-    const p = S.pages?.[idx];
-    const txt = plain(p?.text || '');
-    const m = [...(S.meta?.moods || [])].reverse().find((x) => x.at <= idx && canon(x.who) === c) || (idx <= 5 ? (S.meta?.moods || []).find((x) => canon(x.who) === c && x.at <= idx + 5) : null);
-    const mom = (S.meta?.moments || []).find((x) => Math.abs(x.at - idx) <= 1 && canon(x.who) === c);
-    if (m) {
-        const mb = MOOD_BADGE[m.type] || { icon: '✦', label: m.type.toUpperCase(), react: 'warm' };
-        return { icon: mb.icon, label: `${mb.label}${m.level > 1 ? ` LV.${m.level}` : ''}`, react: speaking && mb.react === 'fire' ? 'shout' : mb.react };
-    }
-    if (mom) return { icon: '⚡', label: mom.type.toUpperCase(), react: 'shock' };
-    if (speaking) {
+function actorStageState(w, idx = S.page) {   // the floating badge on each actor: their feeling, their moment, their wounds, their turn
+    const key = w.key;
+    const m = [...(S.meta?.moods || [])].reverse().find((x) => x.at <= idx && x.at >= idx - 1 && keyOf(x.who) === key);
+    if (m) { const b = MOOD_BADGE[m.type] || ['✦', m.type.toUpperCase(), 'warm']; return { icon: b[0], label: `${b[1]}${m.level > 1 ? ` LV.${m.level}` : ''}`, react: w.speaking && b[2] === 'fire' ? 'shout' : b[2] }; }
+    const mom = (S.meta?.moments || []).find((x) => Math.abs(x.at - idx) <= 1 && keyOf(x.who) === key);
+    if (mom) { const b = MOMENT_BADGE[mom.type] || ['⚡', mom.type.toUpperCase()]; return { icon: b[0], label: b[1], react: 'blush' }; }
+    const lv = damageOf(key); if (lv) return { icon: '🩹', label: `HURT LV.${lv}`, react: 'sweat' };
+    if (w.speaking) {
         const b = analyzeBeat(idx);
         if (b.delivery === 'shout') return { icon: '💥', label: 'FIRED UP', react: 'shout' };
         if (b.delivery === 'whisper') return { icon: '🤫', label: 'WHISPER', react: 'whisper' };
-        if (/deal|partner/i.test(txt)) return { icon: '🤝', label: 'PACT SEALED', react: 'warm' };
         return { icon: '◆', label: 'SPEAKING', react: 'speaking' };
     }
-    if (c === 'Sean' && idx <= 2) return { icon: '☀', label: 'UNGUARDED SMILE', react: 'warm' };
-    if (c === 'Momo' && idx <= 2) return { icon: '💗', label: 'HELD HAND', react: 'blush' };
-    const mind = extractMinds(S.meta).find((x) => x.who === c);
-    if (mind) return { icon: '💭', label: 'WATCHING', react: 'idle' };
-    return { icon: '◇', label: 'ON STAGE', react: 'idle' };
+    if (extractMinds(S.meta).some((x) => keyOf(x.who) === key)) return { icon: '💭', label: 'THINKING', react: 'idle' };
+    return { icon: '◇', label: 'LISTENING', react: 'idle' };
 }
+// who stands in the frame on a page (VN-FX 1.126): the speaker, whoever the page names, a moment's partner, then only people
+// seen in the last two beats; nobody is added to make up the numbers, and an empty page keeps whoever was up
+// names are matched as the story writes them, capitalised ("Twice" the villain, not "knocked twice"); short tags also in caps (AFO)
+const NAME_RE = new Map(); for (const [k, [label, , names]] of Object.entries(ROSTER)) { const forms = new Set(); for (const n of [label, ...names]) { if (n.length < 3) continue; forms.add(n.replace(/(^|[\s-])([a-z])/g, (m, pre, c) => pre + c.toUpperCase())); if (n.length <= 4) forms.add(n.toUpperCase()); } NAME_RE.set(k, new RegExp(`\\b(?:${[...forms].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`)); }
+function namedOn(text) { const t = plain(text || ''); if (!t) return []; const hits = []; for (const [k, re] of NAME_RE) { if (!hasSet(k)) continue; const m = t.match(re); if (m) hits.push([m.index, k]); } return hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]); }
 const SLOTS = { 1: [50], 2: [28, 72], 3: [19, 50, 81] };
-const CHAR_ACCENT = {
-    Sean: '#a78bfa', Momo: '#fb7185', Mirko: '#fbbf24', Midnight: '#c084fc',
-    Bakugo: '#fb923c', Midoriya: '#34d399', Todoroki: '#38bdf8', 'All Might': '#facc15',
-    Aizawa: '#94a3b8', Kirishima: '#f87171', Kaminari: '#fde047', Mina: '#f472b6',
-    Jiro: '#a855f7', Uraraka: '#f9a8d4', Iida: '#60a5fa', Tsuyu: '#4ade80',
-    Hawks: '#fcd34d', Endeavor: '#f97316', Shigaraki: '#ef4444', Dabi: '#22d3ee',
-    Toga: '#f43f5e', 'All For One': '#dc2626', Juri: '#c4b5fd',
-};
-const charColor = (who) => CHAR_ACCENT[canon(who)] || '#7fb7ff';
-function stageCast() {   // who stands in the frame for this reply: speakers in order of appearance, at most three, the Narrator never
-    const seen = []; for (const p of S.pages) if (p.kind === 'say' && canon(p.who) !== 'Narrator' && !seen.includes(canon(p.who))) seen.push(canon(p.who));
-    const cur = S.pages[S.page]; const now = cur?.kind === 'say' ? canon(cur.who) : null;
-    let list = seen.slice(0, 3); if (now && !list.includes(now)) list = [...seen.slice(0, 2), now];
-    const moment = (S.meta?.moments || []).find((m) => m.at === S.page || m.at === S.page + 1);
-    let xs = SLOTS[Math.min(3, Math.max(1, list.length))] || [50];
-    if (moment && list.length === 2) xs = [39, 61];   // a moment between two: they close the distance
-    return list.map((n, i) => ({ name: n, folder: folderFor(n), speaking: n === now, x: xs[i] })).filter((x) => x.folder);
+function stageCast(idx = S.page, pages = S.pages, meta = S.meta) {
+    const p = pages[idx]; const speaker = p?.kind === 'say' ? keyOf(p.who) : null;
+    const out = []; const add = (k) => { if (k && hasSet(k) && !out.includes(k) && out.length < 3) out.push(k); };
+    add(speaker); namedOn(p?.text).forEach(add);
+    const mm = (meta?.moments || []).find((m) => m.at === idx); if (mm) add(keyOf(mm.who));
+    for (let j = idx - 1; j >= Math.max(0, idx - 2) && out.length < 3; j--) { const q = pages[j]; if (q?.kind === 'say') add(keyOf(q.who)); namedOn(q?.text).forEach(add); }
+    const live = pages === S.pages && idx === S.page;
+    // a pronoun on the page is whoever of that kind was last on stage ("takes her hand" with Momo up keeps Momo up)
+    const recent = [...(live ? S.lastStage || [] : []), ...(S.seedStage || [])]; const fem = new Set(S.cast?.female || []);
+    const t = plain(p?.text || ''); if (/(?:she|her|hers)/i.test(t)) add(recent.find((k) => fem.has(k))); if (/(?:he|him|his)/i.test(t)) add(recent.find((k) => !fem.has(k) && k !== 'sean'));
+    if (idx <= 1) (S.seedStage || []).forEach(add);   // the reply opens with whoever ended the last one
+    let list = out.length ? out : (live ? S.lastStage || [] : []);
+    const order = S.stageOrder || [];
+    list = [...list].sort((a, b) => (a === 'sean' ? -1 : b === 'sean' ? 1 : ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99)));
+    if (live) { S.lastStage = list; S.stageOrder = [...new Set([...order, ...list])]; }
+    let xs = SLOTS[list.length] || [50]; if (mm && list.length === 2) xs = [38, 62];   // a moment between two: they close the distance
+    return list.map((k, i) => ({ key: k, name: ROSTER[k][0], speaking: k === speaker, x: xs[i], sprite: spriteFor(k, idx, pages, meta) })).filter((c) => c.sprite);
 }
-function setFace(actor, src) {   // crossfade the expression: the new face loads under, then swaps on top
-    const [top, under] = [actor.querySelector('img:not(.under)'), actor.querySelector('img.under')];
-    if (!top) { const img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; img.src = src; actor.appendChild(img); const u = document.createElement('img'); u.className = 'under'; u.alt = ''; actor.appendChild(u); return; }
+function seedStage(i) {   // who stood on the stage when the previous reply ended
+    for (let k = i - 1; k >= Math.max(0, i - 3); k--) {
+        const m = S.messages[k]; if (!m || m.is_user) continue; const { pages } = parse(m.mes); const out = [];
+        for (let j = pages.length - 1; j >= 0 && out.length < 3; j--) { const q = pages[j]; for (const kk of [q.kind === 'say' ? keyOf(q.who) : null, ...namedOn(q.text)]) if (kk && hasSet(kk) && !out.includes(kk) && out.length < 3) out.push(kk); }
+        if (out.length) return out;
+    }
+    return [];
+}
+function setFace(holder, src) {   // crossfade the expression: the new face loads under, then swaps on top
+    const [top, under] = [holder.querySelector('img:not(.under)'), holder.querySelector('img.under')];
+    if (!top) { const img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; img.src = src; holder.appendChild(img); const u = document.createElement('img'); u.className = 'under'; u.alt = ''; holder.appendChild(u); return; }
     if (top.getAttribute('src') === src) return;
     under.onload = () => { under.classList.remove('under'); top.classList.add('under'); under.onload = null; };
     under.src = src;
 }
+// the eye glow the SillyTavern stage shades in WebGL: Sean's and Juri's gold at full, the main cast's catchlight softer
+const GLOW = { sean: ['255,210,63', .75], juri: ['255,210,63', .75], mirko: ['255,107,122', .28], momo: ['255,133,199', .22], midnight: ['235,122,245', .32] };
+function setEyes(holder, w) {
+    holder.querySelectorAll('.eye').forEach((e) => e.remove()); const g = GLOW[w.key]; if (!g) return;
+    for (const [x, y, ew] of w.sprite.eyes || []) { const e = document.createElement('i'); e.className = 'eye'; e.style.left = `${(x * 100).toFixed(2)}%`; e.style.top = `${(y * 100).toFixed(2)}%`; e.style.setProperty('--w', `${(Math.max(ew || .02, .015) * 220).toFixed(1)}%`); e.style.setProperty('--c', g[0]); e.style.setProperty('--k', g[1]); holder.appendChild(e); }
+}
 function renderCast() {
-    const want = stageCast().map((c) => ({ ...c, src: spriteSrc(c.folder, emotionFor(c.name, S.page)) })).filter((c) => c.src);
+    const want = stageCast();
     const el = $('#cast'); el.dataset.n = String(want.length);
-    for (const a of [...el.children]) if (!want.some((w) => w.name === a.dataset.name)) { a.classList.add('leave'); setTimeout(() => a.remove(), 420); }
+    for (const a of [...el.children]) if (!want.some((w) => w.key === a.dataset.key)) { a.classList.add('leave'); setTimeout(() => a.remove(), 420); }
     want.forEach((w) => {
-        let a = [...el.children].find((x) => x.dataset.name === w.name && !x.classList.contains('leave'));
-        if (!a) { a = document.createElement('div'); a.className = 'actor enter'; a.dataset.name = w.name; a.style.setProperty('--x', `${w.x}%`); el.appendChild(a); requestAnimationFrame(() => requestAnimationFrame(() => a.classList.remove('enter'))); }
-        a.style.setProperty('--x', `${w.x}%`);
-        a.style.setProperty('--actor-c', charColor(w.name));
-        setFace(a, w.src);
+        let a = [...el.children].find((x) => x.dataset.key === w.key && !x.classList.contains('leave'));
+        if (!a) { a = document.createElement('div'); a.className = 'actor enter'; a.dataset.key = w.key; a.dataset.name = w.name; a.style.setProperty('--x', `${w.x}%`); a.innerHTML = '<div class="sprite"></div>'; el.appendChild(a); requestAnimationFrame(() => requestAnimationFrame(() => a.classList.remove('enter'))); }
+        a.style.setProperty('--x', `${w.x}%`); a.style.setProperty('--actor-c', ROSTER[w.key][1]);
+        const holder = a.querySelector('.sprite'); setFace(holder, w.sprite.src); setEyes(holder, w);
+        a.dataset.look = w.sprite.look || 'hero'; a.classList.toggle('hurt', damageOf(w.key) > 0);
         a.classList.toggle('speaking', w.speaking);
         a.classList.toggle('dimmed', !w.speaking && want.length > 1 && want.some((x) => x.speaking));
-        const st = actorStageState(w.name, w.speaking, S.page);
-        a.dataset.react = st.react;
+        const st = actorStageState(w, S.page); a.dataset.react = st.react;
         let badge = a.querySelector('.actor-badge');
         if (!badge) { badge = document.createElement('div'); badge.className = 'actor-badge'; a.appendChild(badge); }
         badge.innerHTML = `<span class="ab-ic">${st.icon}</span><span class="ab-who">${esc(w.name)}</span><span class="ab-lbl">${esc(st.label)}</span>`;
@@ -334,26 +440,35 @@ function renderCast() {
     const sp = want.find((w) => w.speaking); $('#frame').dataset.cam = sp ? (sp.x < 45 ? 'left' : sp.x > 55 ? 'right' : 'center') : 'center';
     $('#sub').style.bottom = '';
 }
+// the weather the writer sets (<weather type="rain"/>) stays over the frame for the rest of the reply
+function renderWeather() {
+    const w = [...(S.meta?.weather || [])].reverse().find((x) => x.at <= S.page); const fx = $('#fx');
+    const cur = fx.querySelector('.weather'); const type = w && ['rain', 'storm', 'snow', 'fog'].includes(w.type) ? w.type : null;
+    if (cur && cur.dataset.type === type) return; if (cur) cur.remove(); if (!type) return;
+    const d = document.createElement('div'); d.className = `weather ${type}`; d.dataset.type = type; fx.appendChild(d);
+}
 function updateTimeGrade(hint) {
     const t = String(hint || '').toLowerCase();
     const g = /night|midnight|late|2[1-3]:|0[0-4]:/.test(t) ? 'night' : /dusk|sunset|evening|twilight|1[7-9]:|20:/.test(t) ? 'dusk' : /morning|dawn|sunrise/.test(t) ? 'morning' : 'day';
     $('#frame').dataset.time = g;
 }
-function renderScene() {
-    const sc = sceneFor(S.cur); const file = sc ? resolveBg(sc.slug) : null; const label = sc ? titleCase(sc.slug) + (sc.time ? ` · ${sc.time}` : '') : '';
+function renderScene() {   // the plate for this page: the reply's <scene> cuts land where the writer put them
+    const sc = sceneAt(S.cur, S.page); const file = sc ? resolveBg(sc.slug) : null; const label = sc ? titleCase(sc.slug) + (sc.time ? ` · ${sc.time}` : '') : '';
     if (file && file !== S.scene.file) {
         const [a, b] = [$('#plate-a'), $('#plate-b')]; const on = a.classList.contains('on') ? b : a, off = on === a ? b : a;
         on.style.backgroundImage = `url("/st/backgrounds/${encodeURIComponent(file)}")`; on.classList.add('on'); off.classList.remove('on');
+        if (S.scene.file) S.lastStage = null;   // a cut empties the stage until the page names someone
         S.scene.file = file;
     }
     S.scene.label = label || S.scene.label;
+    const cuts = (S.meta?.scenes || []).filter((x) => x.bg); const lastCut = cuts[cuts.length - 1];
+    $('#where').textContent = lastCut && lastCut.at > S.page ? (S.scene.label || S.hud?.where || '') : (S.hud?.where || S.scene.label || '');
     updateTimeGrade((sc?.time || '') + ' ' + (S.hud?.when || ''));
 }
 function renderBar() {   // day · time and the place come from the latest HUD; the scene label stands in until one exists
     let h = null; for (let k = S.cur; k >= 0 && !h; k--) { const m = S.messages[k]; if (m && !m.is_user) { const f = hudFields((m.mes.match(/<hud\b[^>]*>([\s\S]*?)<\/hud>/i) || [])[1] || ''); if (f.when || f.where) h = f; } }
     S.hud = h;
     $('#day').textContent = h?.when || 'The episode';
-    $('#where').textContent = h?.where || S.scene.label || '';
     updateTimeGrade((h?.when || '') + ' ' + (S.scene.label || ''));
     const m = S.messages[S.cur]; $('#take').textContent = m && !m.is_user ? (m.swipes > 1 ? `Take ${m.swipe_id + 1} / ${m.swipes}` : 'Take 1') : '';
     const n = recallItems().length; const chip = $('#btn-recall'); chip.hidden = !n; chip.textContent = `${n} recalled`;
@@ -379,16 +494,18 @@ function playFx(cue) {
     for (const k of ['shake', 'zoom', 'wobble']) if (e[k]) { frame.classList.remove(k); void frame.offsetWidth; frame.classList.add(k); setTimeout(() => frame.classList.remove(k), k === 'wobble' ? 1300 : 600); }
 }
 function fxForPage() {
-    for (const cue of (S.meta?.fx || []).filter((f) => f.at === S.page)) playFx(cue);
-    const beat = analyzeBeat(S.page);
-    if (beat.delivery === 'shout') playFx({ type: 'speed_lines', color: 'rgba(251, 146, 60, .28)' });
+    const key = (t) => `${S.cur}:${S.messages[S.cur]?.swipe_id ?? 0}:${S.page}:${t}`;
+    for (const cue of (S.meta?.fx || []).filter((f) => f.at === S.page)) { if (S.played.has(key(cue.type))) continue; S.played.add(key(cue.type)); playFx(cue); }
+    if (analyzeBeat(S.page).delivery === 'shout' && !S.played.has(key('shout'))) { S.played.add(key('shout')); playFx({ type: 'speed_lines', color: 'rgba(255, 210, 63, .22)' }); }
+    renderWeather();
 }
 
 // ---------- voices ----------
 function voiceFor(name) {
-    const c = S.cast; const n = canon(name);
-    let ref = c.voices[n]; if (!ref) ref = c.female.includes(n.toLowerCase()) ? c.voices.Narrator : c.male;
-    return { ref: ref.replace(/^ref:/, ''), instruction: c.directions[n] || c.any };
+    const c = S.cast; const n = canon(name); const l = n.toLowerCase(); const k = keyOf(name);
+    const find = (o) => o[n] || o[name] || o[Object.keys(o).find((x) => x.toLowerCase() === l || x.toLowerCase() === String(name).toLowerCase()) || ''];
+    let ref = find(c.voices); if (!ref) ref = (k && c.female.includes(k)) || c.female.includes(l) ? c.voices.Narrator : c.male;
+    return { ref: ref.replace(/^ref:/, ''), instruction: find(c.directions) || c.any };
 }
 const pageKey = (p) => p.who + '|' + plain(p.text);
 function fetchAudio(page) {
@@ -442,12 +559,15 @@ function setMode(mode) {
 function show(i, page = 0, { push = true } = {}) {
     const m = S.messages[i]; if (!m) return;
     const changed = i !== S.cur;
-    if (changed) S.mindWho = null;
+    if (changed) { S.mindWho = null; S.seedStage = seedStage(i); S.lastStage = null; }
     S.cur = i; const { pages, meta } = parse(m.mes, { user: m.is_user }); S.pages = pages; S.meta = meta;
     S.page = Math.max(0, Math.min(page, Math.max(0, pages.length - 1)));
-    try { S.outfit = outfitState({ chat: S.messages, upto: i, place: S.scene.label, settings: null })?.state || null; } catch { S.outfit = null; }
-    if (changed) { renderScene(); renderBar(); renderHud(); renderScript(); renderScrubTicks(); }
-    renderPage();
+    try {   // the outfit tracker with VN-FX's own pins; what changed since the previous reply becomes a badge on its first page
+        S.outfit = outfitState({ chat: S.messages, upto: i, place: S.scene.label, settings: S.vnfx })?.state || null;
+        if (changed) { const prev = i > 0 ? outfitState({ chat: S.messages, upto: i - 1, place: S.scene.label, settings: S.vnfx })?.state || {} : {}; S.outfitChanges = Object.entries(S.outfit || {}).filter(([k, v]) => prev[k] && prev[k] !== v && ROSTER[k]).map(([k, v]) => ({ key: k, name: ROSTER[k][0], outfit: v })); }
+    } catch { S.outfit = null; }
+    if (changed) { renderBar(); renderHud(); renderScript(); renderScrubTicks(); }
+    renderScene(); renderPage();
     if (push) history.pushState({ cur: i, page: S.page }, '');
 }
 function renderScrubTicks() {
@@ -485,7 +605,7 @@ function renderMindBanner() {
     bar.style.setProperty('--mind-color', active.color);
     bar.classList.toggle('collapsed', !S.mindOpen);
     bar.hidden = false;
-    const ava = charSprite(active.who, S.page);
+    const ava = avatarHtml(active.who, S.page, 'mind-ava');
     const quoteText = active.peek || active.thought;
     bar.innerHTML = `
       <div class="mind-head">
@@ -496,7 +616,7 @@ function renderMindBanner() {
         <button type="button" class="mind-toggle" data-mind-toggle aria-label="${S.mindOpen ? 'Collapse thought' : 'Expand thought'}">${S.mindOpen ? '▴' : '▾'}</button>
       </div>
       ${S.mindOpen ? `<div class="mind-body">
-        ${ava ? `<span class="mind-ava"><img src="${ava}" alt=""></span>` : ''}
+        ${ava}
         <div class="mind-col">
           <p class="mind-quote">💭 “${inline(quoteText.replace(/^["“]|["”]$/g, ''))}”</p>
           ${active.intent ? `<p class="mind-intent"><span>→</span> ${inline(active.intent)}</p>` : ''}
@@ -531,7 +651,7 @@ function renderPage() {
         cutinEl.hidden = false;
         cutinEl.style.setProperty('--cutin-c', beat.cutin.color);
         cutinEl.innerHTML = `
-          ${beat.cutin.src ? `<span class="ci-eyes"><img src="${beat.cutin.src}" alt=""></span>` : ''}
+          ${beat.cutin.ava || ''}
           <span class="ci-info">
             <b>${esc(beat.cutin.who)} <i>// ${esc(beat.cutin.tag)}</i></b>
           </span>
@@ -608,10 +728,10 @@ function renderScript(partial = null) {   // the whole reply as an illustrated g
         } else if (p.kind === 'say') {
             const whoName = p.who === 'Sean' && m?.is_user ? S.user : p.who;
             const cColor = charColor(p.who);
-            const ava = charSprite(p.who, i);
+            const ava = avatarHtml(p.who, i, 'sc-ava', 1, pages, meta);
             const pills = beat.badges.slice(0, 2).map((b) => `<i class="sc-pill ${b.cls || ''}">${b.icon} ${esc(b.text)}</i>`).join('');
             html += `<p class="say" data-page="${i}" data-delivery="${beat.delivery}" style="--char-color:${cColor}">
-              ${ava ? `<span class="sc-ava"><img src="${ava}" alt=""></span>` : `<span class="sc-ava sc-ava-txt">${esc(whoName[0] || '?')}</span>`}
+              ${ava || `<span class="sc-ava sc-ava-txt">${esc(whoName[0] || '?')}</span>`}
               <span class="sc-body">
                 <span class="sc-head"><b>${esc(whoName)}</b>${pills}<em class="sc-play">▶ #${i + 1}</em></span>
                 <span class="sc-line">${inline(p.text)}${p.open ? '<span class="cursor"></span>' : ''}</span>
@@ -626,10 +746,10 @@ function renderScript(partial = null) {   // the whole reply as an illustrated g
     const minds = extractMinds(meta);
     if (minds.length) {
         html += `<div class="sc-minds"><div class="sc-minds-hd">✦ TELEPATHY &amp; TACTICAL MINDS</div><div class="sc-minds-grid">${minds.map((md) => {
-            const ava = charSprite(md.who, pages.length);
+            const ava = avatarHtml(md.who, Math.max(0, pages.length - 1), 'sc-ava', 1, pages, meta);
             const q = md.peek || md.thought;
             return `<div class="sc-mind-card" style="--mc:${md.color}">
-              <div class="sc-mc-top">${ava ? `<img src="${ava}" alt="">` : ''}<b>${esc(md.who)}</b></div>
+              <div class="sc-mc-top">${ava}<b>${esc(md.who)}</b></div>
               <div class="sc-mc-q">💭 “${inline(q.replace(/^["“]|["”]$/g, ''))}”</div>
               ${md.intent ? `<div class="sc-mc-in"><span>→</span> ${inline(md.intent)}</div>` : ''}
             </div>`;
@@ -701,7 +821,7 @@ async function handoff() {
 // ---------- engine ----------
 async function refresh({ goto = null, page = 0, push = false } = {}) {
     const s = await (await fetch('/api/state')).json();
-    S.messages = s.messages; S.user = s.user; S.members = s.members || []; S.castInfo = s.cast || []; S.profiles = s.profiles || []; S.profile = s.profile || ''; S.recall = s.recall || ''; S.story = s.story || {};
+    S.messages = s.messages; S.user = s.user; S.members = s.members || []; S.castInfo = s.cast || []; S.profiles = s.profiles || []; S.profile = s.profile || ''; S.recall = s.recall || ''; S.story = s.story || {}; S.vnfx = s.vnfx || null;
     S.sceneCache.clear();
     if (goto === 'last') show(S.messages.length - 1, page, { push }); else if (typeof goto === 'number') show(goto, page, { push });
     else if (S.cur >= 0) { renderBar(); renderLog(); }
@@ -920,5 +1040,5 @@ $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dat
 history.replaceState({ cur: -1, page: 0 }, '');
 Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-window.vnp = { S, setMode, renderScript, show, eyecatch, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor };   // extras.mjs and the phone-emulation probe drive the player through this
+window.vnp = { S, setMode, renderScript, show, eyecatch, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor, keyOf, spriteFor, stageCast, avatarHtml, analyzeBeat };   // extras.mjs and the phone-emulation probe drive the player through this
 listen();
