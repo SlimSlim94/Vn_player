@@ -140,14 +140,23 @@ function emotionFor(who, upto) {   // the latest mood for this character at or b
     for (const m of S.meta?.moods || []) if (m.at <= upto && canon(m.who) === canon(who)) e = MOOD[m.type] || m.type;
     return e;
 }
-const SLOTS = { 1: [50], 2: [30, 70], 3: [20, 50, 80] };
+const SLOTS = { 1: [50], 2: [28, 72], 3: [19, 50, 81] };
+const CHAR_ACCENT = {
+    Sean: '#a78bfa', Momo: '#fb7185', Mirko: '#fbbf24', Midnight: '#c084fc',
+    Bakugo: '#fb923c', Midoriya: '#34d399', Todoroki: '#38bdf8', 'All Might': '#facc15',
+    Aizawa: '#94a3b8', Kirishima: '#f87171', Kaminari: '#fde047', Mina: '#f472b6',
+    Jiro: '#a855f7', Uraraka: '#f9a8d4', Iida: '#60a5fa', Tsuyu: '#4ade80',
+    Hawks: '#fcd34d', Endeavor: '#f97316', Shigaraki: '#ef4444', Dabi: '#22d3ee',
+    Toga: '#f43f5e', 'All For One': '#dc2626', Juri: '#c4b5fd',
+};
+const charColor = (who) => CHAR_ACCENT[canon(who)] || '#7fb7ff';
 function stageCast() {   // who stands in the frame for this reply: speakers in order of appearance, at most three, the Narrator never
     const seen = []; for (const p of S.pages) if (p.kind === 'say' && canon(p.who) !== 'Narrator' && !seen.includes(canon(p.who))) seen.push(canon(p.who));
     const cur = S.pages[S.page]; const now = cur?.kind === 'say' ? canon(cur.who) : null;
     let list = seen.slice(0, 3); if (now && !list.includes(now)) list = [...seen.slice(0, 2), now];
     const moment = (S.meta?.moments || []).find((m) => m.at === S.page || m.at === S.page + 1);
     let xs = SLOTS[Math.min(3, Math.max(1, list.length))] || [50];
-    if (moment && list.length === 2) xs = [41, 59];   // a moment between two: they close the distance
+    if (moment && list.length === 2) xs = [39, 61];   // a moment between two: they close the distance
     return list.map((n, i) => ({ name: n, folder: folderFor(n), speaking: n === now, x: xs[i] })).filter((x) => x.folder);
 }
 function setFace(actor, src) {   // crossfade the expression: the new face loads under, then swaps on top
@@ -169,10 +178,12 @@ function renderCast() {
     });
     // the camera leans toward the speaker's side
     const sp = want.find((w) => w.speaking); $('#frame').dataset.cam = sp ? (sp.x < 45 ? 'left' : sp.x > 55 ? 'right' : 'center') : 'center';
-    // the subtitle never crosses a face: it sits just above the tallest painted sprite when that is under 40% of the frame, else low
-    const drawn = (i) => { const r = i.getBoundingClientRect(); return i.naturalWidth ? Math.min(r.height, r.width * i.naturalHeight / i.naturalWidth) : 0; };
-    const place = () => { const fh = $('#frame').clientHeight; const h = Math.max(0, ...[...el.querySelectorAll('img:not(.under)')].map(drawn)); $('#sub').style.bottom = h && h < fh * 0.4 ? `${h + 10}px` : ''; };
-    place(); el.querySelectorAll('img').forEach((i) => { if (!i.complete) i.addEventListener('load', place, { once: true }); });
+    $('#sub').style.bottom = '';
+}
+function updateTimeGrade(hint) {
+    const t = String(hint || '').toLowerCase();
+    const g = /night|midnight|late|2[1-3]:|0[0-4]:/.test(t) ? 'night' : /dusk|sunset|evening|twilight|1[7-9]:|20:/.test(t) ? 'dusk' : /morning|dawn|sunrise/.test(t) ? 'morning' : 'day';
+    $('#frame').dataset.time = g;
 }
 function renderScene() {
     const sc = sceneFor(S.cur); const file = sc ? resolveBg(sc.slug) : null; const label = sc ? titleCase(sc.slug) + (sc.time ? ` · ${sc.time}` : '') : '';
@@ -182,12 +193,14 @@ function renderScene() {
         S.scene.file = file;
     }
     S.scene.label = label || S.scene.label;
+    updateTimeGrade((sc?.time || '') + ' ' + (S.hud?.when || ''));
 }
 function renderBar() {   // day · time and the place come from the latest HUD; the scene label stands in until one exists
     let h = null; for (let k = S.cur; k >= 0 && !h; k--) { const m = S.messages[k]; if (m && !m.is_user) { const f = hudFields((m.mes.match(/<hud\b[^>]*>([\s\S]*?)<\/hud>/i) || [])[1] || ''); if (f.when || f.where) h = f; } }
     S.hud = h;
     $('#day').textContent = h?.when || 'The episode';
     $('#where').textContent = h?.where || S.scene.label || '';
+    updateTimeGrade((h?.when || '') + ' ' + (S.scene.label || ''));
     const m = S.messages[S.cur]; $('#take').textContent = m && !m.is_user ? (m.swipes > 1 ? `Take ${m.swipe_id + 1} / ${m.swipes}` : 'Take 1') : '';
     const n = recallItems().length; const chip = $('#btn-recall'); chip.hidden = !n; chip.textContent = `${n} recalled`;
     const ph = m?.phone; const pc = $('#btn-phone'); pc.hidden = !ph; if (ph) pc.querySelector('span').textContent = String((ph.texts || []).filter((t) => !t.me).length || (ph.feed?.length || 0));
@@ -257,10 +270,11 @@ async function speak(page) {
     let url; try { url = await fetchAudio(page); } catch { if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 1500 + plain(page.text).length * 45); return; }
     if (my !== S.playKey) return;
     const a = new Audio(url); S.audio = a;
-    a.onended = () => { if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
-    a.play().catch(() => {});
+    $('#sub').classList.add('voicing');
+    a.onended = () => { $('#sub').classList.remove('voicing'); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
+    a.play().catch(() => { $('#sub').classList.remove('voicing'); });
 }
-function stopAudio() { if (S.audio) { S.audio.pause(); S.audio = null; } }
+function stopAudio() { $('#sub')?.classList.remove('voicing'); if (S.audio) { S.audio.pause(); S.audio = null; } }
 
 // ---------- modes & rendering ----------
 function setMode(mode) {
@@ -284,6 +298,8 @@ function show(i, page = 0, { push = true } = {}) {
 function renderPage() {
     const p = S.pages[S.page], m = S.messages[S.cur];
     const sub = $('#sub'); sub.classList.add('swap');
+    const accent = p?.kind === 'say' ? charColor(p.who) : (m?.is_user ? charColor('Sean') : '#7fb7ff');
+    $('#frame').style.setProperty('--speaker-accent', accent);
     setTimeout(() => {
         if (!p) { $('#sub-who').textContent = m?.is_user ? S.user : ''; $('#sub-line').className = ''; $('#sub-line').innerHTML = inline(m?.mes || ''); }
         else { $('#sub-who').textContent = p.kind === 'say' ? (p.who === 'Sean' && m?.is_user ? S.user : p.who) : ''; $('#sub-line').className = p.kind; $('#sub-line').innerHTML = inline(p.text); }
@@ -314,7 +330,7 @@ function renderScript(partial = null) {   // the whole reply as prose; in play m
     const fxAt = new Map(); for (const f of meta.fx || []) fxAt.set(f.at, [...(fxAt.get(f.at) || []), f]);
     pages.forEach((p, i) => {
         for (const f of fxAt.get(i) || []) html += `<p class="fxcue" data-fx="${i}">✦ ${esc(f.type.replace(/_/g, ' '))}${f.text ? ' · ' + esc(f.text) : ''}</p>`;
-        html += p.kind === 'say' ? `<p class="say" data-page="${i}"><b>${esc(p.who === 'Sean' && m?.is_user ? S.user : p.who)}</b>${inline(p.text)}${p.open ? '<span class="cursor"></span>' : ''}</p>` : `<p data-page="${i}">${inline(p.text)}</p>`;
+        html += p.kind === 'say' ? `<p class="say" data-page="${i}" style="--char-color:${charColor(p.who)}"><b>${esc(p.who === 'Sean' && m?.is_user ? S.user : p.who)}</b>${inline(p.text)}${p.open ? '<span class="cursor"></span>' : ''}</p>` : `<p data-page="${i}">${inline(p.text)}</p>`;
     });
     if (partial !== null && !pages.some((p) => p.open)) html += '<p><span class="cursor"></span></p>';
     if (meta.peek?.trim()) html += `<p class="meta">peek</p><p><em>${inline(meta.peek.trim())}</em></p>`;
@@ -453,6 +469,36 @@ for (const el of [$('#frame'), $('#script')]) {
 }
 $('#btn-read').onclick = () => { if (S.mode === 'read') { setMode('play'); show(S.cur, S.page, { push: false }); } else if (S.mode === 'play') { renderScript(); setMode('read'); } };
 $('#btn-next').onclick = nextPage; $('#btn-prev').onclick = prevPage;
+// interactive scrubber: tap or drag along #scrub to jump to any page in the reply
+const scrubTo = (clientX) => {
+    if (!S.pages.length) return;
+    const r = $('#scrub').getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(0.999, (clientX - r.left) / Math.max(1, r.width)));
+    const idx = Math.floor(ratio * S.pages.length);
+    if (idx !== S.page) show(S.cur, idx);
+};
+let scrubbing = false;
+$('#scrub').addEventListener('pointerdown', (e) => { scrubbing = true; $('#scrub').setPointerCapture(e.pointerId); scrubTo(e.clientX); });
+$('#scrub').addEventListener('pointermove', (e) => { if (scrubbing) scrubTo(e.clientX); });
+$('#scrub').addEventListener('pointerup', () => { scrubbing = false; });
+$('#scrub').addEventListener('pointercancel', () => { scrubbing = false; });
+// keyboard shortcuts for desktop/tablet play when not typing in a field
+window.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+        const anySheet = [...document.querySelectorAll('.sheet')].some((s) => !s.hidden);
+        if (anySheet) { closeSheets(); e.preventDefault(); }
+        else if (S.mode === 'read') { setMode('play'); show(S.cur, S.page, { push: false }); e.preventDefault(); }
+        return;
+    }
+    if ([...document.querySelectorAll('.sheet')].some((s) => !s.hidden)) return;
+    if (e.key === 'ArrowRight' || e.key === ' ') { if (S.mode === 'play') { e.preventDefault(); nextPage(); } }
+    else if (e.key === 'ArrowLeft') { if (S.mode === 'play') { e.preventDefault(); prevPage(); } }
+    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); $('#btn-read').click(); }
+    else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); $('#btn-auto').click(); }
+    else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); $('#btn-hud').click(); }
+    else if (e.key === 'l' || e.key === 'L') { e.preventDefault(); $('#btn-log').click(); }
+});
 $('#btn-auto').onclick = () => { S.auto = !S.auto; renderAuto(); if (S.auto) { if (S.mode !== 'play') { setMode('play'); show(S.cur, S.page, { push: false }); } else if (!S.audio) nextPage(); } else clearTimeout(S.autoTimer); };
 $('#opt-auto').onclick = () => $('#btn-auto').click();
 $('#btn-take-prev').onclick = () => post('/api/swipe', { dir: 'left' });
