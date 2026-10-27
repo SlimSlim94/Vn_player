@@ -96,10 +96,10 @@ export function readyCount(mes, { user = false } = {}) { const { pages } = parse
 /** Forget the cached audio of a message's lines spoken by these names (after a voice change), so the next render redoes them.
  *  Returns how many lines were dropped. Names match the cast the way voiceFor does (canon or roster key). */
 export function forget(mes, who = [], { user = false } = {}) {
-    const want = new Set(who.map((n) => voiceFor(n).canon.toLowerCase()));
+    const all = who.includes('*'); const want = new Set(who.map((n) => voiceFor(n).canon.toLowerCase()));
     let n = 0;
     for (const p of parse(mes, { user }).pages) {
-        if (!plain(p.text) || !want.has(voiceFor(p.who).canon.toLowerCase())) continue;
+        if (!plain(p.text) || !(all || want.has(voiceFor(p.who).canon.toLowerCase()))) continue;
         const f = cachedFile(keyOf(p.who, p.text)); if (f) { try { fs.unlinkSync(f); n++; } catch { /* ignore */ } }
     }
     return n;

@@ -813,6 +813,39 @@ function renderProfiles() { $('#profiles').innerHTML = S.profiles.map((p) => `<b
 function renderCastControls() {
     $('#cast-list').innerHTML = (S.castInfo || []).map((c) => `<div class="member"><span class="${c.muted ? 'muted' : ''}">${esc(c.name)}</span><button type="button" data-mute="${esc(c.name)}" data-on="${c.muted ? 0 : 1}">${c.muted ? 'Unmute' : 'Mute'}</button><button type="button" data-trigger="${esc(c.name)}">Speak</button></div>`).join('');
 }
+// Voices of the last reply: the speakers of the latest reply as toggles (or Everyone); the PC re-voices the picked ones
+const REDO = { picked: new Set() };
+function lastReplyIndex() { for (let i = S.messages.length - 1; i >= 0; i--) if (!S.messages[i].is_user) return i; return -1; }
+function renderRedo() {
+    const i = lastReplyIndex(); const list = $('#redo-list'); const btn = $('#opt-redo'); if (!list || !btn) return;
+    if (i < 0) { list.innerHTML = ''; btn.disabled = true; btn.textContent = 'Redo voices'; return; }
+    const counts = new Map(); for (const p of parseText(S.messages[i].mes).pages) { if (!plain(p.text)) continue; counts.set(p.who, (counts.get(p.who) || 0) + 1); }
+    for (const n of [...REDO.picked]) if (n !== '*' && !counts.has(n)) REDO.picked.delete(n);
+    const names = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a)); const total = [...counts.values()].reduce((a, b) => a + b, 0);
+    const chip = (key, label, n) => `<button type="button" class="${REDO.picked.has(key) ? 'on' : ''}" data-redo="${esc(key)}" aria-pressed="${REDO.picked.has(key)}">${esc(label)} <small>${n} line${n === 1 ? '' : 's'}</small></button>`;
+    list.innerHTML = [chip('*', 'Everyone', total), ...names.map((n) => chip(n, n, counts.get(n)))].join('');
+    const n = REDO.picked.has('*') ? total : names.filter((x) => REDO.picked.has(x)).reduce((a, x) => a + counts.get(x), 0);
+    btn.disabled = !n; btn.textContent = n ? `Redo ${n} line${n === 1 ? '' : 's'}` : 'Redo voices';
+}
+$('#redo-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-redo]'); if (!b) return; const n = b.dataset.redo;
+    if (n === '*') { const on = REDO.picked.has('*'); REDO.picked.clear(); if (!on) REDO.picked.add('*'); }
+    else { REDO.picked.delete('*'); if (REDO.picked.has(n)) REDO.picked.delete(n); else REDO.picked.add(n); }
+    renderRedo();
+});
+$('#opt-redo').onclick = async () => {
+    const i = lastReplyIndex(); if (i < 0 || !REDO.picked.size) return; const who = [...REDO.picked];
+    $('#opt-redo').disabled = true; $('#redo-note').textContent = 'Asking the PC…';
+    let r; try { r = await (await post('/api/voices/redo', { who })).json(); } catch (e) { r = { error: e.message }; }
+    if (!r.error) {   // forget this phone's own copies of those lines, so they are fetched again as the PC finishes them
+        const all = who.includes('*');
+        for (const p of parseText(S.messages[i].mes).pages) { if (!(all || who.includes(p.who))) continue; const k = pageKey(p); S.cache.delete(k); S.ready.delete(k); S.streamFetched.delete(k); }
+        REDO.picked.clear();
+    }
+    renderRedo();
+    $('#redo-note').textContent = r.error ? `Could not redo the voices: ${r.error}` : r.dropped ? `${r.dropped} line${r.dropped === 1 ? '' : 's'} being re-voiced on the PC. They play in the new voices as they finish.` : 'Nothing to redo: those lines had no cached voices.';
+    if (!r.error && S.cur === i) prefetchAll(S.pages);
+};
 function status(t) { const el = $('#status'); el.hidden = !t; el.textContent = t || ''; }
 function eyecatch(title, sub, ms = 1100) {
     return new Promise((resolve) => {
@@ -1088,7 +1121,7 @@ document.querySelectorAll('.seg [data-size]').forEach((b) => { b.onclick = () =>
 $('#btn-hud').onclick = () => { renderHud(); openSheet('#sheet-hud'); };
 $('#btn-recall').onclick = () => $('#btn-hud').click();
 $('#btn-log').onclick = () => { renderLog(); openSheet('#sheet-log'); };
-$('#btn-menu').onclick = () => { renderProfiles(); renderCastControls(); $('#menu-note').textContent = S.profile ? `Writer: ${S.profile}` : ''; openSheet('#sheet-menu'); };
+$('#btn-menu').onclick = () => { renderProfiles(); renderCastControls(); renderRedo(); $('#redo-note').textContent = ''; $('#menu-note').textContent = S.profile ? `Writer: ${S.profile}` : ''; openSheet('#sheet-menu'); };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = closeSheets; });
 $('#sheet-log').addEventListener('click', (e) => {
     const ed = e.target.closest('[data-edit]'); if (ed) { e.stopPropagation(); openEdit(Number(ed.dataset.edit)); return; }
