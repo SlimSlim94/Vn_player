@@ -21,7 +21,8 @@
     "Present Mic": "54f6044023ab440d912d751de03be2a4",
     "Uraraka": "e8a00645f64c4bbeaf978c1451ccd4b7",
     "Iida": "a5768937326240ecb60eafeb61270c2f",
-    "Tsuyu": "7a64f50cd3014a02b699f6b51bd734f1"
+    "Tsuyu": "7a64f50cd3014a02b699f6b51bd734f1",
+    "Nezu": "f402382e23f64df58961ca07f76c8bc8"
   },
   "_clips": "Reference clips to upload as private clones for characters whose cast.json voice is a fallback (file names in VNP_REFS, or an absolute path). Juri's is his own clip; Jiro's and Mina's are Breeze renders of their own lines, so Fish clones the voice Breeze gave them.",
   "clips": {
@@ -61,7 +62,8 @@
     "Cementoss": "mild, patient teacher; even and gentle",
     "Mr. Compress": "theatrical showman; smooth, playful, a performer's flourish",
     "Mt. Lady": "confident, lazy, flirty pro hero; amused and a bit vain",
-    "Recovery Girl": "tiny elderly school nurse; creaky, high, thin granny voice; brisk, bossy and fond, scolding like a grandmother, a chuckle under it"
+    "Recovery Girl": "tiny elderly school nurse; creaky, high, thin granny voice; brisk, bossy and fond, scolding like a grandmother, a chuckle under it",
+    "Nezu": "distinguished elderly gentleman, bright and genteel, cheerful and precise, a scholar's polish, pitched neutral not deep"
   },
   "models": {
     "say": "drama-3",
