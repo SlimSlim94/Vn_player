@@ -33,6 +33,8 @@ let voiceJob = 0;
 async function afterEvent(ev) {
     if (ev.type !== 'message' || !['rendered', 'swiped'].includes(ev.state)) return;
     const m = await engine.lastMessage().catch(() => null); if (!m || m.is_user) return;
+    // ST re-renders the message before a deleted one (and fires RENDERED for it): only the last message's own event is a reply landing
+    if (ev.id != null && Number(ev.id) !== m.i) return;
     if (ev.state === 'rendered') { const first = parseText(m.mes).pages.find((p) => p.text)?.text || ''; push.send('reply', { title: `${m.name} replied`, body: first.replace(/<[^>]+>/g, '').slice(0, 140), url: '/' }).catch(() => {}); }
     const n = ++voiceJob; broadcast({ type: 'voices', state: 'started', i: m.i });
     const r = await voices.prerender(m.mes, { onProgress: (p) => { if (n === voiceJob) broadcast({ type: 'voices', state: 'progress', i: m.i, ...p }); } });

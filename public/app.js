@@ -883,6 +883,8 @@ function listen() {
             case 'message':
                 if (ev.state === 'swiped' && !S.generating) {   // another take of the same reply: show it now, voices load as the pages play
                     await refresh({ goto: Number(ev.id), push: true }); setMode('play'); show(Number(ev.id), 0, { push: false }); prefetchAll(S.pages);
+                } else if ((ev.state === 'rendered' || ev.state === 'swiped') && Number(ev.id) < S.messages.length - 1) {
+                    await refresh({});   // ST re-rendered an older message (it does after a delete): the story did not move, stay where you are
                 } else if (ev.state === 'rendered' || ev.state === 'swiped') {
                     S.generating = false; setBusy(false);
                     await refresh({ goto: Number(ev.id), push: true });
