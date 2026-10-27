@@ -77,7 +77,7 @@ export function fishText(page, { model, canon, direction }) {
     t = t.replace(/\s*\|\|\s*/g, '. ').replace(/\s*[·•]\s*/g, ', ').replace(/([.!?])\s*\.\s/g, '$1 ').replace(/\s+/g, ' ').trim();
     if (!t) return '';
     if (drama) {
-        const dir = [direction || config().directions[canon] || '', tone ? tone.trim() : ''].filter(Boolean).join('; ');
+        const dir = [direction || config().directions[canon] || '', config().cap || '', tone ? tone.trim() : ''].filter(Boolean).join('; ');   // cap: upset = raised voice, the scream only on ! lines
         if (dir) t = `[${dir}] ${t}`;
     }
     return t;
