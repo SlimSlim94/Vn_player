@@ -28,7 +28,9 @@
   "Recovery Girl": "ref:recovery_girl.wav",
   "Nezu": "ref:nezu_fish.wav",
   "Lumen": "ref:lumen_ref.wav",
-  "Sakuma": "ref:Robert.wav"
+  "Sakuma": "ref:Robert.wav",
+  "Jiro": "ref:cast_makima_v2.wav",
+  "Mina": "ref:cast_makima_v2.wav"
  },
  "directions": {
   "Lumen": "Pompous, arrogant pro hero with a posh, cultured accent. Smooth, self-satisfied and condescending, every sentence delivered as if doing you a favour; measured and unhurried, never loud, amused rather than angry.",
@@ -453,6 +455,6 @@
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
   "version": "1.135.0",
-  "at": "2026-10-27T22:49:41.531Z"
+  "at": "2026-10-27T22:54:45.612Z"
  }
 }
