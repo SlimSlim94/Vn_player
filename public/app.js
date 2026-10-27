@@ -1121,6 +1121,7 @@ document.querySelectorAll('.seg [data-size]').forEach((b) => { b.onclick = () =>
 $('#btn-hud').onclick = () => { renderHud(); openSheet('#sheet-hud'); };
 $('#btn-recall').onclick = () => $('#btn-hud').click();
 $('#btn-log').onclick = () => { renderLog(); openSheet('#sheet-log'); };
+$('#opt-reload').onclick = () => { try { stopAudio(); } catch { /* ignore */ } location.reload(); };   // an installed app has no address bar and pull-to-refresh is off (the stage swallows overscroll)
 $('#btn-menu').onclick = () => { renderProfiles(); renderCastControls(); renderRedo(); $('#redo-note').textContent = ''; $('#menu-note').textContent = S.profile ? `Writer: ${S.profile}` : ''; openSheet('#sheet-menu'); };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = closeSheets; });
 $('#sheet-log').addEventListener('click', (e) => {
