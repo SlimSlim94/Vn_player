@@ -165,6 +165,9 @@ export function forget(mes, who = [], { user = false } = {}) {
     for (const p of parse(mes, { user }).pages) {
         if (!plain(p.text) || !(all || want.has(voiceFor(p.who).canon.toLowerCase()))) continue;
         const f = cachedFile(keyOf(p.who, p.text)); if (f) { try { fs.unlinkSync(f); n++; } catch { /* ignore */ } }
+        // a split page (speech + narration beats) is joined from cached pieces: drop the speaker's pieces too, or the redo
+        // would glue the old takes back together (2026-10-27: two Lumen lines kept shouting through three redos this way)
+        for (const sgm of beats(p) || []) { if (!(all || want.has(voiceFor(sgm.who).canon.toLowerCase()))) continue; const sf = cachedFile(keyOf(sgm.who, sgm.text)); if (sf) { try { fs.unlinkSync(sf); } catch { /* ignore */ } } }
     }
     return n;
 }
