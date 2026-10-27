@@ -29,7 +29,7 @@
   "Nezu": "ref:nezu_fish.wav"
  },
  "directions": {
-  "Nezu": "Distinguished elderly gentleman, the school principal. Bright, genteel and cheerful, precise as a scholar, polite even when cornering someone; a neutral pitch, not deep. Raises his voice rarely and never shouts.",
+  "Nezu": "Nezu, the chipper, impeccably polite genius principal. Bright quick patter, amused and a little mischievous, a sunny menace under the manners; lectures with relish and is delighted by his own cleverness. Never shouts.",
   "Recovery Girl": "Tiny elderly school nurse and healer, seventies. Warm, creaky granny voice, high and thin with age; brisk, bossy and fond, scolding like a grandmother, a chuckle under the sternness. Unhurried.",
   "Narrator": "Calm, low, controlled anime narrator. Measured and quietly ominous, never theatrical.",
   "Sean": "Cool, guarded young anime hero. Low, clipped and controlled, intensity under the calm; rarely raises his voice.",
@@ -438,6 +438,6 @@
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
   "version": "1.135.0",
-  "at": "2026-10-27T21:45:49.384Z"
+  "at": "2026-10-27T21:53:40.842Z"
  }
 }
