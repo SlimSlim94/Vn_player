@@ -1,0 +1,41 @@
+{
+  "_": "Fish Audio (Drama 3) directions: a few words in square brackets before each spoken line, billed as text, so short. Keyed by the canonical cast name (cast.json voices/directions); the cloned clip carries the voice itself, this only sets the read. Narration gets none.",
+  "_voices": "Fish voice model ids by character name (from the Fish library or your own clones there). A character without one gets its Breeze clip uploaded as a private clone on first use (fish-voices.json keeps the ids); 'default' covers unknown male speakers, 'Narrator' the narration and unknown women.",
+  "voices": {},
+  "directions": {
+    "Sean": "low, clipped, controlled",
+    "Midnight": "warm, smooth, unhurried, dry",
+    "Mirko": "blunt, cocky, impatient",
+    "Momo": "warm, steady, earnest",
+    "Juri": "bright, shy little boy",
+    "All Might": "booming, heroic, warm",
+    "All For One": "calm, silky, menacing",
+    "Aizawa": "weary deadpan, soft, dry",
+    "Bakugo": "snarling, explosive, arrogant",
+    "Hawks": "laid-back, charming, amused",
+    "Shigaraki": "slow, raspy, unhinged calm",
+    "Todoroki": "quiet, cool, even",
+    "Kirishima": "loud, warm, hot-blooded",
+    "Kaminari": "chill, goofy, slangy",
+    "Mina": "bubbly, bouncy, giggly",
+    "Ashido": "bubbly, bouncy, giggly",
+    "Jiro": "dry, deadpan, sarcastic",
+    "Midoriya": "earnest, nervous, determined",
+    "Dabi": "bored drawl, cruel",
+    "Toga": "sweet, giddy, unhinged",
+    "Present Mic": "loud radio-host hype",
+    "Endeavor": "stern, gruff, commanding",
+    "Uraraka": "bright, kind, earnest",
+    "Iida": "formal, earnest, intense",
+    "Tsuyu": "flat, frank, calm",
+    "Cementoss": "mild, patient teacher",
+    "Mr. Compress": "theatrical showman",
+    "Mt. Lady": "confident, lazy, flirty"
+  },
+  "models": {
+    "say": "drama-3",
+    "narration": "s2.1-pro-free",
+    "narrationAfterFreeEnds": "s2.1-pro",
+    "freeEnds": "2026-11-30T23:59:59Z"
+  }
+}

@@ -5,10 +5,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { parse, plain, words } from './public/parse.mjs';
+import * as fish from './fish.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const DIR = path.join(HERE, 'voices');
 const BREEZE = process.env.VNP_BREEZE || 'http://127.0.0.1:8004';
+// the provider: VNP_TTS=fish|breeze; unset = Fish when a key is present, else Breeze
+export const PROVIDER = (process.env.VNP_TTS || (fish.available() ? 'fish' : 'breeze')).toLowerCase() === 'fish' && fish.available() ? 'fish' : 'breeze';
 const MAX_FILES = 700;
 fs.mkdirSync(DIR, { recursive: true });
 let cast = null; const castPath = path.join(HERE, 'cast.json');
@@ -35,7 +38,7 @@ export function voiceFor(name) {
     if (!ref) ref = (key ? (c.female || []).includes(key) : (c.female || []).some((f) => l === f || l.split(/\s+/).includes(f) || canon.toLowerCase() === f)) ? c.voices.Narrator : c.male;
     return { ref: String(ref).replace(/^ref:/, ''), instruction: find(c.directions) || c.any, canon, key };
 }
-export const keyOf = (who, text) => `${who}|${plain(text)}`;
+export const keyOf = (who, text) => `${PROVIDER === 'fish' ? 'fish|' : ''}${who}|${plain(text)}`;   // Breeze keys are the old ones, so a rollback finds its cache
 const hash = (k) => crypto.createHash('sha1').update(k).digest('hex');
 function cachedFile(key) { const h = hash(key); for (const ext of ['wav', 'mp3', 'ogg', 'bin']) { const f = path.join(DIR, `${h}.${ext}`); if (fs.existsSync(f)) { try { const t = new Date(); fs.utimesSync(f, t, t); } catch { /* ignore */ } return f; } } return null; }
 const extOf = (ct) => /wav/.test(ct) ? 'wav' : /mpeg|mp3/.test(ct) ? 'mp3' : /ogg/.test(ct) ? 'ogg' : 'bin';
@@ -51,6 +54,12 @@ export function render(page) {
         // a "NOW PLAYING" radio card (an FX block: FM 89.4 · NOW PLAYING / WHAT I'VE DONE / LINKIN PARK) is read as a sentence, not a station number
         if (page.kind === 'callout' && /now\s+playing/i.test(text)) { const rows = String(page.text).split(' || ').map((r) => plain(r)).filter(Boolean); const k = rows.findIndex((r) => /now\s+playing/i.test(r)); const after = (rows[k].split(/now\s+playing/i)[1] || '').replace(/^[\s:·\-–—]+/, ''); const rest = [after, ...rows.slice(k + 1)].filter(Boolean); const tc = (t) => /[a-z]/.test(t) ? t : t.toLowerCase().replace(/(^|[\s(\-/"“])([a-z])/g, (m, p, c) => p + c.toUpperCase()).replace(/\bi\b/g, 'I'); if (rest[0]) text = `The radio plays ${tc(rest[0])}${rest[1] ? ' by ' + tc(rest[1]) : ''}.`; }
         const v = voiceFor(page.who);
+        if (PROVIDER === 'fish') {   // Fish Audio: a library voice id for the character when cast-fish.json names one, else its clip as a private clone
+            const c = castData(); const nref = String(c.voices.Narrator).replace(/^ref:/, ''), mref = String(c.male).replace(/^ref:/, '');
+            const fv = fish.libraryVoice(v.canon, v.key, page.who, v.ref === nref ? 'Narrator' : v.ref === mref ? 'default' : '');
+            const out = await fish.tts(page, { ref: fv ? null : v.ref, voice: fv, canon: v.canon, direction: page.kind === 'say' ? fish.directionFor(v.canon, v.key, page.who) : '' });
+            const f = path.join(DIR, `${hash(key)}.${extOf(out.contentType)}`); fs.writeFileSync(f, out.buf); prune(); return f;
+        }
         let r = null;
         if (v.canon === 'Sean' && page.kind === 'say' && words(text) >= 3) {   // Sean's lines are sung when the library knows them
             try { const s = await fetch(`${BREEZE}/sing`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(8000) }); if (s.ok) r = s; } catch { /* spoken instead */ }
@@ -81,4 +90,6 @@ export async function prerender(mes, { user = false, onProgress = null } = {}) {
     return { done, failed, total: todo.length };
 }
 export function readyCount(mes, { user = false } = {}) { const { pages } = parse(mes, { user }); const todo = pages.filter((p) => plain(p.text)); return { ready: todo.filter((p) => cachedFile(keyOf(p.who, p.text))).length, total: todo.length }; }
+/** For /api/voices/status: which provider voices the story, and (Fish) this month's bytes and estimated spend. */
+export function providerInfo() { return PROVIDER === 'fish' ? { provider: 'fish', models: { say: fish.modelFor('say'), narration: fish.modelFor('narration') }, usage: fish.usageSummary() } : { provider: 'breeze' }; }
 export const mimeOf = (f) => ({ wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg' })[path.extname(f).slice(1)] || 'application/octet-stream';

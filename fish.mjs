@@ -1,0 +1,133 @@
+// Fish Audio as the voice (2026-10-27): spoken lines go to drama-3 with a few words of direction in brackets, narration
+// and cards go to the plain model (s2.1-pro-free while it is free, s2.1-pro after). Each cast clip is uploaded once as a
+// private voice model (fish-voices.json remembers the ids); a clip that will not upload is sent inline instead. Every
+// request's billed bytes are tallied in voices/fish-usage.json so /api/voices/status can show the month's spend.
+import fs from 'node:fs';
+import path from 'node:path';
+import { plain } from './public/parse.mjs';
+
+const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const API = 'https://api.fish.audio';
+const REFS = process.env.VNP_REFS || 'D:/AI/Chatterbox-TTS-Server/reference_audio';   // the cast clips (Breeze and Chatterbox read the same folder)
+const TEXTS = process.env.VNP_REF_TEXTS || 'D:/AI/breeze-tts/refs';                   // their transcripts, <stem>.txt
+const VOICES_FILE = path.join(HERE, 'fish-voices.json');
+const USAGE_FILE = path.join(HERE, 'voices', 'fish-usage.json');
+const PRICE = { 'drama-3': Date.now() < Date.parse('2026-11-12T17:00:00Z') ? 10 : 50, 's2.1-pro': 15, 's2-pro': 15, 's2.1-pro-free': 0, s1: 15 };   // $ per million UTF-8 bytes (drama-3: $10 launch price until Nov 12 2026, $50 after)
+
+let key = null;
+export function apiKey() {
+    if (key !== null) return key;
+    key = process.env.FISH_API_KEY || (fs.existsSync(path.join(HERE, 'fish.key')) ? fs.readFileSync(path.join(HERE, 'fish.key'), 'utf8').trim() : '');
+    return key;
+}
+export const available = () => !!apiKey();
+
+let cfg = null;
+function config() { if (!cfg) cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'cast-fish.json'), 'utf8')); return cfg; }
+export function modelFor(kind) {
+    const m = config().models;
+    if (kind === 'say') return m.say;
+    return Date.now() > Date.parse(m.freeEnds) ? m.narrationAfterFreeEnds : m.narration;
+}
+const lookup = (map, names) => { for (const n of names) { if (!n) continue; const k = Object.keys(map).find((x) => x.toLowerCase() === String(n).toLowerCase()); if (k && map[k]) return map[k]; } return ''; };
+/** A Fish library / cloud voice id named in cast-fish.json for any of these names ('' when none). */
+export const libraryVoice = (...names) => lookup(config().voices || {}, names);
+/** The short drama-3 direction for any of these names ('' when none: narration, unknown speakers). */
+export const directionFor = (...names) => lookup(config().directions || {}, names);
+
+// ---- voice models: one private clone per cast clip, made on first use ----
+let voices = null;
+function voiceCache() { if (!voices) voices = fs.existsSync(VOICES_FILE) ? JSON.parse(fs.readFileSync(VOICES_FILE, 'utf8')) : {}; return voices; }
+const uploading = new Map();
+/** The Fish voice id for a reference clip (file name in REFS), uploading it once; null when it cannot be uploaded. */
+export async function voiceId(ref, title) {
+    const cache = voiceCache(); if (cache[ref]?.id) return cache[ref].id;
+    if (cache[ref]?.failedAt && Date.now() - cache[ref].failedAt < 3600e3) return null;   // do not hammer a failing upload
+    if (uploading.has(ref)) return uploading.get(ref);
+    const job = (async () => {
+        const file = path.join(REFS, ref); if (!fs.existsSync(file)) throw new Error(`no clip ${ref}`);
+        const fd = new FormData();
+        fd.append('type', 'tts'); fd.append('title', `VN Player ${title || ref}`); fd.append('train_mode', 'fast'); fd.append('visibility', 'private'); fd.append('enhance_audio_quality', 'true');
+        fd.append('voices', new Blob([fs.readFileSync(file)], { type: ref.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav' }), ref);
+        const t = transcript(ref); if (t) fd.append('texts', t);
+        const r = await fetch(`${API}/model`, { method: 'POST', headers: { Authorization: `Bearer ${apiKey()}` }, body: fd, signal: AbortSignal.timeout(120000) });
+        if (!r.ok) throw new Error(`model ${r.status} ${(await r.text()).slice(0, 200)}`);
+        const j = await r.json(); if (!j._id) throw new Error('model: no id');
+        cache[ref] = { id: j._id, title: j.title, state: j.state, at: new Date().toISOString() }; save(VOICES_FILE, cache);
+        console.log(`[fish] voice ${title || ref} -> ${j._id} (${j.state})`);
+        return j._id;
+    })().catch((e) => { console.warn('[fish] voice upload failed:', e.message); cache[ref] = { ...(cache[ref] || {}), failedAt: Date.now(), error: e.message }; save(VOICES_FILE, cache); return null; });
+    uploading.set(ref, job); job.finally(() => uploading.delete(ref));
+    return job;
+}
+const transcript = (ref) => { const f = path.join(TEXTS, ref.replace(/\.[a-z0-9]+$/i, '.txt')); try { return fs.readFileSync(f, 'utf8').replace(/\s+/g, ' ').trim(); } catch { return ''; } };
+const save = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch { /* ignore */ } };
+
+// ---- the text: drama-3 reads [direction] before the words, <emphasis> around stressed words; the plain model gets neither ----
+export function fishText(page, { model, canon, direction }) {
+    const raw = String(page.text || '');
+    const tone = (raw.match(/\[\s*tone\s*:\s*([^\]]{1,80})\]/i) || [])[1];
+    const drama = model === 'drama-3';
+    // keep *emphasis* through plain() (which strips asterisks) as placeholders, then make it a paired tag
+    let t = raw.replace(/\*([^*\n]{1,60})\*/g, (m, w) => drama ? `\u0001${w}\u0002` : w);
+    t = plain(t).replace(/\u0001/g, '<emphasis>').replace(/\u0002/g, '</emphasis>');
+    t = t.replace(/\s*\|\|\s*/g, '. ').replace(/\s*[·•]\s*/g, ', ').replace(/([.!?])\s*\.\s/g, '$1 ').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    if (drama) {
+        const dir = [direction || config().directions[canon] || '', tone ? tone.trim() : ''].filter(Boolean).join('; ');
+        if (dir) t = `[${dir}] ${t}`;
+    }
+    return t;
+}
+
+// ---- usage: bytes per model per month ----
+function usage() { try { return JSON.parse(fs.readFileSync(USAGE_FILE, 'utf8')); } catch { return {}; } }
+function tally(model, bytes) {
+    const u = usage(); const month = new Date().toISOString().slice(0, 7); u[month] ??= {}; u[month][model] ??= { bytes: 0, lines: 0 };
+    u[month][model].bytes += bytes; u[month][model].lines += 1; save(USAGE_FILE, u);
+}
+/** This month's bytes, lines and estimated spend at list price, for /api/voices/status. */
+export function usageSummary() {
+    const month = new Date().toISOString().slice(0, 7); const u = usage()[month] || {}; let bytes = 0, lines = 0, usd = 0;
+    for (const [m, v] of Object.entries(u)) { bytes += v.bytes; lines += v.lines; usd += (v.bytes / 1e6) * (PRICE[m] ?? 15); }
+    return { month, bytes, lines, usd: Math.round(usd * 100) / 100, models: u };
+}
+
+/** Render one page. Returns { buf, contentType, model, bytes }. Throws on failure (after one retry on 429 / 5xx). */
+export async function tts(page, { ref, voice, canon, direction }, model = modelFor(page.kind)) {
+    const text = fishText(page, { model, canon, direction }); if (!text) throw new Error('empty');
+    const id = voice || (ref ? await voiceId(ref, canon) : null);
+    const body = { text, format: 'wav', latency: 'normal', temperature: 0.7, top_p: 0.7, prosody: { speed: 1, volume: 0, normalize_loudness: true } };
+    const headers = { Authorization: `Bearer ${apiKey()}`, model };
+    let payload;
+    if (id) { body.reference_id = id; headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
+    else if (ref && fs.existsSync(path.join(REFS, ref))) { body.references = [{ audio: fs.readFileSync(path.join(REFS, ref)), text: transcript(ref) }]; headers['Content-Type'] = 'application/msgpack'; payload = pack(body); }
+    else { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
+    for (let attempt = 0; ; attempt++) {
+        const r = await fetch(`${API}/v1/tts`, { method: 'POST', headers, body: payload, signal: AbortSignal.timeout(90000) });
+        if (r.ok) { const buf = Buffer.from(await r.arrayBuffer()); const bytes = Buffer.byteLength(text); tally(model, bytes); return { buf, contentType: r.headers.get('content-type') || 'audio/wav', model, bytes }; }
+        const detail = (await r.text().catch(() => '')).slice(0, 160);
+        // a paid model with no balance (402, or 403 naming payment): the line is read by the plain model rather than left silent
+        const plainModel = modelFor('narration');
+        if (model !== plainModel && (r.status === 402 || (r.status === 403 && /pay|balance|credit|insufficient/i.test(detail)))) { console.warn(`[fish] ${model} ${r.status}: ${detail || 'no balance'}; using ${plainModel}`); return tts(page, { ref, voice, canon, direction }, plainModel); }
+        if (attempt === 0 && (r.status === 429 || r.status >= 500)) { await new Promise((res) => setTimeout(res, 2500)); continue; }
+        throw new Error(`fish ${model} ${r.status} ${detail}`);
+    }
+}
+
+// a minimal MessagePack encoder (maps, strings, binary, numbers, booleans, arrays): only for inline references
+export function pack(v) {
+    const parts = []; const push = (...b) => parts.push(Buffer.from(b));
+    const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; }; const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
+    const enc = (x) => {
+        if (x === null || x === undefined) return push(0xc0);
+        if (x === true) return push(0xc3); if (x === false) return push(0xc2);
+        if (Buffer.isBuffer(x)) { const n = x.length; if (n < 256) push(0xc4, n); else if (n < 65536) { push(0xc5); parts.push(u16(n)); } else { push(0xc6); parts.push(u32(n)); } return parts.push(x); }
+        if (typeof x === 'number') { if (Number.isInteger(x) && x >= 0 && x < 128) return push(x); if (Number.isInteger(x) && x >= -32 && x < 0) return push(0x100 + x); const b = Buffer.alloc(9); b[0] = 0xcb; b.writeDoubleBE(x, 1); return parts.push(b); }
+        if (typeof x === 'string') { const s = Buffer.from(x, 'utf8'); const n = s.length; if (n < 32) push(0xa0 | n); else if (n < 256) push(0xd9, n); else if (n < 65536) { push(0xda); parts.push(u16(n)); } else { push(0xdb); parts.push(u32(n)); } return parts.push(s); }
+        if (Array.isArray(x)) { const n = x.length; if (n < 16) push(0x90 | n); else { push(0xdc); parts.push(u16(n)); } return x.forEach(enc); }
+        const keys = Object.keys(x); const n = keys.length; if (n < 16) push(0x80 | n); else { push(0xde); parts.push(u16(n)); }
+        for (const k of keys) { enc(k); enc(x[k]); }
+    };
+    enc(v); return Buffer.concat(parts);
+}
