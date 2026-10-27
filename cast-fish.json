@@ -58,7 +58,8 @@
     "Tsuyu": "flat, frank, calm teenage girl; matter-of-fact, unhurried, kind underneath",
     "Cementoss": "mild, patient teacher; even and gentle",
     "Mr. Compress": "theatrical showman; smooth, playful, a performer's flourish",
-    "Mt. Lady": "confident, lazy, flirty pro hero; amused and a bit vain"
+    "Mt. Lady": "confident, lazy, flirty pro hero; amused and a bit vain",
+    "Recovery Girl": "tiny elderly school nurse; creaky, high, thin granny voice; brisk, bossy and fond, scolding like a grandmother, a chuckle under it"
   },
   "models": {
     "say": "drama-3",
