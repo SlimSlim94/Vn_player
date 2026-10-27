@@ -27,7 +27,7 @@
   "Mt. Lady": "ref:mha_mtlady.wav",
   "Recovery Girl": "ref:recovery_girl.wav",
   "Nezu": "ref:nezu_fish.wav",
-  "Lumen": "ref:cast_madara.wav",
+  "Lumen": "ref:lumen_ref.wav",
   "Sakuma": "ref:Robert.wav"
  },
  "directions": {
@@ -453,6 +453,6 @@
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
   "version": "1.135.0",
-  "at": "2026-10-27T22:43:20.403Z"
+  "at": "2026-10-27T22:49:41.531Z"
  }
 }

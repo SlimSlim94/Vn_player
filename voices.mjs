@@ -32,13 +32,34 @@ export function keyOfName(name) {
     const a = c.aliases?.[l]; if (a && keyByName.has(String(a).toLowerCase())) return keyByName.get(String(a).toLowerCase());
     return [...keyByName.keys()].find((n) => n.length > 3 && l.split(/\s+/).includes(n)) ? keyByName.get([...keyByName.keys()].find((n) => n.length > 3 && l.split(/\s+/).includes(n))) : null;
 }
+// The generic pool: cast-pool.json lists male and female clips; pool-assigned.json remembers which unassigned speaker got
+// which, so a walk-on keeps their voice when they come back. The least-used clip of the pool goes to each newcomer.
+const POOL_FILE = path.join(HERE, 'cast-pool.json'), ASSIGNED_FILE = path.join(HERE, 'pool-assigned.json');
+const FEMALE_WORDS = /\b(?:she|her|woman|girl|lady|mother|mom|mum|nurse|queen|princess|miss|mrs|ms|madam|madame|aunt|grandma|granny|sister|daughter|wife|waitress|actress)\b/i;
+let poolData = null, assigned = null;
+function poolClips(gender) { if (!poolData) { try { poolData = JSON.parse(fs.readFileSync(POOL_FILE, 'utf8')); } catch { poolData = {}; } } return (poolData[gender] || []).filter((f) => fs.existsSync(path.join(process.env.VNP_REFS || 'D:/AI/Chatterbox-TTS-Server/reference_audio', f))); }
+function assignedMap() { if (!assigned) { try { assigned = JSON.parse(fs.readFileSync(ASSIGNED_FILE, 'utf8')); } catch { assigned = {}; } } return assigned; }
+/** The pool clip for an unassigned speaker (assigning one on first sight), or '' when the pool is empty. */
+export function poolVoice(name, gender) {
+    const m = assignedMap(); const k = String(name).trim().toLowerCase(); if (m[k]?.ref) return m[k].ref;
+    const clips = poolClips(gender); if (!clips.length) return '';
+    const uses = new Map(clips.map((f) => [f, 0])); for (const v of Object.values(m)) if (uses.has(v.ref)) uses.set(v.ref, uses.get(v.ref) + 1);
+    const pick = clips.reduce((best, f) => (uses.get(f) < uses.get(best) ? f : best), clips[0]);   // least used, pool order breaks ties
+    m[k] = { ref: pick, gender, name: String(name).trim(), at: new Date().toISOString() };
+    try { fs.writeFileSync(ASSIGNED_FILE, JSON.stringify(m, null, 2)); } catch { /* ignore */ }
+    console.log(`[voices] pool: ${name} -> ${pick} (${gender})`);
+    return pick;
+}
 export function voiceFor(name) {
     const c = castData(); const raw = /^broadcast$/i.test(String(name || '').trim()) ? 'Narrator' : String(name || '').trim(); const l = raw.toLowerCase(); const key = keyOfName(raw);
     const names = key ? [key, ...(c.roster[key] || [])].map((n) => String(n).toLowerCase()) : [l];   // every name that means this character, so "Mina" finds the Ashido voice or direction and vice versa
     const canon = c.aliases?.[l] || Object.keys(c.voices).find((k) => names.includes(k.toLowerCase())) || Object.keys(c.directions).find((k) => names.includes(k.toLowerCase())) || Object.keys(c.voices).find((k) => l.split(/\s+/).includes(k.toLowerCase())) || raw;
     const find = (o) => o[canon] || o[raw] || o[Object.keys(o).find((k) => k.toLowerCase() === canon.toLowerCase()) || ''];
     let ref = find(c.voices);
-    if (!ref) ref = (key ? (c.female || []).includes(key) : (c.female || []).some((f) => l === f || l.split(/\s+/).includes(f) || canon.toLowerCase() === f)) ? c.voices.Narrator : c.male;
+    if (!ref) {   // no cast voice: a generic voice from the pool (remembered per speaker), the old defaults when the pool is empty
+        const female = (key && (c.female || []).includes(key)) || (c.female || []).some((f) => l === f || l.split(/\s+/).includes(f) || canon.toLowerCase() === f) || FEMALE_WORDS.test(raw);
+        ref = poolVoice(canon, female ? 'female' : 'male') || (female ? c.voices.Narrator : c.male);
+    }
     return { ref: String(ref).replace(/^ref:/, ''), instruction: find(c.directions) || c.any, canon, key };
 }
 export const keyOf = (who, text) => `${PROVIDER === 'fish' ? 'fish|' : ''}${who}|${plain(text)}`;   // Breeze keys are the old ones, so a rollback finds its cache

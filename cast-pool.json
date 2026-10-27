@@ -1,0 +1,26 @@
+{
+  "_": "Generic voices for speakers without a cast voice (cast.json): the first time such a speaker talks the player gives them the least-used clip of their pool and remembers it in pool-assigned.json, so a walk-on who returns keeps the same voice. Clips live in the Breeze reference folder; a name's gender comes from the VN-FX female roster, then from words like she/woman/girl/lady in the name, else male. Edit pool-assigned.json to pin or change someone.",
+  "male": [
+    "cast_obito.wav",
+    "generic_m1.wav",
+    "generic_m2.wav",
+    "generic_m3.wav",
+    "mha_shoto.wav",
+    "cast_reki.wav"
+  ],
+  "female": [
+    "cast_hinata.wav",
+    "cast_tsunade.wav",
+    "cast_nobara.wav",
+    "cast_korra.wav",
+    "cast_irina.wav",
+    "cast_ryuko.wav",
+    "cast_vi.wav",
+    "cast_revy.wav",
+    "cast_leone.wav",
+    "cast_rangiku.wav",
+    "cast_mereoleona.wav",
+    "cast_yang.wav",
+    "Gianna.wav"
+  ]
+}
