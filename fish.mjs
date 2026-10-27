@@ -47,7 +47,7 @@ export async function voiceId(ref, title) {
     const job = (async () => {
         const file = path.join(REFS, ref); if (!fs.existsSync(file)) throw new Error(`no clip ${ref}`);
         const fd = new FormData();
-        fd.append('type', 'tts'); fd.append('title', `VN Player ${title || ref}`); fd.append('train_mode', 'fast'); fd.append('visibility', 'private'); fd.append('enhance_audio_quality', 'true');
+        fd.append('type', 'tts'); fd.append('title', `VN Player ${ref.replace(/\.[a-z0-9]+$/i, '')}`);   // named after the clip: the default clip serves every unknown speaker fd.append('train_mode', 'fast'); fd.append('visibility', 'private'); fd.append('enhance_audio_quality', 'true');
         fd.append('voices', new Blob([fs.readFileSync(file)], { type: ref.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav' }), ref);
         const t = transcript(ref); if (t) fd.append('texts', t);
         const r = await fetch(`${API}/model`, { method: 'POST', headers: { Authorization: `Bearer ${apiKey()}` }, body: fd, signal: AbortSignal.timeout(120000) });
