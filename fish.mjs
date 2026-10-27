@@ -34,6 +34,9 @@ const lookup = (map, names) => { for (const n of names) { if (!n) continue; cons
 export const libraryVoice = (...names) => lookup(config().voices || {}, names);
 /** The short drama-3 direction for any of these names ('' when none: narration, unknown speakers). */
 export const directionFor = (...names) => lookup(config().directions || {}, names);
+/** A reference clip named for the character in cast-fish.json (clips map), overriding the cast.json fallback clip. */
+export const clipFor = (...names) => lookup(config().clips || {}, names);
+const clipPath = (ref) => path.isAbsolute(ref) ? ref : path.join(REFS, ref);
 
 // ---- voice models: one private clone per cast clip, made on first use ----
 let voices = null;
@@ -45,10 +48,10 @@ export async function voiceId(ref, title) {
     if (cache[ref]?.failedAt && Date.now() - cache[ref].failedAt < 3600e3) return null;   // do not hammer a failing upload
     if (uploading.has(ref)) return uploading.get(ref);
     const job = (async () => {
-        const file = path.join(REFS, ref); if (!fs.existsSync(file)) throw new Error(`no clip ${ref}`);
+        const file = clipPath(ref); if (!fs.existsSync(file)) throw new Error(`no clip ${ref}`);
         const fd = new FormData();
-        fd.append('type', 'tts'); fd.append('title', `VN Player ${ref.replace(/\.[a-z0-9]+$/i, '')}`);   // named after the clip: the default clip serves every unknown speaker fd.append('train_mode', 'fast'); fd.append('visibility', 'private'); fd.append('enhance_audio_quality', 'true');
-        fd.append('voices', new Blob([fs.readFileSync(file)], { type: ref.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav' }), ref);
+        fd.append('type', 'tts'); fd.append('title', `VN Player ${path.basename(ref).replace(/\.[a-z0-9]+$/i, '')}`); /* named after the clip: the default clip serves every unknown speaker */ fd.append('train_mode', 'fast'); fd.append('visibility', 'private'); fd.append('enhance_audio_quality', 'true');
+        fd.append('voices', new Blob([fs.readFileSync(file)], { type: ref.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav' }), path.basename(ref));
         const t = transcript(ref); if (t) fd.append('texts', t);
         const r = await fetch(`${API}/model`, { method: 'POST', headers: { Authorization: `Bearer ${apiKey()}` }, body: fd, signal: AbortSignal.timeout(120000) });
         if (!r.ok) throw new Error(`model ${r.status} ${(await r.text()).slice(0, 200)}`);
@@ -60,7 +63,7 @@ export async function voiceId(ref, title) {
     uploading.set(ref, job); job.finally(() => uploading.delete(ref));
     return job;
 }
-const transcript = (ref) => { const f = path.join(TEXTS, ref.replace(/\.[a-z0-9]+$/i, '.txt')); try { return fs.readFileSync(f, 'utf8').replace(/\s+/g, ' ').trim(); } catch { return ''; } };
+const transcript = (ref) => { const f = path.join(TEXTS, path.basename(ref).replace(/\.[a-z0-9]+$/i, '.txt')); try { return fs.readFileSync(f, 'utf8').replace(/\s+/g, ' ').trim(); } catch { return ''; } };
 const save = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch { /* ignore */ } };
 
 // ---- the text: drama-3 reads [direction] before the words, <emphasis> around stressed words; the plain model gets neither ----
@@ -101,7 +104,7 @@ export async function tts(page, { ref, voice, canon, direction }, model = modelF
     const headers = { Authorization: `Bearer ${apiKey()}`, model };
     let payload;
     if (id) { body.reference_id = id; headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
-    else if (ref && fs.existsSync(path.join(REFS, ref))) { body.references = [{ audio: fs.readFileSync(path.join(REFS, ref)), text: transcript(ref) }]; headers['Content-Type'] = 'application/msgpack'; payload = pack(body); }
+    else if (ref && fs.existsSync(clipPath(ref))) { body.references = [{ audio: fs.readFileSync(clipPath(ref)), text: transcript(ref) }]; headers['Content-Type'] = 'application/msgpack'; payload = pack(body); }
     else { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
     for (let attempt = 0; ; attempt++) {
         const r = await fetch(`${API}/v1/tts`, { method: 'POST', headers, body: payload, signal: AbortSignal.timeout(90000) });

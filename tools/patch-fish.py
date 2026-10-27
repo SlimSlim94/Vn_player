@@ -34,8 +34,9 @@ export const PROVIDER = (process.env.VNP_TTS || (fish.available() ? 'fish' : 'br
      """        const v = voiceFor(page.who);
         if (PROVIDER === 'fish') {   // Fish Audio: a library voice id for the character when cast-fish.json names one, else its clip as a private clone
             const c = castData(); const nref = String(c.voices.Narrator).replace(/^ref:/, ''), mref = String(c.male).replace(/^ref:/, '');
-            const fv = fish.libraryVoice(v.canon, v.key, page.who, v.ref === nref ? 'Narrator' : v.ref === mref ? 'default' : '');
-            const out = await fish.tts(page, { ref: fv ? null : v.ref, voice: fv, canon: v.canon, direction: page.kind === 'say' ? fish.directionFor(v.canon, v.key, page.who) : '' });
+            const clip = fish.clipFor(v.canon, v.key, page.who); const ref = clip || v.ref;   // a clip named for the character beats the cast.json fallback
+            const fv = fish.libraryVoice(v.canon, v.key, page.who, !clip && v.ref === nref ? 'Narrator' : !clip && v.ref === mref ? 'default' : '');
+            const out = await fish.tts(page, { ref: fv ? null : ref, voice: fv, canon: v.canon, direction: page.kind === 'say' ? fish.directionFor(v.canon, v.key, page.who) : '' });
             const f = path.join(DIR, `${hash(key)}.${extOf(out.contentType)}`); fs.writeFileSync(f, out.buf); prune(); return f;
         }
         let r = null;
