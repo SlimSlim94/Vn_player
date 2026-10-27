@@ -13,8 +13,8 @@ const DIR = path.join(HERE, 'voices');
 const BREEZE = process.env.VNP_BREEZE || 'http://127.0.0.1:8004';
 // the provider: VNP_TTS=fish|breeze; unset = Breeze (the user's pick on 2026-10-27 after an A/B against Fish; Fish needs the key)
 export const PROVIDER = String(process.env.VNP_TTS || 'breeze').toLowerCase() === 'fish' && fish.available() ? 'fish' : 'breeze';
-// Breeze reads the direction as free text, so the volume rule rides along on spoken lines: upset is a raised voice, not a scream
-const BREEZE_CAP = 'When upset, raise the voice, tight and controlled, but do not scream; the full shout only on a line with an exclamation mark.';
+// No volume rule on Breeze: a sentence about shouting/screaming in the instruction made undirected speakers (Sakuma, Lumen)
+// shout every calm line on 2026-10-27; Breeze never had Drama 3's over-shouting, so its instruction is the direction + tone only.
 const MAX_FILES = 700;
 fs.mkdirSync(DIR, { recursive: true });
 let cast = null; const castPath = path.join(HERE, 'cast.json');
@@ -113,7 +113,7 @@ function renderWhole(page, key) {
         let r = null;
         {
             const tone = (String(page.text).match(/\[\s*tone\s*:\s*([^\]]{1,80})\]/i) || [])[1];
-            r = await fetch(`${BREEZE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: v.ref, instruction: [v.instruction, page.kind === 'say' ? BREEZE_CAP : '', tone ? `This line: ${tone}.` : ''].filter(Boolean).join(' '), language: 'en', output_format: 'wav' }), signal: AbortSignal.timeout(180000) });
+            r = await fetch(`${BREEZE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: v.ref, instruction: tone ? `${v.instruction} This line: ${tone}.` : v.instruction, language: 'en', output_format: 'wav' }), signal: AbortSignal.timeout(180000) });
             if (!r.ok) throw new Error('tts ' + r.status);
         }
         const buf = Buffer.from(await r.arrayBuffer()); const f = path.join(DIR, `${hash(key)}.${extOf(r.headers.get('content-type') || '')}`);
