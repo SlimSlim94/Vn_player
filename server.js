@@ -135,6 +135,12 @@ async function handle(req, res) {
         // voices come from the PC's cache (rendered through Breeze here, once)
         if (req.method === 'POST' && url.pathname === '/api/voice') { const b = await body(req); try { const f = await voices.render({ who: String(b.who || ''), kind: b.kind, text: String(b.text || '') }); res.writeHead(200, { 'Content-Type': voices.mimeOf(f), 'Cache-Control': 'private, max-age=86400', 'Access-Control-Allow-Origin': '*' }); return fs.createReadStream(f).pipe(res); } catch (e) { return json(res, 502, { error: String(e.message || e) }); } }
         if (url.pathname === '/api/voices/status') { const m = await engine.lastMessage().catch(() => null); return json(res, 200, { ...(m ? { i: m.i, ...voices.readyCount(m.mes, { user: m.is_user }) } : {}), ...voices.providerInfo() }); }
+        if (req.method === 'POST' && url.pathname === '/api/voices/redo') {   // {who:[names]}: drop those speakers' cached lines in the last reply and voice them again (after a voice change)
+            const b = await body(req); const m = await engine.lastMessage().catch(() => null); if (!m) return json(res, 400, { error: 'no message' });
+            const who = Array.isArray(b.who) ? b.who.map(String) : String(b.who || '').split(',').map((x) => x.trim()).filter(Boolean); if (!who.length) return json(res, 400, { error: 'who' });
+            const dropped = voices.forget(m.mes, who, { user: m.is_user }); if (!m.is_user) afterEvent({ type: 'message', state: 'swiped', id: m.i }).catch(() => {});
+            return json(res, 200, { i: m.i, dropped, who });
+        }
         if (req.method === 'POST' && url.pathname === '/api/voices/prerender') { afterEvent({ type: 'message', state: 'swiped' }).catch(() => {}); return json(res, 200, { result: 'started' }); }
         // Web Push: the phone subscribes once (needs the https origin); the server pings it when the story is ready
         if (url.pathname === '/api/push/key') return json(res, 200, { key: push.publicKey(), count: push.count(), https: !!tls, host: process.env.VNP_HTTPS_HOST || 'seanieboom.tail909428.ts.net', port: HTTPS_PORT });

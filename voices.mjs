@@ -93,6 +93,17 @@ export async function prerender(mes, { user = false, onProgress = null } = {}) {
     return { done, failed, total: todo.length };
 }
 export function readyCount(mes, { user = false } = {}) { const { pages } = parse(mes, { user }); const todo = pages.filter((p) => plain(p.text)); return { ready: todo.filter((p) => cachedFile(keyOf(p.who, p.text))).length, total: todo.length }; }
+/** Forget the cached audio of a message's lines spoken by these names (after a voice change), so the next render redoes them.
+ *  Returns how many lines were dropped. Names match the cast the way voiceFor does (canon or roster key). */
+export function forget(mes, who = [], { user = false } = {}) {
+    const want = new Set(who.map((n) => voiceFor(n).canon.toLowerCase()));
+    let n = 0;
+    for (const p of parse(mes, { user }).pages) {
+        if (!plain(p.text) || !want.has(voiceFor(p.who).canon.toLowerCase())) continue;
+        const f = cachedFile(keyOf(p.who, p.text)); if (f) { try { fs.unlinkSync(f); n++; } catch { /* ignore */ } }
+    }
+    return n;
+}
 /** For /api/voices/status: which provider voices the story, and (Fish) this month's bytes and estimated spend. */
 export function providerInfo() { return PROVIDER === 'fish' ? { provider: 'fish', models: { say: fish.modelFor('say'), narration: fish.modelFor('narration') }, usage: fish.usageSummary() } : { provider: 'breeze' }; }
 export const mimeOf = (f) => ({ wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg' })[path.extname(f).slice(1)] || 'application/octet-stream';
