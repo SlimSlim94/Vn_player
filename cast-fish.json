@@ -1,7 +1,12 @@
 {
   "_": "Fish Audio (Drama 3) directions: a few words in square brackets before each spoken line, billed as text, so short. Keyed by the canonical cast name (cast.json voices/directions); the cloned clip carries the voice itself, this only sets the read. Narration gets none.",
   "_voices": "Fish voice model ids by character name (from the Fish library or your own clones there). A character without one gets its Breeze clip uploaded as a private clone on first use (fish-voices.json keeps the ids); 'default' covers unknown male speakers, 'Narrator' the narration and unknown women.",
-  "voices": {},
+  "voices": {
+    "Momo": "663fa23ebab1439c8ea0c1350c1ba41b",
+    "Midoriya": "9ede0b9395994e4fa2c33fa2f9ece284",
+    "Narrator": "9b7d992378704b17a4aef0bca18bc730",
+    "Sean": "709603ce7ed74cde9199cd2b723c452b"
+  },
   "directions": {
     "Sean": "low, clipped, controlled",
     "Midnight": "warm, smooth, unhurried, dry",
