@@ -57,10 +57,17 @@ export function voiceFor(name) {
     const find = (o) => o[canon] || o[raw] || o[Object.keys(o).find((k) => k.toLowerCase() === canon.toLowerCase()) || ''];
     let ref = find(c.voices);
     if (!ref) {   // no cast voice: a generic voice from the pool (remembered per speaker), the old defaults when the pool is empty
-        const female = (key && (c.female || []).includes(key)) || (c.female || []).some((f) => l === f || l.split(/\s+/).includes(f) || canon.toLowerCase() === f) || FEMALE_WORDS.test(raw);
+        const female = genderOf(raw, { key, canon }) === 'female';
         ref = poolVoice(canon, female ? 'female' : 'male') || (female ? c.voices.Narrator : c.male);
     }
     return { ref: String(ref).replace(/^ref:/, ''), instruction: find(c.directions) || c.any, canon, key };
+}
+/** 'female' | 'male' for a story name: the VN-FX female roster, then words like she/woman/nurse in the name, else male.
+ *  Shared by the voice pool and the sprite pool (sprite-pool.mjs) so a walk-on gets a matching voice and look. */
+export function genderOf(name, { key = keyOfName(String(name || '').trim()), canon = '' } = {}) {
+    const c = castData(); const raw = String(name || '').trim(); const l = raw.toLowerCase();
+    const female = (key && (c.female || []).includes(key)) || (c.female || []).some((f) => l === f || l.split(/\s+/).includes(f) || String(canon || '').toLowerCase() === f) || FEMALE_WORDS.test(raw);
+    return female ? 'female' : 'male';
 }
 export const keyOf = (who, text) => `${PROVIDER === 'fish' ? 'fish|' : ''}${who}|${plain(text)}`;   // Breeze keys are the old ones, so a rollback finds its cache
 const hash = (k) => crypto.createHash('sha1').update(k).digest('hex');

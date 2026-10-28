@@ -1,0 +1,248 @@
+{
+ "sets": {
+  "m_cop": {
+   "gender": "m",
+   "words": [
+    "officer",
+    "cop",
+    "police",
+    "sergeant",
+    "detective",
+    "patrolman",
+    "guard"
+   ],
+   "look": "a Japanese police officer in his forties, square jaw, short black hair, tired patient eyes, navy police uniform with a peaked cap under his arm, a radio clipped at the shoulder, no gun"
+  },
+  "f_cop": {
+   "gender": "f",
+   "words": [
+    "officer",
+    "cop",
+    "police",
+    "sergeant",
+    "detective",
+    "guard"
+   ],
+   "look": "a Japanese policewoman in her thirties, hair in a tight bun, sharp alert eyes, navy police uniform, a radio at the shoulder, no gun"
+  },
+  "m_medic": {
+   "gender": "m",
+   "words": [
+    "paramedic",
+    "medic",
+    "emt",
+    "doctor",
+    "surgeon",
+    "physician"
+   ],
+   "look": "a male paramedic in his thirties, close-cropped hair, calm steady face, white-and-green EMS jacket with reflective strips, a stethoscope around his neck, blue gloves"
+  },
+  "f_nurse": {
+   "gender": "f",
+   "words": [
+    "nurse",
+    "medic",
+    "paramedic",
+    "doctor",
+    "physician",
+    "orderly"
+   ],
+   "look": "a nurse in her late twenties, soft brown hair in a low ponytail, kind tired eyes, pale blue scrubs, an ID badge, a clipboard held to her chest"
+  },
+  "m_suit": {
+   "gender": "m",
+   "words": [
+    "official",
+    "commissioner",
+    "board",
+    "chairman",
+    "director",
+    "minister",
+    "lawyer",
+    "prosecutor",
+    "judge",
+    "bureaucrat",
+    "agent",
+    "commander",
+    "mibu"
+   ],
+   "look": "a government official in his fifties, grey at the temples, rimless glasses, a stern lined face, a charcoal three-piece suit with a dark tie and a lapel pin"
+  },
+  "f_suit": {
+   "gender": "f",
+   "words": [
+    "official",
+    "commissioner",
+    "board",
+    "chairwoman",
+    "director",
+    "lawyer",
+    "prosecutor",
+    "judge",
+    "agent",
+    "assistant",
+    "secretary"
+   ],
+   "look": "a businesswoman in her forties, sleek dark hair cut at the jaw, a cool appraising look, a tailored black pantsuit with a white blouse, a tablet under one arm"
+  },
+  "m_reporter": {
+   "gender": "m",
+   "words": [
+    "reporter",
+    "journalist",
+    "anchor",
+    "cameraman",
+    "press"
+   ],
+   "look": "a TV reporter in his thirties, neat parted hair, an eager practiced smile, a navy blazer over an open-collar shirt, a press lanyard, holding a microphone with a station cube"
+  },
+  "f_reporter": {
+   "gender": "f",
+   "words": [
+    "reporter",
+    "journalist",
+    "anchor",
+    "press",
+    "interviewer"
+   ],
+   "look": "a TV reporter in her late twenties, glossy shoulder-length hair, bright camera-ready smile, a red blazer, a press lanyard, holding a microphone"
+  },
+  "m_student": {
+   "gender": "m",
+   "words": [
+    "student",
+    "classmate",
+    "boy",
+    "kid",
+    "freshman",
+    "first-year",
+    "teen"
+   ],
+   "look": "a U.A. student in his late teens, messy brown hair, an open friendly face, the grey U.A. uniform blazer with green tie, hands in his pockets"
+  },
+  "f_student": {
+   "gender": "f",
+   "words": [
+    "student",
+    "classmate",
+    "girl",
+    "freshman",
+    "first-year",
+    "teen"
+   ],
+   "look": "a U.A. student in her late teens, dark hair in twin tails, a curious bright face, the grey U.A. uniform blazer with a red bow, a schoolbag strap over one shoulder"
+  },
+  "m_thug": {
+   "gender": "m",
+   "words": [
+    "thug",
+    "goon",
+    "punk",
+    "henchman",
+    "gangster",
+    "villain",
+    "mugger",
+    "robber",
+    "yakuza",
+    "brute"
+   ],
+   "look": "a street thug in his twenties, bleached cropped hair, a sneering scarred face, a black bomber jacket over a tank top, chain necklace, a bandage across his nose"
+  },
+  "m_elder": {
+   "gender": "m",
+   "words": [
+    "old man",
+    "elder",
+    "grandfather",
+    "shopkeeper",
+    "baker",
+    "landlord",
+    "janitor",
+    "custodian"
+   ],
+   "look": "an elderly Japanese man in his seventies, thin white hair, deep kind wrinkles, a brown cardigan over a checked shirt, leaning on a cane"
+  },
+  "f_elder": {
+   "gender": "f",
+   "words": [
+    "old woman",
+    "elder",
+    "grandmother",
+    "landlady",
+    "shopkeeper",
+    "neighbour",
+    "neighbor",
+    "matron"
+   ],
+   "look": "an elderly Japanese woman in her seventies, grey hair in a neat bun, warm wrinkled face, a plum cardigan over a floral blouse, a small purse on her arm"
+  },
+  "m_worker": {
+   "gender": "m",
+   "words": [
+    "worker",
+    "driver",
+    "mechanic",
+    "technician",
+    "builder",
+    "courier",
+    "delivery",
+    "bartender",
+    "cook",
+    "vendor",
+    "clerk",
+    "man"
+   ],
+   "look": "a construction worker in his forties, stubble, a weathered face, an orange hi-vis vest over a grey work shirt, a hard hat, work gloves tucked in his belt"
+  },
+  "f_civilian": {
+   "gender": "f",
+   "words": [
+    "woman",
+    "lady",
+    "waitress",
+    "barista",
+    "clerk",
+    "receptionist",
+    "cashier",
+    "passerby",
+    "civilian",
+    "bystander",
+    "mother",
+    "mom"
+   ],
+   "look": "a young office woman in her mid-twenties, chin-length brown hair, a shy pleasant face, a beige trench coat over a white top, a tote bag on her shoulder"
+  }
+ },
+ "general": [
+  "neutral",
+  "joy",
+  "caring",
+  "anger",
+  "surprise",
+  "sadness"
+ ],
+ "fill": {
+  "admiration": "joy",
+  "amusement": "joy",
+  "approval": "joy",
+  "excitement": "joy",
+  "gratitude": "joy",
+  "love": "joy",
+  "optimism": "joy",
+  "pride": "joy",
+  "relief": "caring",
+  "annoyance": "anger",
+  "disapproval": "anger",
+  "disgust": "anger",
+  "confusion": "surprise",
+  "curiosity": "surprise",
+  "fear": "surprise",
+  "nervousness": "surprise",
+  "realization": "surprise",
+  "disappointment": "sadness",
+  "embarrassment": "sadness",
+  "grief": "sadness",
+  "remorse": "sadness",
+  "desire": "neutral"
+ }
+}

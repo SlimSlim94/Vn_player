@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Engine } from './engine.mjs';
 import * as voices from './voices.mjs';
+import * as spritePool from './sprite-pool.mjs';
 import * as push from './push.mjs';
 import { parse as parseText } from './public/parse.mjs';
 
@@ -79,7 +80,8 @@ function assets() {
             }
         } catch { /* no portraits */ }
     }
-    const data = { backgrounds, bgMap: bg.generated || {}, bgAliases: bg.aliases || '', sprites, big, portraits };
+    const pool = spritePool.alias(big);   // 'npc:<name>' entries for walk-ons that have a generic set (sprite-pool.mjs)
+    const data = { backgrounds, bgMap: bg.generated || {}, bgAliases: bg.aliases || '', sprites, big, portraits, pool };
     assetsCache = { at: Date.now(), data }; return data;
 }
 function proxySt(req, res, p) {
@@ -135,6 +137,11 @@ async function handle(req, res) {
         if (url.pathname === '/api/memory') { const b = req.method === 'POST' ? await body(req) : {}; return json(res, 200, await engine.memory(b.op || 'status', b.args || {})); }   // the memory stack: status, or {op:'prompt', args:{text}}
         if (url.pathname === '/api/lore') { const b = req.method === 'POST' ? await body(req) : {}; return json(res, 200, await engine.lore(b.op || 'list', b.args || {})); }   // lorebooks: list | get {book,uid} | append {book,uid,text,before} | secrets | secret {text} (the Author's Secrets entry)
         if (url.pathname === '/api/assets') return json(res, 200, assets());
+        if (req.method === 'POST' && url.pathname === '/api/sprite-pool') {   // {name}: the generic sprite set for a speaker without one (assigned once, remembered)
+            const b = await body(req); const name = String(b.name || '').trim(); if (!name) return json(res, 400, { error: 'name' });
+            const big = assets().big; const a = spritePool.assign(name, big); if (!a) return json(res, 200, { key: null });
+            assetsCache = null; return json(res, 200, { key: spritePool.npcKey(name), set: a.set, name: a.name, gender: a.gender, entry: { ...big[`gen_${a.set}`], dir: `gen_${a.set}` } });
+        }
         // voices come from the PC's cache (rendered through Breeze here, once)
         if (req.method === 'POST' && url.pathname === '/api/voice') { const b = await body(req); try { const f = await voices.render({ who: String(b.who || ''), kind: b.kind, text: String(b.text || '') }); res.writeHead(200, { 'Content-Type': voices.mimeOf(f), 'Cache-Control': 'private, max-age=86400', 'Access-Control-Allow-Origin': '*' }); return fs.createReadStream(f).pipe(res); } catch (e) { return json(res, 502, { error: String(e.message || e) }); } }
         if (url.pathname === '/api/voices/status') { const m = await engine.lastMessage().catch(() => null); return json(res, 200, { ...(m ? { i: m.i, ...voices.readyCount(m.mes, { user: m.is_user }) } : {}), ...voices.providerInfo() }); }

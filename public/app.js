@@ -108,7 +108,21 @@ function keyOf(name) {   // a story name → roster key (null for the Narrator a
     if (KEY_BY_NAME.has(l)) return KEY_BY_NAME.get(l);
     const a = S.cast?.aliases?.[l]; if (a && KEY_BY_NAME.has(String(a).toLowerCase())) return KEY_BY_NAME.get(String(a).toLowerCase());
     for (const w of l.split(/[ -]/)) if (w.length > 2 && KEY_BY_NAME.has(w)) return KEY_BY_NAME.get(w);
-    return null;
+    poolAsk(name, l); return null;
+}
+// the generic sprite pool (2026-10-28): a speaker with no set asks the PC once for a generic set (picked by gender and role
+// words, remembered in sprite-assigned.json); the answer becomes a roster entry 'npc:<name>' aliased to that set
+const NPC_COLORS = ['#9fb3c8', '#c8b49f', '#a9c8a0', '#c89fb0', '#9fc0c8', '#c8c09f'];
+const poolAsked = new Set();
+function poolRegister(key, name, entry) {
+    if (!key || ROSTER[key]) return; const l = key.slice(4);
+    ROSTER[key] = [name, NPC_COLORS[[...l].reduce((a, ch) => a + ch.charCodeAt(0), 0) % NPC_COLORS.length], [l]]; KEY_BY_NAME.set(l, key);
+    if (entry && S.assets?.big) S.assets.big[key] = entry;
+}
+function poolAsk(name, l) {
+    if (!S.assets?.pool || !S.assets.pool.sets?.length || poolAsked.has(l) || /^(you|sean|narrator|\*|everyone|all|both)$/.test(l)) return;
+    poolAsked.add(l);
+    post('/api/sprite-pool', { name }).then((r) => r.json()).then((r) => { if (r.key) { poolRegister(r.key, r.name, r.entry); if (S.cur >= 0) { S.sceneCache?.clear?.(); renderScene(); } } }).catch(() => { /* no pool */ });
 }
 function canon(name) { const k = keyOf(name); if (k) return ROSTER[k][0]; const c = S.cast; const l = String(name).trim().toLowerCase(); if (!c) return String(name).trim(); return c.aliases[l] || Object.keys(c.voices).find((x) => x.toLowerCase() === l) || Object.keys(c.directions).find((x) => x.toLowerCase() === l) || String(name).trim(); }
 const charColor = (who) => { const k = keyOf(who); return k ? ROSTER[k][1] : '#7fb7ff'; };
@@ -127,7 +141,7 @@ function lookOf(key) {
 }
 const entryOf = (key, look) => (look && INDEX()[`${key}@${look}`]) || INDEX()[key];
 const stemOf = (entry, emo) => { const e = entry?.emos || {}; return e[emo] || e.neutral || Object.values(e)[0] || null; };
-const bigUrl = (key, look, stem) => `/st/big/${look ? `${key}_${look}` : key}/${encodeURIComponent(stem)}.webp`;
+const bigUrl = (key, look, stem) => { const dir = INDEX()[key]?.dir || key; return `/st/big/${look ? `${dir}_${look}` : dir}/${encodeURIComponent(stem)}.webp`; };   // dir: a pooled 'npc:<name>' entry points at its generic folder
 const MOOD_EXPR = { anger: 'anger', menace: 'anger', fire: 'excitement', love: 'love', blush: 'embarrassment', tear: 'sadness', gloom: 'sadness', laugh: 'amusement',
     shock: 'surprise', smug: 'pride', warm: 'caring', proud: 'pride', cryjoy: 'gratitude', awe: 'admiration', sweat: 'nervousness', fear: 'fear', dread: 'fear',
     sigh: 'disappointment', think: 'curiosity', tense: 'annoyance', joy: 'joy', sad: 'sadness', confused: 'confusion' };
@@ -1250,7 +1264,7 @@ history.replaceState({ cur: -1, page: 0 }, '');
 try { S.rig = localStorage.getItem('vnp_rig') === '0' ? null : createRig($('#frame'), $('#cast')); } catch { S.rig = null; }
 try { S.ov = createOverlay($('#frame'), $('#cast'), { colorOf: (k) => ROSTER[k]?.[1], labelOf: (k) => ROSTER[k]?.[0] }); } catch { S.ov = null; }
 if (S.rig) $('#frame').classList.add('rig'); $('#opt-rig').setAttribute('aria-pressed', String(!!S.rig));
-Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
+Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; for (const [l, v] of Object.entries(a.pool?.assigned || {})) poolRegister(`npc:${l}`, v.name, a.big[`npc:${l}`]); if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 window.vnp = { S, setMode, renderScript, show, eyecatch, handoff, startCard, renderVoicesChip, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor, keyOf, spriteFor, stageCast, avatarHtml, analyzeBeat, stageBeats };   // extras.mjs and the phone-emulation probe drive the player through this
 listen();
