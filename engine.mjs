@@ -248,5 +248,47 @@ export class Engine {
         }, [String(op), args || {}]);
     }
 
+    /** Lorebooks, through ST's own cache so the tab and the file agree. 'list' names the books (and a book's entries with
+     *  {book}); 'get' {book, uid} returns one entry; 'append' {book, uid, text, before?} adds text to an entry's content and
+     *  saves (2026-10-28: the player's way to file an author's note the writer must remember, e.g. into "Author's Secrets"). */
+    async lore(op = 'list', args = {}) {
+        return this.page.evaluate(async ([op, a]) => {
+            const ctx = SillyTavern.getContext();
+            const names = ctx.getWorldInfoNames ? ctx.getWorldInfoNames() : [];
+            const groupOf = () => (ctx.groups || []).find((g) => String(g.id) === String(ctx.groupId));
+            const membersOf = () => { const g = groupOf(); return g ? g.members.map((av) => (ctx.characters || []).find((c) => c.avatar === av)).filter(Boolean) : [ctx.characters?.[ctx.characterId]].filter(Boolean); };
+            if (op === 'list' && !a.book) return { result: { books: names, chatBook: ctx.chatMetadata?.world_info || null, characterBooks: Object.fromEntries(membersOf().map((c) => [c.name, c?.data?.extensions?.world || null])) } };
+            // 'secrets' / 'secret': the Author's Secrets entry (found by its title in any book), read or appended to, so the
+            // player needs no book name or uid
+            if (op === 'secrets' || op === 'secret') {
+                // the books this chat actually uses first (the group members' own books, then the chat book), then the rest
+                // minus archives: the Run 1 archive carries an older copy of the same entry
+                const wi = await import('/scripts/world-info.js').catch(() => null); const global = wi?.selected_world_info || wi?.world_info?.globalSelect || [];   // the globally active books (the story bible lives there)
+                const bound = [...membersOf().map((c) => c?.data?.extensions?.world).filter(Boolean), ctx.chatMetadata?.world_info, ...global].filter((n) => n && names.includes(n));
+                const order = [...new Set([...bound, ...names.filter((n) => !/archive|branch/i.test(n))])];
+                for (const n of order) {
+                    const d = await ctx.loadWorldInfo(n).catch(() => null); const e = Object.values(d?.entries || {}).find((x) => !x.disable && /author.?s secrets/i.test(x.comment || ''));
+                    if (e) { a = { ...a, book: n, uid: e.uid, before: a.before ?? '(Add your own the same way' }; op = op === 'secrets' ? 'get' : 'append'; break; }
+                }
+                if (!a.uid) return { error: 'no "Author\'s Secrets" entry in any lorebook' };
+            }
+            const book = String(a.book || ''); if (!names.includes(book)) return { error: `no lorebook "${book}"` };
+            const data = await ctx.loadWorldInfo(book); if (!data?.entries) return { error: `could not load "${book}"` };
+            const brief = (e) => ({ book, uid: e.uid, comment: e.comment, constant: !!e.constant, disable: !!e.disable, keys: e.key || [], length: String(e.content || '').length });
+            if (op === 'list') return { result: { book, entries: Object.values(data.entries).map(brief) } };
+            const e = data.entries[String(a.uid)]; if (!e) return { error: `no entry ${a.uid} in "${book}"` };
+            if (op === 'get') return { result: { ...brief(e), content: e.content } };
+            if (op === 'append') {
+                const text = String(a.text || '').replace(/\r\n/g, '\n').trim(); if (!text) return { error: 'empty text' };
+                if (e.content.includes(text)) return { result: 'already there', ...brief(e) };
+                const marker = a.before ? e.content.lastIndexOf(String(a.before)) : -1;   // insert before a trailing line (e.g. the "(Add your own...)" footer) when it is there
+                e.content = marker >= 0 ? `${e.content.slice(0, marker).trimEnd()}\n\n${text}\n\n${e.content.slice(marker)}` : `${e.content.trimEnd()}\n\n${text}\n`;
+                await ctx.saveWorldInfo(book, data, true);
+                return { result: 'saved', ...brief(e), content: e.content };
+            }
+            return { error: `no op ${op}` };
+        }, [String(op), args || {}]);
+    }
+
     async close() { try { await this.browser?.close(); } catch { /* ignore */ } }
 }

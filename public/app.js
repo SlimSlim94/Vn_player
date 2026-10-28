@@ -1143,6 +1143,31 @@ function openPhone() {
     if (Array.isArray(ph.feed) && ph.feed.length) html += '<h3>HeroNet</h3>' + ph.feed.map((p) => `<div class="post"><b>${esc(p.name || p.handle || '')}</b>${p.handle ? `<i>@${esc(p.handle)}</i>` : ''}${p.t ? `<i>${esc(p.t)}</i>` : ''}<div>${esc(p.text || '')}</div>${p.hearts != null || p.reposts != null ? `<i>♥ ${esc(p.hearts ?? p.likes ?? 0)} · ↻ ${esc(p.reposts ?? 0)}</i>` : ''}</div>`).join('');
     body.innerHTML = html || '<p class="quiet">Nothing on the phone yet.</p>'; openSheet('#sheet-phone');
 }
+// Author's secrets (2026-10-28): the lorebook entry of Narrator-only truths, read and extended from the phone (/api/lore)
+function renderSecrets(content) {
+    const list = $('#secrets-list'); const parts = String(content || '').replace(/\r\n/g, '\n').split(/\n(?=• )/);
+    const rule = parts.shift() || ''; const items = parts.map((p) => p.trim()).filter((p) => p.startsWith('• ') && !p.startsWith('• ('));
+    const block = (p) => {
+        const [title, ...rest] = p.replace(/^• /, '').split('\n');
+        const lines = rest.filter(Boolean).map((l) => { const m = l.match(/^([A-Z][^:]{2,40}):\s*(.*)$/); return m ? `<div><b>${esc(m[1])}</b>${esc(m[2])}</div>` : `<div>${esc(l)}</div>`; }).join('');
+        return `<article class="secret"><h4>${esc(title)}</h4>${lines}</article>`;
+    };
+    list.innerHTML = (items.length ? items.map(block).join('') : '<p class="quiet">No secrets filed yet.</p>') + (rule.trim() ? `<p class="quiet secret-rule">${esc(rule.replace(/^\[|\]$/g, '').trim())}</p>` : '');
+}
+async function openSecrets() {
+    openSheet('#sheet-secrets'); $('#secret-note').textContent = '';
+    try { const r = await (await post('/api/lore', { op: 'secrets' })).json(); if (r.error) throw new Error(r.error); renderSecrets(r.result.content); S.secretsLen = r.result.length; }
+    catch (e) { $('#secrets-list').innerHTML = `<p class="quiet">Could not read the lorebook: ${esc(e.message)}</p>`; }
+}
+$('#opt-secrets').onclick = openSecrets;
+$('#secret-form').onsubmit = async (e) => {
+    e.preventDefault(); const text = $('#secret-text').value.trim(); if (!text) { $('#secret-text').focus(); return; }
+    const note = $('#secret-note'); note.textContent = 'saving…';
+    try {
+        const r = await (await post('/api/lore', { op: 'secret', args: { text: text.startsWith('•') ? text : `• ${text}` } })).json(); if (r.error) throw new Error(r.error);
+        renderSecrets(r.content); $('#secret-text').value = ''; note.textContent = r.result === 'already there' ? 'That one is already in the book.' : 'Saved. The writer has it from the next reply on.';
+    } catch (err) { note.textContent = 'Not saved: ' + err.message; }
+};
 // quick inputs: a sheet of moves, each explained, inserted into the line (or run) on tap
 const QUICK = [
     { id: 'say', label: 'Say', desc: 'A line Sean speaks, in quotes. The narrator voices it and plays it through.', ex: '"Yeah. I could go for food."', insert: '"|"' },
@@ -1154,6 +1179,7 @@ const QUICK = [
     { id: 'scene', label: 'Scene direction', desc: 'Tell the writer where the scene goes, without Sean saying it.', ex: '[Scene: cut to the next morning at the gate]', insert: '[Scene: |]' },
     { id: 'song', label: 'Song', desc: 'Name a song; its lyrics reach the writer for this turn and it shows as now playing.', ex: '[[Numb - Linkin Park]]', insert: '[[| - ]]' },
     { id: 'ooc', label: 'Out of character', desc: 'A note to the writer, not to the story.', ex: '[OOC: keep Mirko out of this scene]', insert: '[OOC: |]' },
+    { id: 'secret', label: 'Author\'s secret', desc: 'A truth only the writer knows, kept in the lorebook for the whole story: a hidden identity, a quirk nobody has named yet, a reveal to save.', ex: 'Truth / Public face / Known by', run: 'secrets' },
     { id: 'impersonate', label: 'Draft my line', desc: 'The writer drafts Sean\'s next line from the scene; you can edit it before sending.', ex: '', run: 'impersonate' },
     { id: 'image', label: 'Attach an image', desc: 'Send a picture with your line (the writer sees it).', ex: '', run: 'image' },
     { id: 'continue', label: 'Continue the reply', desc: 'Let the writer keep going from where the last reply stopped.', ex: '', run: 'continue' },
@@ -1173,6 +1199,7 @@ $('#quick-list').addEventListener('click', async (e) => {
     if (q.form === 'guided') { const f = $('#guide-form'); f.hidden = false; if (!$('#guide-text').value) $('#guide-text').value = $('#input').value.trim(); const sel = $('#guide-who'); const live = (S.castInfo || []).filter((c) => !c.muted).map((c) => c.name); sel.innerHTML = ['<option value="">Whoever the story picks</option>', ...(S.members || []).map((n) => `<option value="${esc(n)}"${live.length === 1 && live[0] === n ? ' selected' : ''}>${esc(n)}</option>`)].join(''); $('#guide-text').focus(); return; }
     if (q.run === 'impersonate') { closeSheets(); status('drafting'); const r = await (await post('/api/impersonate', { hint: $('#input').value.trim() })).json(); status(''); if (r.text) useChoice(r.text); return; }
     if (q.run === 'image') { closeSheets(); $('#file-pick').click(); return; }
+    if (q.run === 'secrets') { openSecrets(); return; }
     if (q.run === 'continue') { closeSheets(); slash('/continue'); return; }
     closeSheets(); const inp = $('#input'); const [before, after] = q.insert.split('|'); const cur = inp.value.trim(); const pos = (cur ? cur + ' ' : '').length + before.length;
     inp.value = (cur ? cur + ' ' : '') + before + (after || ''); inp.dispatchEvent(new Event('input')); inp.focus(); inp.setSelectionRange(pos, pos);

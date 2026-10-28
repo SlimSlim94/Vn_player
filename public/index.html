@@ -138,6 +138,7 @@
   <div id="cast-list"></div>
   <h3>Writer</h3>
   <div id="profiles"></div>
+  <div class="row"><button id="opt-secrets" class="wide">Author's secrets</button></div>
   <div class="row"><button id="opt-install" class="wide" hidden>Install on this phone</button></div>
   <div class="row"><button id="opt-reload" class="wide">Reload the player</button></div>
   <p class="quiet" id="menu-note"></p>
@@ -169,6 +170,19 @@
   <p class="quiet">The raw text, tags included. Saved straight into the story.</p>
   <textarea id="edit-text" rows="12" aria-label="Message text"></textarea>
   <div class="row"><button id="edit-save" class="wide">Save</button></div>
+</section>
+
+<section id="sheet-secrets" class="sheet" hidden aria-label="Author's secrets">
+  <div class="head"><b>Author's secrets</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <p class="quiet">Truths only the writer knows. They sit in the story's lorebook and reach the Narrator on every reply; the characters learn them only when the story earns it.</p>
+  <div id="secrets-list"><p class="quiet">Loading…</p></div>
+  <form id="secret-form">
+    <h3>File a new secret</h3>
+    <p class="quiet">Write it the way the others are written: what is true, what the world sees, and who knows. It is saved into the lorebook, not sent as a line.</p>
+    <textarea id="secret-text" rows="6" placeholder="• Title — how slowly to play it&#10;Truth: …&#10;Public face: …&#10;Known by: …" aria-label="Secret"></textarea>
+    <div class="row"><button type="submit" class="wide">Save to the lorebook</button></div>
+    <p class="quiet" id="secret-note"></p>
+  </form>
 </section>
 
 <section id="sheet-phone" class="sheet" hidden aria-label="Sean's phone">

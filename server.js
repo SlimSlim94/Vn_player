@@ -132,6 +132,7 @@ async function handle(req, res) {
         if (req.method === 'POST' && url.pathname === '/api/swipe') return json(res, 200, { result: await engine.swipe() });   // a new swipe (regeneration) of the last reply, the current take kept
         if (req.method === 'POST' && url.pathname === '/api/slash') { const b = await body(req); return json(res, 200, { result: await engine.slash(b.cmd) }); }
         if (url.pathname === '/api/memory') { const b = req.method === 'POST' ? await body(req) : {}; return json(res, 200, await engine.memory(b.op || 'status', b.args || {})); }   // the memory stack: status, or {op:'prompt', args:{text}}
+        if (url.pathname === '/api/lore') { const b = req.method === 'POST' ? await body(req) : {}; return json(res, 200, await engine.lore(b.op || 'list', b.args || {})); }   // lorebooks: list | get {book,uid} | append {book,uid,text,before} | secrets | secret {text} (the Author's Secrets entry)
         if (url.pathname === '/api/assets') return json(res, 200, assets());
         // voices come from the PC's cache (rendered through Breeze here, once)
         if (req.method === 'POST' && url.pathname === '/api/voice') { const b = await body(req); try { const f = await voices.render({ who: String(b.who || ''), kind: b.kind, text: String(b.text || '') }); res.writeHead(200, { 'Content-Type': voices.mimeOf(f), 'Cache-Control': 'private, max-age=86400', 'Access-Control-Allow-Origin': '*' }); return fs.createReadStream(f).pipe(res); } catch (e) { return json(res, 502, { error: String(e.message || e) }); } }

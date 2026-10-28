@@ -1980,6 +1980,15 @@ button.wide:hover {
 #think-form input, #think-form textarea { margin: 6px 0; }
 #edit-text { font: var(--read-size)/1.55 var(--serif); min-height: 40dvh; resize: vertical; }
 
+/* ---- AUTHOR'S SECRETS (#sheet-secrets) ---- */
+#secrets-list { margin-top: 14px; }
+#secrets-list .secret { margin: 0 0 12px; padding: 12px 14px 13px; border-radius: 16px; background: rgba(12, 16, 25, 0.72); border: 1px solid var(--seam); }
+#secrets-list .secret h4 { margin: 0 0 8px; font: 600 15.5px/1.35 var(--sans); color: var(--fg); }
+#secrets-list .secret div { color: var(--fg2); font-size: 14px; line-height: 1.5; margin-top: 5px; }
+#secrets-list .secret div b { display: block; font: 700 11px/1 var(--caps); letter-spacing: .18em; text-transform: uppercase; color: var(--accent); margin-bottom: 3px; }
+#secrets-list .secret-rule { margin-top: 14px; font-size: 13px; color: var(--mute); }
+#secret-form textarea { width: 100%; margin: 6px 0; font: 14.5px/1.5 var(--sans); }
+
 /* ---- SEAN'S PHONE (#phone-body) ---- */
 #phone-body .thread {
   margin: 12px 0 18px;
