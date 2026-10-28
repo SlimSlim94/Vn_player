@@ -9,7 +9,13 @@
     "sergeant",
     "detective",
     "patrolman",
-    "guard"
+    "guard",
+    "commander",
+    "captain",
+    "lieutenant",
+    "chief",
+    "swat",
+    "inspector"
    ],
    "look": "a Japanese police officer in his forties, square jaw, short black hair, tired patient eyes, navy police uniform with a peaked cap under his arm, a radio clipped at the shoulder, no gun"
   },
@@ -63,7 +69,6 @@
     "judge",
     "bureaucrat",
     "agent",
-    "commander",
     "mibu"
    ],
    "look": "a government official in his fifties, grey at the temples, rimless glasses, a stern lined face, a charcoal three-piece suit with a dark tie and a lapel pin"

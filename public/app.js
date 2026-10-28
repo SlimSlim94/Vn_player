@@ -136,8 +136,8 @@ const hasSet = (k) => !!(k && INDEX()[k]);
 function damageOf(key, i = S.cur) { const d = S.story?.damage?.[key]; if (!d) return 0; if (d.user) return d.lvl | 0; return Math.max(0, (d.lvl | 0) - Math.floor(Math.max(0, i - (d.at | 0)) / 4)); }
 function lookOf(key) {
     const o = S.outfit?.[key]; let look = o && o !== 'hero' && hasSet(`${key}@${o}`) ? o : null;
-    const lv = damageOf(key); const pre = look === 'classic' ? 'classic_' : '';
-    if (lv && (!look || look === 'classic') && hasSet(`${key}@${pre}dmg${lv}`)) look = `${pre}dmg${lv}`;
+    const lv = damageOf(key); const pre = look === 'classic' || look === 'hero2' ? `${look}_` : '';   // looks with their own act / damage sets (Momo's classic and hero2)
+    if (lv && (!look || look === 'classic' || look === 'hero2') && hasSet(`${key}@${pre}dmg${lv}`)) look = `${pre}dmg${lv}`;
     return look;
 }
 const entryOf = (key, look) => (look && INDEX()[`${key}@${look}`]) || INDEX()[key];
@@ -173,7 +173,7 @@ function actPoseFor(key, idx, pages = S.pages, meta = S.meta) {
 }
 function spriteFor(key, idx = S.page, pages = S.pages, meta = S.meta) {   // one character's picture for a page
     if (!hasSet(key)) return null;
-    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = look === 'classic' ? 'classic_act' : 'act';
+    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = look === 'classic' || look === 'hero2' ? `${look}_act` : 'act';
     if (act && INDEX()[`${key}@${actLook}`]?.emos?.[act]) { const e = INDEX()[`${key}@${actLook}`]; const stem = e.emos[act]; return { key, look: actLook, stem, src: bigUrl(key, actLook, stem), eyes: e.eyes?.[stem] || [], est: !!e.est?.[stem] }; }
     const entry = entryOf(key, look); const stem = stemOf(entry, exprAt(key, idx, pages, meta)); if (!stem) return null;
     const used = entry === INDEX()[key] ? null : look;

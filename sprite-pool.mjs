@@ -25,7 +25,7 @@ export function assign(name, big) {
     const built = Object.entries(setsData()).filter(([s, d]) => d.gender === gender && big[`gen_${s}`]);
     if (!built.length) return null;
     const words = k.split(/[ -]/);
-    const byRole = built.filter(([, d]) => (d.words || []).some((w) => words.includes(w) || k.includes(w)));
+    const byRole = built.filter(([, d]) => (d.words || []).some((w) => new RegExp('(^|[ -])' + String(w).replace(/[^a-z0-9 -]/gi, '') + '($|[ -])').test(k)));   // whole words only ('commander' is not a 'man')
     const pool = byRole.length ? byRole : built;
     const uses = new Map(pool.map(([s]) => [s, 0])); for (const v of Object.values(m)) if (uses.has(v.set)) uses.set(v.set, uses.get(v.set) + 1);
     const pick = pool.reduce((best, [s]) => (uses.get(s) < uses.get(best) ? s : best), pool[0][0]);

@@ -11,12 +11,12 @@
 // Outfits: hero (the main sprite set: costume for Sean, pro gear for Mirko/Midnight, the normal sprites for Momo and
 // Juri), casual, vigilante (Sean's masked look, Momo's matching black-and-purple), gown (hospital), sleep (pyjamas).
 
-export const OUTFITS = ['hero', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless', 'classic'];   // shirtless: Sean only; classic: Momo's original red costume (2026-10-18)
+export const OUTFITS = ['hero', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless', 'classic', 'hero2'];   // shirtless: Sean only; classic: Momo's original red costume (2026-10-18)
 // who is tracked: the roster key, how the prose names them, and which outfits they own art for
 const GENDER = { sean: 'm', juri: 'm', momo: 'f', mirko: 'f', midnight: 'f' };
 export const TRACKED = {
     sean: { who: /\b(?:Sean|Boom|Kasura)\b/i, has: ['hero', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless'] },
-    momo: { who: /\b(?:Momo|Yaoyorozu|Creati)\b/i, has: ['hero', 'classic', 'casual', 'vigilante', 'gown', 'sleep'] },
+    momo: { who: /\b(?:Momo|Yaoyorozu|Creati)\b/i, has: ['hero', 'classic', 'hero2', 'casual', 'vigilante', 'gown', 'sleep'] },
     mirko: { who: /\b(?:Mirko|Rumi|Usagiyama)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
     midnight: { who: /\b(?:Midnight|Nemuri|Kayama)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
     juri: { who: /\b(?:Juri|Violet-Two|Violet Two)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
@@ -167,7 +167,7 @@ export function outfitState({ chat = [], upto = null, place = '', settings = nul
     // Momo's hero look is her ORIGINAL red costume (user 2026-10-18: "for now I'd like all sprites to be her original")
     // until she becomes Sean's partner and gets a new outfit: then settings.momoHeroLook = 'partner' brings back the
     // black-and-purple hero set. The matching vigilante outfit stays its own cue either way.
-    if (state.momo === 'hero' && settings?.momoHeroLook !== 'partner') state.momo = 'classic';
+    if (state.momo === 'hero') state.momo = settings?.momoHeroLook === 'partner' ? 'hero2' : 'classic';   // 2026-10-28: the partner look is the new black-and-gold set (hero2), not the old black-and-purple one
     return { state, why };
 }
 
