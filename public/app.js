@@ -1185,7 +1185,25 @@ const QUICK = [
     { id: 'continue', label: 'Continue the reply', desc: 'Let the writer keep going from where the last reply stopped.', ex: '', run: 'continue' },
 ];
 $('#quick-list').innerHTML = QUICK.map((q) => `<button type="button" data-quick="${q.id}"><b>${q.label}</b><span>${esc(q.desc)}</span>${q.ex ? `<i>${esc(q.ex)}</i>` : ''}</button>`).join('');
-$('#btn-quick').onclick = () => { $('#think-form').hidden = true; $('#guide-form').hidden = true; openSheet('#sheet-quick'); };
+// the message on screen: edit or delete it from the same sheet (user 2026-10-28)
+function renderQuickMsg() {
+    const i = S.cur; const m = S.messages[i]; const box = $('#quick-msg'); if (!m) { box.innerHTML = '<p class="quiet">Nothing on screen.</p>'; return; }
+    const what = m.is_user ? 'your line' : `${m.name || 'the reply'}'s reply`; const last = i === S.messages.length - 1;
+    box.innerHTML = `<button type="button" data-msg="edit"><b>Edit</b><span>Open ${esc(what)} (${i + 1}) as raw text, tags included, and save it back into the story.</span></button>` +
+        `<button type="button" data-msg="delete"><b>Delete</b><span>Remove ${esc(what)} (${i + 1}) from the story.${last ? '' : ' Later messages stay and move up one.'}</span></button>`;
+}
+$('#quick-msg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-msg]'); if (!b) return; const i = S.cur; const m = S.messages[i]; if (!m) return;
+    if (b.dataset.msg === 'edit') { openEdit(i); return; }
+    if (S.generating) { status('the writer is busy'); setTimeout(() => status(''), 2000); return; }
+    closeSheets();
+    confirmBar(`Delete ${m.is_user ? 'your line' : `${m.name || 'the'} reply`} (${i + 1})? This cannot be undone.`, async () => {
+        status('deleting'); const r = await (await post('/api/delete', { i })).json(); status('');
+        if (r.result !== 'ok') { status('delete failed: ' + r.result); setTimeout(() => status(''), 3000); return; }
+        await refresh({ goto: Math.max(0, Math.min(i, S.messages.length - 2)) });
+    });
+});
+$('#btn-quick').onclick = () => { $('#think-form').hidden = true; $('#guide-form').hidden = true; renderQuickMsg(); openSheet('#sheet-quick'); };
 $('#guide-form').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-guided]'); if (!b) return; const text = $('#guide-text').value.trim(); if (!text) { $('#guide-text').focus(); return; }
     if (S.generating) { status('the writer is busy'); setTimeout(() => status(''), 2000); return; }

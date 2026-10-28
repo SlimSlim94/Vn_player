@@ -1951,7 +1951,7 @@ button.wide:hover {
 #cast-list .member span.muted { color: var(--mute); text-decoration: line-through; font-weight: 400; }
 #cast-list .member button { width: auto; height: 34px; border-radius: 17px; padding: 0 14px; font-size: 13.5px; }
 
-#quick-list button {
+#quick-list button, #quick-msg button {
   width: 100%;
   height: auto;
   border-radius: 14px;
@@ -1962,11 +1962,11 @@ button.wide:hover {
   background: rgba(14, 19, 30, 0.68);
   border: 1px solid var(--seam);
 }
-#quick-list button:hover {
+#quick-list button:hover, #quick-msg button:hover {
   border-color: rgba(127, 183, 255, 0.45);
   background: rgba(20, 28, 44, 0.85);
 }
-#quick-list button b {
+#quick-list button b, #quick-msg button b {
   display: block;
   font-family: var(--caps);
   font-size: 14.5px;
@@ -1975,7 +1975,8 @@ button.wide:hover {
   text-transform: uppercase;
   color: var(--accent);
 }
-#quick-list button span { display: block; color: var(--fg); font-size: 14px; line-height: 1.4; margin-top: 3px; }
+#quick-list button span, #quick-msg button span { display: block; color: var(--fg); font-size: 14px; line-height: 1.4; margin-top: 3px; }
+#quick-msg button[data-msg="delete"] b { color: #f87171; }
 #quick-list button i { display: block; color: var(--mute); font-size: 13px; font-style: italic; margin-top: 4px; font-family: var(--serif); }
 #think-form input, #think-form textarea { margin: 6px 0; }
 #edit-text { font: var(--read-size)/1.55 var(--serif); min-height: 40dvh; resize: vertical; }

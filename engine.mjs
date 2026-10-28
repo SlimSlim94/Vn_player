@@ -122,6 +122,21 @@ export class Engine {
         }, [Number(i), String(text)]);
     }
 
+    /** Delete one message by index through ST's own deleteMessage (no confirm dialog), which renumbers the chat and saves. */
+    async remove(i) {
+        return this.page.evaluate(async (i) => {
+            const ctx = SillyTavern.getContext(); if (!ctx.chat?.[i]) return 'no message';
+            if (typeof ctx.deleteMessage !== 'function') return 'no deleteMessage in this ST';
+            const n = ctx.chat.length; await ctx.deleteMessage(i, undefined, false);
+            if (ctx.chat.length === n) {   // ST's deleteMessage returns early when the message block is not rendered (old, hidden): splice it ourselves and reload the chat view
+                ctx.chat.splice(i, 1); await ctx.saveChat(); if (typeof ctx.reloadCurrentChat === 'function') await ctx.reloadCurrentChat();
+                return 'ok';
+            }
+            await ctx.saveChat();
+            return 'ok';
+        }, Number(i));
+    }
+
     /** Attach an image (data URL) to the next message the way ST's own paperclip does. */
     async attach(dataUrl, name = 'image.png') {
         return this.page.evaluate(async ([dataUrl, name]) => {
