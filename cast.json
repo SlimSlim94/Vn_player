@@ -30,6 +30,7 @@
   "Lumen": "ref:lumen_ref.wav",
   "Sakuma": "ref:Robert.wav",
   "Tsukauchi": "ref:tsukauchi_fish.wav",
+  "Mori": "ref:mori_ref.wav",
   "Jiro": "ref:cast_makima_v2.wav",
   "Mina": "ref:cast_makima_v2.wav"
  },
@@ -49,6 +50,7 @@
   "Aizawa": "Weary, sleepy deadpan on the surface with real care underneath. Soft-spoken and dry, a hint of warmth.",
   "Bakugo": "Aggressive, arrogant teenager. Snarling, sharp and clipped at normal volume, bitter and low when angry; explodes only on lines with an exclamation mark.",
   "Hawks": "Laid-back, charming and quick-witted, an easy smile in the voice.",
+  "Mori": "Dr. Mori, a clinical psychologist and researcher in her late thirties. Calm, warm, low and unhurried; precise, measured sentences in the patient cadence of someone used to being listened to. Soft-spoken and reassuring, with a faint clinical detachment under the kindness; she never raises her voice, and the warmth never changes no matter what is said to her, which is the unsettling part.",
   "Tsukauchi": "Calm, steady police detective in his thirties, All Might's trusted friend. Level, even and patient, a plain-spoken professional who listens more than he talks; quietly firm when he presses a point, never raises his voice.",
   "Shigaraki": "Low, cracked, raspy voice. Slow and drawling, with a creeping, unhinged edge and a short, dry laugh; contemptuous and sinister, calm on the surface. Deep and gravelly, never shrill.",
   "Todoroki": "Calm, quiet, reserved young man. Cool and even, few words, a low soft voice that rarely rises. Understated, sincere under the distance.",
@@ -144,7 +146,8 @@
   "toga",
   "recoverygirl",
   "nurse",
-  "lilly"
+  "lilly",
+  "mori"
  ],
  "roster": {
   "sean": [
@@ -457,6 +460,6 @@
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
   "version": "1.135.0",
-  "at": "2026-10-28T03:55:40.528Z"
+  "at": "2026-10-28T17:54:53.237Z"
  }
 }
