@@ -132,7 +132,6 @@ async function handle(req, res) {
         if (req.method === 'POST' && url.pathname === '/api/mute') { const b = await body(req); return json(res, 200, { result: await engine.mute(b.name, b.on) }); }
         if (req.method === 'POST' && url.pathname === '/api/vnfx') { const b = await body(req); if (!/^[a-zA-Z]+$/.test(String(b.fn || ''))) return json(res, 400, { error: 'fn' }); return json(res, 200, await engine.api(b.fn, b.args || [])); }
         if (req.method === 'POST' && url.pathname === '/api/guided') { const b = await body(req); return json(res, 200, { result: await engine.guided(b.kind, b.text, b.member) }); }
-        if (req.method === 'POST' && url.pathname === '/api/swipe') return json(res, 200, { result: await engine.swipe() });   // a new swipe (regeneration) of the last reply, the current take kept
         if (req.method === 'POST' && url.pathname === '/api/slash') { const b = await body(req); return json(res, 200, { result: await engine.slash(b.cmd) }); }
         if (url.pathname === '/api/memory') { const b = req.method === 'POST' ? await body(req) : {}; return json(res, 200, await engine.memory(b.op || 'status', b.args || {})); }   // the memory stack: status, or {op:'prompt', args:{text}}
         if (url.pathname === '/api/lore') { const b = req.method === 'POST' ? await body(req) : {}; return json(res, 200, await engine.lore(b.op || 'list', b.args || {})); }   // lorebooks: list | get {book,uid} | append {book,uid,text,before} | secrets | secret {text} (the Author's Secrets entry)

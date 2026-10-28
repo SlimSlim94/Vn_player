@@ -113,7 +113,8 @@ export class Engine {
     }
 
     async regenerate() {
-        return this.page.evaluate(() => { const b = document.querySelector('#option_regenerate'); if (!b) return 'no regenerate'; b.click(); return 'ok'; });
+        // ST's own /regenerate (the hidden #option_regenerate click was ignored); not awaited, the events report progress
+        return this.page.evaluate(() => { SillyTavern.getContext().executeSlashCommandsWithOptions('/regenerate await=false'); return 'ok'; });
     }
 
     /** Edit any message in place (all of ST's listeners hear it, and the chat is saved). */
@@ -193,15 +194,6 @@ export class Engine {
 
     /** A new swipe of the last reply (ST's swipe-right on the last message: generates when at the end of the swipes, keeps
      *  the current take as the previous swipe). '/swipes-swipe' does not exist in this ST build (2026-10-27). */
-    async swipe() {
-        return this.page.evaluate(() => {
-            const last = document.querySelector('.last_mes'); if (!last) return 'no last message';
-            if (last.getAttribute('is_user') === 'true') return 'last message is yours';
-            const b = last.querySelector('.swipe_right'); if (!b) return 'no swipe button';
-            b.click(); return 'swiping';
-        });
-    }
-
     async slash(cmd) {
         const c = String(cmd || '').trim();
         if (!/^\/(profile|continue|del|swipes-swipe|impersonate|think|trigger|qm-summarize)\b/.test(c)) return 'refused';
