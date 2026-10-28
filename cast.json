@@ -55,7 +55,7 @@
   "Shigaraki": "Low, cracked, raspy voice. Slow and drawling, with a creeping, unhinged edge and a short, dry laugh; contemptuous and sinister, calm on the surface. Deep and gravelly, never shrill.",
   "Todoroki": "Calm, quiet, reserved young man. Cool and even, few words, a low soft voice that rarely rises. Understated, sincere under the distance.",
   "Kirishima": "Warm, hot-blooded teenage guy and a big-hearted bro. Manly and earnest with chest-out confidence, hyping his friends up, but a young, bright, mid-pitched voice with a little rasp, not deep or heavy. Rough around the edges and sincere, never sly or smooth; loud only on exclamation lines.",
-  "Kaminari": "Laid-back teenage skater dude with a light, higher-pitched young voice. Chill, slangy and goofy: drawn-out \"duuude\" vowels, a lazy grin in his voice, tries way too hard to sound cool and gets hyped and squeaky the second something is awesome. Never deep, never serious for long.",
+  "Kaminari": "Wired, fast-talking teenage guy with a light, higher-pitched voice. Crackling with electricity: quick, snappy, punchy delivery, words tumbling out, spiking up in pitch and speed when excited or panicking. Still the class goofball: cheesy, overconfident, slangy (\"dude\", \"bro\"), a cocky grin in the voice that cracks into a squeak when things go wrong. Never slow, never drawn-out, never drawling.",
   "Mina": "Bubbly, upbeat teenage girl bursting with energy. Bright, high-spirited and playful with a big smile in her voice; quick, bouncy delivery, giggly and enthusiastic about everything. Never flat or mellow.",
   "Jiro": "Cool, dry teenage girl with an emo-punk edge. Low and slightly husky, deadpan and sarcastic, unimpressed and a little guarded; blunt and sharp when she teases, mumbling when embarrassed. Rock-kid attitude, never bubbly.",
   "Mt. Lady": "Confident, lazy, flirty pro hero. Amused, a bit vain, drawls when bored.",
@@ -72,13 +72,13 @@
   "Ashido": "Bubbly, upbeat teenage girl bursting with energy. Bright, high-spirited and playful with a big smile in her voice; quick, bouncy delivery, giggly and enthusiastic about everything. Never flat or mellow.",
   "Mina Ashido": "Bubbly, upbeat teenage girl bursting with energy. Bright, high-spirited and playful with a big smile in her voice; quick, bouncy delivery, giggly and enthusiastic about everything. Never flat or mellow.",
   "Kyoka Jiro": "Cool, dry teenage girl with an emo-punk edge. Low and slightly husky, deadpan and sarcastic, unimpressed and a little guarded; blunt and sharp when she teases, mumbling when embarrassed. Rock-kid attitude, never bubbly.",
-  "Denki Kaminari": "Laid-back teenage skater dude with a light, higher-pitched young voice. Chill, slangy and goofy: drawn-out \"duuude\" vowels, a lazy grin in his voice, tries way too hard to sound cool and gets hyped and squeaky the second something is awesome. Never deep, never serious for long.",
+  "Denki Kaminari": "Wired, fast-talking teenage guy with a light, higher-pitched voice. Crackling with electricity: quick, snappy, punchy delivery, words tumbling out, spiking up in pitch and speed when excited or panicking. Still the class goofball: cheesy, overconfident, slangy (\"dude\", \"bro\"), a cocky grin in the voice that cracks into a squeak when things go wrong. Never slow, never drawn-out, never drawling.",
   "Eijiro Kirishima": "Warm, hot-blooded teenage guy and a big-hearted bro. Manly and earnest with chest-out confidence, hyping his friends up, but a young, bright, mid-pitched voice with a little rasp, not deep or heavy. Rough around the edges and sincere, never sly or smooth; loud only on exclamation lines.",
   "Pinky": "Bubbly, upbeat teenage girl bursting with energy. Bright, high-spirited and playful with a big smile in her voice; quick, bouncy delivery, giggly and enthusiastic about everything. Never flat or mellow.",
   "Kyoka": "Cool, dry teenage girl with an emo-punk edge. Low and slightly husky, deadpan and sarcastic, unimpressed and a little guarded; blunt and sharp when she teases, mumbling when embarrassed. Rock-kid attitude, never bubbly.",
   "Earphone Jack": "Cool, dry teenage girl with an emo-punk edge. Low and slightly husky, deadpan and sarcastic, unimpressed and a little guarded; blunt and sharp when she teases, mumbling when embarrassed. Rock-kid attitude, never bubbly.",
-  "Denki": "Laid-back teenage skater dude with a light, higher-pitched young voice. Chill, slangy and goofy: drawn-out \"duuude\" vowels, a lazy grin in his voice, tries way too hard to sound cool and gets hyped and squeaky the second something is awesome. Never deep, never serious for long.",
-  "Chargebolt": "Laid-back teenage skater dude with a light, higher-pitched young voice. Chill, slangy and goofy: drawn-out \"duuude\" vowels, a lazy grin in his voice, tries way too hard to sound cool and gets hyped and squeaky the second something is awesome. Never deep, never serious for long.",
+  "Denki": "Wired, fast-talking teenage guy with a light, higher-pitched voice. Crackling with electricity: quick, snappy, punchy delivery, words tumbling out, spiking up in pitch and speed when excited or panicking. Still the class goofball: cheesy, overconfident, slangy (\"dude\", \"bro\"), a cocky grin in the voice that cracks into a squeak when things go wrong. Never slow, never drawn-out, never drawling.",
+  "Chargebolt": "Wired, fast-talking teenage guy with a light, higher-pitched voice. Crackling with electricity: quick, snappy, punchy delivery, words tumbling out, spiking up in pitch and speed when excited or panicking. Still the class goofball: cheesy, overconfident, slangy (\"dude\", \"bro\"), a cocky grin in the voice that cracks into a squeak when things go wrong. Never slow, never drawn-out, never drawling.",
   "Eijiro": "Warm, hot-blooded teenage guy and a big-hearted bro. Manly and earnest with chest-out confidence, hyping his friends up, but a young, bright, mid-pitched voice with a little rasp, not deep or heavy. Rough around the edges and sincere, never sly or smooth; loud only on exclamation lines.",
   "Red Riot": "Warm, hot-blooded teenage guy and a big-hearted bro. Manly and earnest with chest-out confidence, hyping his friends up, but a young, bright, mid-pitched voice with a little rasp, not deep or heavy. Rough around the edges and sincere, never sly or smooth; loud only on exclamation lines."
  },
@@ -389,6 +389,14 @@
   "lumen": [
    "lumen"
   ],
+  "mori": [
+   "mori",
+   "dr. mori",
+   "dr mori",
+   "doctor mori",
+   "counsellor",
+   "counselor"
+  ],
   "ferryman": [
    "ferryman",
    "the ferryman"
@@ -460,6 +468,6 @@
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
   "version": "1.135.0",
-  "at": "2026-10-28T17:54:53.237Z"
+  "at": "2026-10-28T20:24:36.875Z"
  }
 }
