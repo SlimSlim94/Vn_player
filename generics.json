@@ -86,7 +86,13 @@
     "judge",
     "agent",
     "assistant",
-    "secretary"
+    "secretary",
+    "doctor",
+    "surgeon",
+    "physician",
+    "psychologist",
+    "counsellor",
+    "counselor"
    ],
    "look": "a businesswoman in her forties, sleek dark hair cut at the jaw, a cool appraising look, a tailored black pantsuit with a white blouse, a tablet under one arm"
   },

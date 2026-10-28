@@ -139,6 +139,7 @@ async function handle(req, res) {
         if (url.pathname === '/api/assets') return json(res, 200, assets());
         if (req.method === 'POST' && url.pathname === '/api/sprite-pool') {   // {name}: the generic sprite set for a speaker without one (assigned once, remembered)
             const b = await body(req); const name = String(b.name || '').trim(); if (!name) return json(res, 400, { error: 'name' });
+            try { const m = await engine.lastMessage(); if (m && !m.is_user) voices.learnSpeakers(m.mes); } catch { /* no message */ }   // gender / role from the narration first
             const big = assets().big; const a = spritePool.assign(name, big); if (!a) return json(res, 200, { key: null });
             assetsCache = null; return json(res, 200, { key: spritePool.npcKey(name), set: a.set, name: a.name, gender: a.gender, entry: { ...big[`gen_${a.set}`], dir: `gen_${a.set}` } });
         }

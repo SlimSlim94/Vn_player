@@ -67,7 +67,62 @@ export function voiceFor(name) {
 export function genderOf(name, { key = keyOfName(String(name || '').trim()), canon = '' } = {}) {
     const c = castData(); const raw = String(name || '').trim(); const l = raw.toLowerCase();
     const female = (key && (c.female || []).includes(key)) || (c.female || []).some((f) => l === f || l.split(/\s+/).includes(f) || String(canon || '').toLowerCase() === f) || FEMALE_WORDS.test(raw);
-    return female ? 'female' : 'male';
+    if (female) return 'female';
+    const h = hintsMap()[l]; if (!key && h?.gender) return h.gender;   // learned from the story's narration (learnSpeakers)
+    return 'male';
+}
+// Speaker hints learned from the story text (2026-10-28: "Dr. Hayami ... she insists" was voiced and drawn as a man because
+// only the name was checked). For every <say> speaker without a cast entry, the narration around their name is read for
+// pronouns (she/her vs he/him/his, in the sentence with the name and the next one) and a role (Dr./doctor, officer...).
+// Kept in speaker-hints.json; genderOf and the sprite pool read it.
+const HINTS_FILE = path.join(HERE, 'speaker-hints.json'); let hints = null;
+export function hintsMap() { if (!hints) { try { hints = JSON.parse(fs.readFileSync(HINTS_FILE, 'utf8')); } catch { hints = {}; } } return hints; }
+const ROLE_WORDS = ['doctor', 'nurse', 'officer', 'detective', 'paramedic', 'medic', 'reporter', 'student', 'commissioner', 'chairman', 'chairwoman', 'judge', 'lawyer', 'guard', 'thug', 'counsellor', 'counselor', 'principal', 'teacher', 'agent', 'commander', 'captain', 'surgeon', 'physician', 'clerk', 'driver', 'worker', 'technician', 'orderly'];
+export function learnSpeakers(mes) {
+    const text = String(mes || ''); const prose = text.replace(/<hud>[\s\S]*?<\/hud>/g, ' ').replace(/<peek>[\s\S]*?<\/peek>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    const narr = prose.replace(/["“][^"”]*["”]/g, ' ').replace(/\s+/g, ' ');   // pronouns come from narration only: dialogue is other people talking
+    const sentences = narr.split(/(?<!\b(?:Dr|Mr|Mrs|Ms|Prof|St|Sgt|Det|Lt|Capt)\.)(?<=[.!?…])\s+/);   // "Dr. Hayami" is not two sentences
+    const names = new Set([...text.matchAll(/<say who="([^"]+)"/g)].map((x) => x[1].trim()).filter(Boolean));
+    const m = hintsMap(); let changed = false;
+    const B = String.raw`\b`;
+    const PREP = /^(?:at|on|over|under|beside|across|against|into|onto|to|from|behind|around|through|with|off|in|by|near|along|down|up|of)$/i;
+    const others = [...names].map((n) => n.replace(/[^A-Za-z0-9 ]/g, '')).filter(Boolean);
+    const castVoices = Object.keys(castData().voices || {}).map((v) => v.toLowerCase());
+    const stamp = String(text.length) + ':' + text.slice(0, 60);
+    for (const name of names) {
+        const l = name.toLowerCase(); const esc = name.replace(/[^A-Za-z0-9 ]/g, '');
+        if (!esc || keyOfName(name) || castVoices.includes(l)) continue;   // the cast have their own voices and sets
+        const seen = m[l]?.seen || []; if (seen.includes(stamp)) continue;   // each reply counts once (prerender and the sprite pool both call this)
+        const re = new RegExp(String.raw`\b(?:Dr\.?\s+|Doctor\s+|Officer\s+|Detective\s+)?` + esc + B, 'i');
+        const stop = new RegExp(B + '(?:' + [...others.filter((o) => o !== esc), 'Sean', 'Boom', 'him'].join('|') + ')' + B, 'i');
+        let f = 0, mm = 0, role = m[l]?.role || null;
+        if (!role) { if (new RegExp(String.raw`\b(?:Dr\.?|Doctor)\s+` + esc + B, 'i').test(prose)) role = 'doctor'; }
+        sentences.forEach((s, i) => {
+            const at = s.search(re); if (at < 0) return;
+            // the rest of the sentence after the name, up to the next person ("him", another name): a subject pronoun counts 2,
+            // a possessive 1 unless it follows a preposition ("at his back" is the patient's back); the next sentence counts
+            // only when it opens on She/He
+            let win = s.slice(at); win = win.slice(win.search(new RegExp(esc, 'i')) + esc.length);
+            const cut = win.search(stop); if (cut >= 0) win = win.slice(0, cut);
+            const words = win.split(/[^A-Za-z']+/).filter(Boolean);
+            words.forEach((w, j) => {
+                const lw = w.toLowerCase(); const prep = PREP.test(words[j - 1] || '');
+                if (lw === 'she') f += 2; else if (lw === 'he') mm += 2;
+                else if (!prep && (lw === 'her' || lw === 'herself')) f += 1; else if (!prep && (lw === 'his' || lw === 'himself')) mm += 1;
+            });
+            const next = sentences[i + 1] || ''; if (/^She\b/.test(next)) f += 2; else if (/^He\b/.test(next)) mm += 2;
+            if (!role) { const w = ROLE_WORDS.find((r) => new RegExp(B + r + B, 'i').test(s)); if (w) role = w; }
+        });
+        // someone naming them by role in dialogue ("the nice doctor wants your shirt off, and she insists") counts 2
+        if (role) for (const x of prose.matchAll(new RegExp(B + role + String.raw`\b[^.!?]{0,80}?\b(she|he)\b`, 'gi'))) { if (/^she$/i.test(x[1])) f += 2; else mm += 2; }
+        if (!f && !mm && role === (m[l]?.role || null)) continue;
+        f += m[l]?.she || 0; mm += m[l]?.he || 0;   // running totals over the story, so one odd reply does not flip someone
+        const gender = f > mm ? 'female' : mm > f ? 'male' : m[l]?.gender || null;
+        m[l] = { name, gender, role, she: f, he: mm, seen: [...seen, stamp].slice(-40), at: new Date().toISOString() }; changed = true;
+        console.log(`[voices] hint: ${name} -> ${gender || '?'}${role ? ' / ' + role : ''} (she ${f}, he ${mm})`);
+    }
+    if (changed) { try { fs.writeFileSync(HINTS_FILE, JSON.stringify(m, null, 2)); } catch { /* ignore */ } }
+    return m;
 }
 export const keyOf = (who, text) => `${PROVIDER === 'fish' ? 'fish|' : ''}${who}|${plain(text)}`;   // Breeze keys are the old ones, so a rollback finds its cache
 const hash = (k) => crypto.createHash('sha1').update(k).digest('hex');
@@ -157,6 +212,7 @@ function prune() {   // the cache stays small: the oldest files go first
 }
 /** Pre-render a whole message (three lanes, like the phone did); resolves with { done, failed, total } when every line is tried. */
 export async function prerender(mes, { user = false, onProgress = null } = {}) {
+    if (!user) learnSpeakers(mes);   // before any line is voiced, so a walk-on's gender comes from the narration
     const { pages } = parse(mes, { user });
     const todo = pages.filter((p) => plain(p.text)); let i = 0, done = 0, failed = 0;
     const lane = async () => { while (i < todo.length) { const p = todo[i++]; try { await render(p); done++; } catch { failed++; } onProgress?.({ done, failed, total: todo.length }); } };
