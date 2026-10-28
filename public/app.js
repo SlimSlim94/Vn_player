@@ -1078,7 +1078,7 @@ function takeStep(dir, { gesture = false } = {}) {
 }
 $('#btn-take-prev').onclick = () => takeStep('left');
 $('#btn-take-next').onclick = () => takeStep('right');
-$('#btn-regen').onclick = () => confirmBar('Regenerate the last reply?', () => post('/api/regenerate'));
+$('#btn-regen').onclick = () => confirmBar('Write a new take of the last reply? The current one stays (swipe back to it).', () => post('/api/regenerate'));
 $('#btn-del').onclick = () => {
     const last = S.messages[S.messages.length - 1]; if (!last) return;
     confirmBar(last.is_user ? 'Delete your last line?' : `Delete the last reply (${last.name || 'the writer'})? Your line before it stays.`, async () => { await slash('/del 1'); setTimeout(() => refresh({ goto: 'last' }), 1200); });

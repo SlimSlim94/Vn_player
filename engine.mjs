@@ -113,8 +113,16 @@ export class Engine {
     }
 
     async regenerate() {
-        // ST's own /regenerate (the hidden #option_regenerate click was ignored); not awaited, the events report progress
-        return this.page.evaluate(() => { SillyTavern.getContext().executeSlashCommandsWithOptions('/regenerate await=false'); return 'ok'; });
+        // a regenerate is a NEW TAKE of the last reply (2026-10-28, user: the old take must stay reachable): ST's /regenerate
+        // deletes the reply and writes a fresh one in a group chat, so this jumps to the last take and swipes right, which
+        // makes ST write another take and keeps every earlier one
+        return this.page.evaluate(async () => {
+            const ctx = SillyTavern.getContext(); const i = ctx.chat.length - 1; const m = ctx.chat[i];
+            if (!m || m.is_user) { ctx.executeSlashCommandsWithOptions('/trigger await=false'); return 'no reply yet: writing one'; }
+            const n = Array.isArray(m.swipes) ? m.swipes.length : 1;
+            for (let k = 0; k < 40 && (m.swipe_id ?? 0) < n - 1; k++) { document.querySelector('.last_mes .swipe_right')?.click(); await new Promise((r) => setTimeout(r, 250)); }
+            const b = document.querySelector('.last_mes .swipe_right'); if (!b) return 'no swipe button'; b.click(); return 'new take';
+        });
     }
 
     /** Edit any message in place (all of ST's listeners hear it, and the chat is saved). */
