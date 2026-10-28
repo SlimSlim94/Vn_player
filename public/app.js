@@ -1145,7 +1145,7 @@ function openPhone() {
 }
 // Author's secrets (2026-10-28): the lorebook entry of Narrator-only truths, read and extended from the phone (/api/lore)
 function renderSecrets(content) {
-    const list = $('#secrets-list'); const parts = String(content || '').replace(/\r\n/g, '\n').split(/\n(?=• )/);
+    const list = $('#secrets-list'); const parts = String(content || '').replace(/\r\n/g, '\n').replace(/\n*\(Add your own[^\n]*\)\s*$/, '').split(/\n(?=• )/);   // the entry's "(Add your own the same way…)" footer is for the lorebook editor, not the list
     const rule = parts.shift() || ''; const items = parts.map((p) => p.trim()).filter((p) => p.startsWith('• ') && !p.startsWith('• ('));
     const block = (p) => {
         const [title, ...rest] = p.replace(/^• /, '').split('\n');
