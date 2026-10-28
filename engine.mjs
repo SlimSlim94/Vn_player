@@ -22,6 +22,10 @@ export class Engine {
         this.page = await context.newPage();
         this.page.on('pageerror', (e) => this.onEvent({ type: 'pageerror', text: String(e.message).slice(0, 300) }));
         this.page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) this.onEvent({ type: 'console', text: m.text().slice(0, 300) }); });
+        // the prompt ST sends: its size, so a context overflow is visible (chars/4 is a rough token count)
+        this.page.on('request', (r) => { try { if (r.method() === 'POST' && /\/api\/backends\/chat-completions\/generate/.test(r.url())) { const b = r.postData() || ''; let msgs = 0; try { msgs = (JSON.parse(b).messages || []).length; } catch { /* ignore */ } this.onEvent({ type: 'prompt', bytes: b.length, approxTokens: Math.round(b.length / 4), messages: msgs }); } } catch { /* ignore */ } });
+        // a failed generation only reaches the tab as "Got response status 500": keep the body, it names the cause (2026-10-28)
+        this.page.on('response', async (r) => { try { if (r.status() >= 400 && /\/api\/backends\/|\/api\/openai\//.test(r.url())) this.onEvent({ type: 'http', status: r.status(), url: r.url().replace(/^https?:\/\/[^/]+/, ''), text: (await r.text().catch(() => '')).slice(0, 600) }); } catch { /* ignore */ } });
         if (this.readonly) await this.page.route(SAVE_ROUTES, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
         await this.page.exposeFunction('vnpEvent', (ev) => this.onEvent(ev));
         await this.page.goto(this.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
