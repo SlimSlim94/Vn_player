@@ -9,6 +9,7 @@ import { Engine } from './engine.mjs';
 import * as voices from './voices.mjs';
 import * as spritePool from './sprite-pool.mjs';
 import * as push from './push.mjs';
+import * as castDev from './cast-dev.mjs';
 import { parse as parseText } from './public/parse.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -44,6 +45,7 @@ async function afterEvent(ev) {
     // ST re-renders the message before a deleted one (and fires RENDERED for it): only the last message's own event is a reply landing
     if (ev.id != null && Number(ev.id) !== m.i) return;
     if (ev.state === 'rendered') { const first = parseText(m.mes).pages.find((p) => p.text)?.text || ''; push.send('reply', { title: `${m.name} replied`, body: first.replace(/<[^>]+>/g, '').slice(0, 140), url: '/' }).catch(() => {}); }
+    if (ev.state === 'rendered') castDev.maybeAuto(engine, broadcast, m.i).catch((e) => console.warn('[cast]', e.message));   // a chapter break drafts development notes in the background
     const n = ++voiceJob; broadcast({ type: 'voices', state: 'started', i: m.i });
     const r = await voices.prerender(m.mes, { onProgress: (p) => { if (n === voiceJob) broadcast({ type: 'voices', state: 'progress', i: m.i, ...p }); } });
     if (n !== voiceJob) return;
@@ -141,6 +143,8 @@ async function handle(req, res) {
         if (req.method === 'POST' && url.pathname === '/api/guided') { const b = await body(req); return json(res, 200, { result: await engine.guided(b.kind, b.text, b.member) }); }
         if (req.method === 'POST' && url.pathname === '/api/slash') { const b = await body(req); return json(res, 200, { result: await engine.slash(b.cmd) }); }
         if (url.pathname === '/api/memory') { const b = req.method === 'POST' ? await body(req) : {}; return json(res, 200, await engine.memory(b.op || 'status', b.args || {})); }   // the memory stack: status, or {op:'prompt', args:{text}}
+        if (url.pathname === '/api/cast' && req.method === 'GET') return json(res, 200, await castDev.roster(engine, { fresh: url.searchParams.has('fresh') }));   // the Cast sheet: who has been around, base cards, development notes
+        if (req.method === 'POST' && url.pathname.startsWith('/api/cast/')) { const b = await body(req); try { return json(res, 200, await castDev.op(engine, url.pathname.slice('/api/cast/'.length), b, broadcast)); } catch (e) { return json(res, 400, { error: e.message }); } }
         if (url.pathname === '/api/lore') { const b = req.method === 'POST' ? await body(req) : {}; return json(res, 200, await engine.lore(b.op || 'list', b.args || {})); }   // lorebooks: list | get {book,uid} | append {book,uid,text,before} | secrets | secret {text} (the Author's Secrets entry)
         if (url.pathname === '/api/assets') return json(res, 200, assets());
         if (req.method === 'POST' && url.pathname === '/api/sprite-pool') {   // {name}: the generic sprite set for a speaker without one (assigned once, remembered)

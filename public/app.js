@@ -19,6 +19,7 @@ const S = {
 window.__vnp = S;
 
 import { esc, extractCues, inline, twWrap, plain, attr, words, titleCase, SONG, parse as parseText, parseUser, hudFields } from './parse.mjs';
+import * as sfx from './sfx.mjs';
 const parse = (mes, o = {}) => parseText(mes, { ...o, same: (x, y) => { const kx = keyOf(x), ky = keyOf(y); return kx || ky ? kx === ky : canon(x) === canon(y); } });
 function extractMinds(meta) {
     const out = []; const byWho = new Map();
@@ -389,6 +390,7 @@ function syncOverlayScene() {
 function renderWeather() {
     const w = [...(S.meta?.weather || [])].reverse().find((x) => x.at <= S.page); const fx = $('#fx');
     const cur = fx.querySelector('.weather'); const type = w && ['rain', 'storm', 'snow', 'fog'].includes(w.type) ? w.type : null;
+    sfx.weather(type);
     if (cur && cur.dataset.type === type) { syncOverlayScene(); return; }
     if (cur) cur.remove();
     if (type) { const d = document.createElement('div'); d.className = `weather ${type}`; d.dataset.type = type; fx.appendChild(d); }
@@ -454,8 +456,16 @@ function playFx(cue) {
 }
 function fxForPage() {
     const key = (t) => `${S.cur}:${S.messages[S.cur]?.swipe_id ?? 0}:${S.page}:${t}`;
-    for (const cue of (S.meta?.fx || []).filter((f) => f.at === S.page)) { if (S.played.has(key(cue.type))) continue; S.played.add(key(cue.type)); playFx(cue); }
+    for (const cue of (S.meta?.fx || []).filter((f) => f.at === S.page)) { if (S.played.has(key(cue.type))) continue; S.played.add(key(cue.type)); playFx(cue); sfx.fx(cue.type, cue.text); }
     if (analyzeBeat(S.page).delivery === 'shout' && !S.played.has(key('shout'))) { S.played.add(key('shout')); playFx({ type: 'speed_lines', color: 'rgba(255, 210, 63, .22)' }); }
+    // sound effects from the page's own marks (once per take, like the visual fx): the writer's vb-sfx onomatopoeia, a scene cut, a fight beat, texts on the phone
+    if (!S.played.has(key('sfx'))) {
+        S.played.add(key('sfx')); const pg = S.pages[S.page]; const fxHere = (S.meta?.fx || []).some((f) => f.at === S.page);
+        for (const w of sfx.wordsOn(pg?.text).slice(0, 2)) sfx.word(w);
+        if (S.page > 0 && (S.meta?.scenes || []).some((s) => s.at === S.page)) sfx.event('scene');
+        if (!fxHere && (S.meta?.fights || []).some((f) => f.at === S.page)) sfx.event('fight');
+        if (S.page === 0 && S.messages[S.cur]?.phone && !S.messages[S.cur]?.is_user) sfx.event('phone');
+    }
     renderWeather();
 }
 
@@ -538,7 +548,7 @@ function setMode(mode) {
     $('#frame').classList.toggle('dim', mode !== 'play');
     $('#btn-read').setAttribute('aria-pressed', String(mode === 'read'));
     $('#btn-resume').hidden = mode !== 'read';
-    if (mode !== 'play') { stopAudio(); clearTimeout(S.autoTimer); }
+    if (mode !== 'play') { stopAudio(); clearTimeout(S.autoTimer); sfx.weather(null); }
 }
 function show(i, page = 0, { push = true } = {}) {
     const m = S.messages[i]; if (!m) return;
@@ -970,6 +980,7 @@ function listen() {
                 if (ev.state === 'user' || ev.state === 'deleted') await refresh(ev.state === 'deleted' ? { goto: 'last' } : {});
                 break;
             case 'chat': if (ev.state === 'changed') refresh({ goto: 'last' }); break;
+            case 'cast': document.dispatchEvent(new CustomEvent('vnp:cast', { detail: ev })); break;   // the dock's Cast sheet: a development note was proposed or applied
             case 'voices': S.voicesProg = { i: ev.i, state: ev.state, done: ev.done || 0, failed: ev.failed || 0, total: ev.total || 0, at: Date.now() }; renderVoicesChip(); if (ev.state === 'progress' && S.mode === 'wait') status(`voices ${Math.max(readyCount(), ev.done)} / ${ev.total}`); if (ev.state === 'ready' && S.mode === 'wait') { prefetchAll(S.pages); onReady(); } break;
             default: break;
         }
@@ -1123,6 +1134,9 @@ $('#input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctr
 $('#opt-voice').onclick = () => { S.voice = !S.voice; $('#opt-voice').setAttribute('aria-pressed', String(S.voice)); $('#opt-voice svg use').setAttribute('href', S.voice ? '#i-voice' : '#i-mute'); if (!S.voice) stopAudio(); try { localStorage.setItem('vnp_voice', S.voice ? '1' : '0'); } catch { /* ignore */ } };
 $('#opt-mix').onclick = () => { S.mix = !S.mix; $('#opt-mix').setAttribute('aria-pressed', String(S.mix)); try { localStorage.setItem('vnp_mix', S.mix ? '1' : '0'); } catch { /* ignore */ } };
 $('#opt-camera').onclick = () => { S.camera = !S.camera; $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dataset.camera = S.camera ? 'on' : 'off'; try { localStorage.setItem('vnp_camera', S.camera ? '1' : '0'); } catch { /* ignore */ } };
+$('#opt-sfx').onclick = () => { sfx.set({ on: !sfx.state.on }); $('#opt-sfx').setAttribute('aria-pressed', String(sfx.state.on)); if (sfx.state.on) sfx.play('click'); };
+$('#opt-sfx-vol').oninput = (e) => { sfx.set({ vol: e.target.value }); };
+$('#opt-sfx-vol').onchange = () => { sfx.play('impact'); };
 $('#opt-rig').onclick = () => { const on = !(S.rig?.on); if (!S.rig) { try { S.rig = createRig($('#frame'), $('#cast')); } catch { S.rig = null; } if (!S.rig) { $('#menu-note').textContent = 'WebGL is not available on this device.'; return; } renderCast(); }
     S.rig.on = on; S.rig.canvas.hidden = !on; $('#frame').classList.toggle('rig', on); $('#opt-rig').setAttribute('aria-pressed', String(on)); try { localStorage.setItem('vnp_rig', on ? '1' : '0'); } catch { /* ignore */ } };
 // away from the phone: Web Push needs the https address and a granted permission; the prefs ride with the subscription
@@ -1293,6 +1307,7 @@ $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dat
 history.replaceState({ cur: -1, page: 0 }, '');
 try { S.rig = localStorage.getItem('vnp_rig') === '0' ? null : createRig($('#frame'), $('#cast')); } catch { S.rig = null; }
 try { S.ov = createOverlay($('#frame'), $('#cast'), { colorOf: (k) => ROSTER[k]?.[1], labelOf: (k) => ROSTER[k]?.[0] }); } catch { S.ov = null; }
+sfx.init({ context: mixContext }).then(() => { $('#opt-sfx').setAttribute('aria-pressed', String(sfx.state.on)); $('#opt-sfx-vol').value = String(sfx.state.vol); });
 if (S.rig) $('#frame').classList.add('rig'); $('#opt-rig').setAttribute('aria-pressed', String(!!S.rig));
 Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; for (const [l, v] of Object.entries(a.pool?.assigned || {})) poolRegister(`npc:${l}`, v.name, a.big[`npc:${l}`]); if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

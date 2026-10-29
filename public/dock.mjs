@@ -39,9 +39,10 @@ const TOOLS = [
     { id: 'inner', icon: '💭', label: 'Inner thoughts', sheet: '#sheet-inner', badge: () => (V().S.story?.inner || []).filter((n) => n.used == null).length },
     { id: 'clock', icon: '🕒', label: 'Story clock', sheet: '#sheet-clock' },
     { id: 'phone', icon: '📱', label: "Sean's phone", sheet: '#sheet-phone' },
+    { id: 'cast', icon: '🎴', label: 'Cast', sheet: '#sheet-cast', badge: () => D.castPending || 0 },
     { id: 'hud', icon: '🧠', label: 'HUD & memories', sheet: '#sheet-hud', badge: () => String(V().S.recall || '').split('\n').filter((l) => l.trim().length > 12).length },
 ];
-const D = { off: null, injN: 0, hideT: 0 };
+const D = { off: null, injN: 0, hideT: 0, castPending: 0 };
 function syncActiveDock(sheetId = '') {
     document.querySelectorAll('#dock .dock-btn').forEach((b) => {
         const t = TOOLS.find((x) => x.id === b.dataset.tool);
@@ -66,6 +67,7 @@ function buildDock() {
         if (t.id === 'inner') renderInner();
         if (t.id === 'clock') renderClock();
         if (t.id === 'injuries') renderInjuries();
+        if (t.id === 'cast') renderCast();
     });
     document.addEventListener('vnp:sheet', (e) => { syncActiveDock(e.detail || ''); });
     wake();
@@ -219,10 +221,69 @@ function buildInjuries() {
 }
 
 // ---- boot ----
+// ---- 🎴 Cast: base cards (never change) + development notes (what the story changed; drafted, then approved here) ----
+const CS = { data: null, q: '', open: null, busy: new Set() };
+async function loadCast(fresh = false) {
+    try { CS.data = await (await fetch('/api/cast' + (fresh ? '?fresh=1' : ''))).json(); } catch (e) { CS.data = { roster: [], error: e.message }; }
+    D.castPending = (CS.data.roster || []).filter((c) => c.dev?.proposed).length; badges(); return CS.data;
+}
+const csMatch = (c, q) => !q || [c.name, ...(c.aliases || [])].some((n) => String(n).toLowerCase().includes(q));
+function csStatus(c) { const d = c.dev || {}; if (d.proposed) return '<i class="dk-tag hot">proposal</i>'; if (d.live) return `<i class="dk-tag ok">note · #${d.liveMsg}</i>`; return '<i class="dk-tag">base only</i>'; }
+function renderCastList() {
+    const list = $('#cs-list'); const d = CS.data; if (!d) { list.innerHTML = '<p class="quiet">Reading the chat…</p>'; return; }
+    const q = CS.q.trim().toLowerCase(); const rows = (d.roster || []).filter((c) => csMatch(c, q)); const st = d.settings || {};
+    $('#cs-tools').innerHTML = `<button type="button" data-cs-inject aria-pressed="${!!st.inject}">${st.inject ? '✓' : '✕'} Notes reach the writer</button><button type="button" data-cs-auto aria-pressed="${!!st.auto}">${st.auto ? '✓' : '✕'} Draft at chapter breaks (every ${st.interval || 50})</button><button type="button" class="dk-danger" data-cs-reset>Reset all (new story)</button>`;
+    list.innerHTML = rows.length ? rows.map((c) => `<button type="button" class="cs-item" data-who="${esc(c.name)}" style="--dk-c:${dkColor(c.name)}">${dkAva(c.name)}<span class="cs-name"><b>${esc(c.name)}</b><small>${c.lines} line${c.lines === 1 ? '' : 's'}${c.last >= 0 ? ' · last #' + c.last : ''}${c.member ? ' · card' : ''}${(d.drafting || []).includes(c.name) ? ' · drafting…' : ''}</small></span>${csStatus(c)}</button>`).join('') : `<p class="dk-empty">${d.error ? esc(d.error) : 'Nobody matches.'}</p>`;
+}
+function renderCastDetail(name) {
+    const c = (CS.data?.roster || []).find((x) => x.name === name); const box = $('#cs-detail'); if (!c) { box.hidden = true; $('#cs-list').hidden = false; return; }
+    const d = c.dev || { versions: [] }; const live = d.versions.find((v) => v.id === d.live); const prop = d.versions.find((v) => v.id === d.proposed);
+    const hist = d.versions.filter((v) => v !== prop).slice().reverse(); const when = (v) => new Date(v.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const drafting = (CS.data.drafting || []).includes(name) || CS.busy.has(name);
+    box.innerHTML = `<div class="dk-tools cs-nav"><button type="button" data-cs-back>‹ All cast</button></div>
+      <div class="dk-card cs-who" style="--dk-c:${dkColor(name)}"><div class="dk-head">${dkAva(name)}<b>${esc(name)}</b><i class="dk-tag">${c.lines} lines</i>${c.member ? '<i class="dk-tag">group card</i>' : ''}</div>
+        ${c.aliases?.length > 1 ? `<p class="quiet">Also: ${esc(c.aliases.filter((n) => n !== name).join(', '))}</p>` : ''}
+        <details class="cs-base"><summary>Base card <small>· ${esc(c.base?.source || '')} · never changes</small></summary><pre>${esc(c.base?.text || '')}</pre></details></div>
+      <h3>Development</h3>
+      <p class="quiet">Only what the story has changed since the base card. The writer drafts it at chapter breaks or when you ask; nothing reaches the writer until you approve it here.</p>
+      ${prop ? `<div class="dk-card cs-prop" style="--dk-c:#fbbf24"><div class="dk-head"><b>Proposed</b><i class="dk-tag hot">from #${prop.from}–#${prop.to}</i><small>${when(prop)}</small></div><textarea id="cs-prop-text" rows="9" aria-label="Proposed note">${esc(prop.text)}</textarea><div class="dk-tools"><button type="button" data-cs-apply="${prop.id}">✓ Approve${live ? ' (replaces the live note)' : ''}</button><button type="button" class="dk-danger" data-cs-reject="${prop.id}">✕ Reject</button></div></div>` : ''}
+      <div class="dk-card"><div class="dk-head"><b>Live note</b>${live ? `<i class="dk-tag ok">as of #${live.msg}</i><small>${when(live)}${live.source === 'edit' ? ' · edited' : ''}</small>` : '<i class="dk-tag">none</i>'}</div>${live ? `<p class="cs-note">${esc(live.text)}</p><div class="dk-tools"><button type="button" data-cs-revert="">Hide from the writer</button></div>` : '<p class="quiet">The writer sees the base card only.</p>'}</div>
+      <div class="dk-tools"><button type="button" data-cs-draft ${drafting ? 'disabled' : ''}>${drafting ? '✎ Drafting… (the writer’s model is at work)' : '✎ Draft an update now'}</button></div>
+      ${hist.length ? '<h3>History</h3>' + hist.map((v) => `<div class="dk-card cs-ver"><div class="dk-head"><b>#${v.msg}</b><i class="dk-tag${v.status === 'live' ? ' ok' : ''}">${esc(v.status)}</i><small>${when(v)}</small>${v.status !== 'live' ? `<button type="button" class="cs-use" data-cs-revert="${v.id}" aria-label="Use this version" title="Use this version">↶</button>` : ''}</div><p class="cs-note">${esc(v.text)}</p></div>`).join('') : ''}`;
+    $('#cs-list').hidden = true; $('#cs-tools').hidden = true; $('#cs-search').hidden = true; box.hidden = false;
+}
+async function renderCast() {
+    CS.open = null; $('#cs-detail').hidden = true; $('#cs-list').hidden = false; $('#cs-tools').hidden = false; $('#cs-search').hidden = false;
+    renderCastList(); await loadCast(); if ($('#sheet-cast').hidden) return; if (CS.open) renderCastDetail(CS.open); else renderCastList();
+}
+function buildCast() {
+    document.body.insertAdjacentHTML('beforeend', `<section id="sheet-cast" class="sheet" hidden aria-label="Cast"><div class="head"><b>Cast</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+      <input id="cs-search" type="search" placeholder="Find someone…" aria-label="Find a character" autocomplete="off">
+      <div id="cs-tools" class="dk-tools"></div><div id="cs-list"></div><div id="cs-detail" hidden></div></section>`);
+    $('#cs-search').addEventListener('input', (e) => { CS.q = e.target.value; renderCastList(); });
+    const post = async (op, b) => { const r = await (await fetch('/api/cast/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) })).json(); if (r.error) throw new Error(r.error); return r; };
+    $('#sheet-cast').addEventListener('click', async (e) => {
+        const item = e.target.closest('.cs-item'); if (item) { CS.open = item.dataset.who; renderCastDetail(CS.open); return; }
+        if (e.target.closest('[data-cs-back]')) { renderCast(); return; }
+        const who = CS.open; const btn = e.target.closest('button'); if (!btn) return;
+        try {
+            if (btn.hasAttribute('data-cs-inject')) { await post('settings', { inject: btn.getAttribute('aria-pressed') !== 'true' }); await loadCast(true); renderCastList(); return; }
+            if (btn.hasAttribute('data-cs-auto')) { await post('settings', { auto: btn.getAttribute('aria-pressed') !== 'true' }); await loadCast(true); renderCastList(); return; }
+            if (btn.hasAttribute('data-cs-reset')) { if (!confirm('Switch every development note off and start the chapter clock over? The history and the base cards stay.')) return; await post('reset'); await loadCast(true); renderCastList(); return; }
+            if (btn.hasAttribute('data-cs-draft') && who) { CS.busy.add(who); renderCastDetail(who); V().status(`drafting ${who}…`); try { await post('draft', { who }); } finally { CS.busy.delete(who); } V().status(''); await loadCast(true); renderCastDetail(who); return; }
+            if (btn.hasAttribute('data-cs-apply') && who) { await post('apply', { who, id: Number(btn.dataset.csApply), text: $('#cs-prop-text')?.value }); await loadCast(true); renderCastDetail(who); V().status('note approved'); setTimeout(() => V().status(''), 1800); return; }
+            if (btn.hasAttribute('data-cs-reject') && who) { await post('reject', { who, id: Number(btn.dataset.csReject) }); await loadCast(true); renderCastDetail(who); return; }
+            if (btn.hasAttribute('data-cs-revert') && who) { const id = btn.dataset.csRevert; await post('revert', { who, id: id === '' ? null : Number(id) }); await loadCast(true); renderCastDetail(who); return; }
+        } catch (err) { V().status('cast: ' + err.message); setTimeout(() => V().status(''), 4000); if (who) { CS.busy.delete(who); renderCastDetail(who); } }
+    });
+    document.addEventListener('vnp:cast', async () => { await loadCast(true); if ($('#sheet-cast').hidden) return; if (CS.open) renderCastDetail(CS.open); else renderCastList(); });
+    loadCast().catch(() => {});
+}
+
 function boot() {
     if (!window.vnp || !$('#frame')) { setTimeout(boot, 200); return; }
-    buildOffscreen(); buildChronicle(); buildInner(); buildClock(); buildInjuries(); buildDock();
-    document.querySelectorAll('#sheet-offscreen [data-close], #sheet-chronicle [data-close], #sheet-inner [data-close], #sheet-clock [data-close], #sheet-injuries [data-close]').forEach((b) => { b.onclick = () => { V().closeSheets(); syncActiveDock(''); }; });
+    buildOffscreen(); buildChronicle(); buildInner(); buildClock(); buildInjuries(); buildCast(); buildDock();
+    document.querySelectorAll('#sheet-offscreen [data-close], #sheet-chronicle [data-close], #sheet-inner [data-close], #sheet-clock [data-close], #sheet-injuries [data-close], #sheet-cast [data-close]').forEach((b) => { b.onclick = () => { V().closeSheets(); syncActiveDock(''); }; });
     $('#frame').addEventListener('pointerdown', wake, { passive: true });
     document.addEventListener('vnp:bar', () => { badges(); });
     pollOff(); setInterval(pollOff, 45000);

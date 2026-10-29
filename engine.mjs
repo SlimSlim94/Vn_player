@@ -295,6 +295,20 @@ export class Engine {
             const data = await ctx.loadWorldInfo(book); if (!data?.entries) return { error: `could not load "${book}"` };
             const brief = (e) => ({ book, uid: e.uid, comment: e.comment, constant: !!e.constant, disable: !!e.disable, keys: e.key || [], length: String(e.content || '').length });
             if (op === 'list') return { result: { book, entries: Object.values(data.entries).map(brief) } };
+            // 'upsert': the entry titled a.comment (created from a.template's shape, else any keyed entry) gets a.keys / a.content / a.disable (2026-10-29: the Cast sheet's development notes)
+            if (op === 'upsert') {
+                const comment = String(a.comment || '').trim(); if (!comment) return { error: 'comment' };
+                let e = Object.values(data.entries).find((x) => String(x.comment || '').trim() === comment);
+                if (!e) {
+                    const tpl = data.entries[String(a.template ?? '')] || Object.values(data.entries).find((x) => !x.constant && (x.key || []).length) || Object.values(data.entries)[0] || {};
+                    const uid = Math.max(-1, ...Object.values(data.entries).map((x) => Number(x.uid) || 0)) + 1;
+                    e = { ...tpl, uid, displayIndex: uid, comment, constant: false, selective: true, vectorized: false, group: '', sticky: 0, cooldown: 0, delay: 0, keysecondary: [] };
+                    data.entries[String(uid)] = e;
+                }
+                if (Array.isArray(a.keys)) e.key = a.keys.map(String); if (a.content != null) e.content = String(a.content); if (a.disable != null) e.disable = !!a.disable; if (a.order != null) e.order = Number(a.order);
+                await ctx.saveWorldInfo(book, data, true);
+                return { result: 'saved', ...brief(e) };
+            }
             const e = data.entries[String(a.uid)]; if (!e) return { error: `no entry ${a.uid} in "${book}"` };
             if (op === 'get') return { result: { ...brief(e), content: e.content } };
             if (op === 'append') {
@@ -307,6 +321,28 @@ export class Engine {
             }
             return { error: `no op ${op}` };
         }, [String(op), args || {}]);
+    }
+
+    /** Is ST writing right now (the stop button is up)? Cheap: no chat copy. */
+    async busy() { return this.page.evaluate(() => { const b = document.querySelector('#mes_stop'); return !!b && window.$(b).is(':visible'); }); }
+
+    /** The group members' character cards (description / personality / scenario), for the Cast sheet's base cards. */
+    async cards() {
+        return this.page.evaluate(() => {
+            const ctx = SillyTavern.getContext(); const g = (ctx.groups || []).find((x) => String(x.id) === String(ctx.groupId));
+            const chars = g ? g.members.map((av) => (ctx.characters || []).find((c) => c.avatar === av)).filter(Boolean) : [ctx.characters?.[ctx.characterId]].filter(Boolean);
+            return chars.map((c) => ({ name: c.name, description: c.description || '', personality: c.personality || '', scenario: c.scenario || '', book: c?.data?.extensions?.world || null }));
+        });
+    }
+
+    /** One raw generation on the current connection (no chat change): a system prompt and a user prompt in, text out.
+     *  Used by the Cast sheet to draft development notes; the caller checks busy() first so it never overlaps a reply. */
+    async generate({ system = '', prompt = '', length = 12000 } = {}) {
+        return this.page.evaluate(async ([system, prompt, length]) => {
+            const ctx = SillyTavern.getContext();
+            try { const text = await ctx.generateRaw({ prompt, systemPrompt: system, responseLength: length, trimNames: false }); return { result: String(text || '') }; }
+            catch (e) { return { error: String(e?.message || e) }; }
+        }, [String(system), String(prompt), Number(length) || 12000]);
     }
 
     async close() { try { await this.browser?.close(); } catch { /* ignore */ } }

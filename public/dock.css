@@ -546,3 +546,19 @@ h3 .dk-clear {
 /* Wardrobe (Injuries & outfits): the outfit pick per character */
 .dk-wear select { display: block; width: 100%; height: 42px; margin-top: 8px; padding: 0 38px 0 12px; border-radius: 12px; border: 1px solid var(--seam); background: rgba(10, 14, 23, .85) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27%3E%3Cpath d=%27M1 1l5 5 5-5%27 fill=%27none%27 stroke=%27%237fb7ff%27 stroke-width=%271.8%27/%3E%3C/svg%3E") no-repeat right 14px center; color: var(--fg); font: 600 14.5px/1 var(--sans, inherit); appearance: none; -webkit-appearance: none; }
 .dk-wear select:focus { outline: none; border-color: rgba(127, 183, 255, .55); }
+
+/* ---- 🎴 Cast (2026-10-29): find someone, open their card ---- */
+#cs-search { width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--seam); background: rgba(7, 10, 18, 0.7); color: var(--fg); font: 15px var(--sans); outline: none; }
+#cs-search:focus { border-color: var(--accent); }
+.cs-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin: 6px 0; padding: 9px 12px; border-radius: 13px; border: 1px solid var(--seam); border-left: 3px solid var(--dk-c, var(--accent)); background: linear-gradient(145deg, rgba(15, 21, 34, 0.78), rgba(10, 14, 23, 0.88)); color: var(--fg); font: inherit; cursor: pointer; }
+.cs-item:active { transform: scale(0.99); }
+.cs-item .cs-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cs-item .cs-name b { font-family: var(--caps); font-size: 15px; letter-spacing: 0.1em; text-transform: uppercase; }
+.cs-item .cs-name small { color: var(--mute); font-size: 12px; }
+.cs-base summary { cursor: pointer; color: var(--fg); font-weight: 600; margin-top: 4px; }
+.cs-base summary small { color: var(--mute); font-weight: 400; }
+.cs-base pre { white-space: pre-wrap; font: 13.5px/1.5 var(--sans); color: var(--fg2); margin: 8px 0 0; max-height: 40vh; overflow: auto; }
+.cs-note { white-space: pre-wrap; color: var(--fg); font-size: 14.5px; line-height: 1.5; }
+.cs-prop textarea { width: 100%; box-sizing: border-box; min-height: 180px; margin: 6px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--seam); background: rgba(7, 10, 18, 0.7); color: var(--fg); font: 14.5px/1.5 var(--sans); resize: vertical; }
+.cs-ver .cs-use { margin-left: auto; width: 32px !important; height: 28px !important; border-radius: 8px !important; padding: 0 !important; }
+.cs-nav { margin-bottom: 4px; }

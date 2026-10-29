@@ -2223,3 +2223,6 @@ button.wide:hover {
 /* voices n / m on the scrub row */
 #voices-pct { height: 22px; padding: 0 9px; margin-right: 8px; border-radius: 11px; font: 600 11px/1 var(--caps); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); background: rgba(127, 183, 255, .1); border: 1px solid rgba(127, 183, 255, .3); }
 #voices-pct.stalled { color: #fbbf24; border-color: rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .1); }
+
+/* the menu's effects volume (2026-10-29) */
+.sheet input[type=range] { width: 150px; accent-color: var(--accent); }

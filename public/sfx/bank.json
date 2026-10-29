@@ -1,0 +1,363 @@
+{
+ "_": "Triggers are what the writer already writes: <fx type>, onomatopoeia in <span class=\"vb-sfx\"> (or an fx text), <weather>, <scene>, <phone>, <fight>. Words are matched after stripping non-letters, uppercasing and collapsing repeats (KRAAAK -> KRAK); unknown words are silent. Replace any .wav with a better clip of the same name.",
+ "clips": {
+  "impact": {
+   "file": "impact.wav",
+   "gain": 0.9,
+   "loop": false
+  },
+  "thud": {
+   "file": "thud.wav",
+   "gain": 0.9,
+   "loop": false
+  },
+  "crack": {
+   "file": "crack.wav",
+   "gain": 0.8,
+   "loop": false
+  },
+  "boom": {
+   "file": "boom.wav",
+   "gain": 1.0,
+   "loop": false
+  },
+  "whoosh": {
+   "file": "whoosh.wav",
+   "gain": 0.7,
+   "loop": false
+  },
+  "swish": {
+   "file": "swish.wav",
+   "gain": 0.6,
+   "loop": false
+  },
+  "transition": {
+   "file": "transition.wav",
+   "gain": 0.45,
+   "loop": false
+  },
+  "electric": {
+   "file": "electric.wav",
+   "gain": 0.75,
+   "loop": false
+  },
+  "shock": {
+   "file": "shock.wav",
+   "gain": 0.7,
+   "loop": false
+  },
+  "sparkle": {
+   "file": "sparkle.wav",
+   "gain": 0.55,
+   "loop": false
+  },
+  "fire": {
+   "file": "fire.wav",
+   "gain": 0.6,
+   "loop": false
+  },
+  "heartbeat": {
+   "file": "heartbeat.wav",
+   "gain": 0.9,
+   "loop": false
+  },
+  "boing": {
+   "file": "boing.wav",
+   "gain": 0.55,
+   "loop": false
+  },
+  "pop": {
+   "file": "pop.wav",
+   "gain": 0.5,
+   "loop": false
+  },
+  "drip": {
+   "file": "drip.wav",
+   "gain": 0.5,
+   "loop": false
+  },
+  "gloom": {
+   "file": "gloom.wav",
+   "gain": 0.45,
+   "loop": false
+  },
+  "blade": {
+   "file": "blade.wav",
+   "gain": 0.55,
+   "loop": false
+  },
+  "click": {
+   "file": "click.wav",
+   "gain": 0.5,
+   "loop": false
+  },
+  "ding": {
+   "file": "ding.wav",
+   "gain": 0.5,
+   "loop": false
+  },
+  "chime": {
+   "file": "chime.wav",
+   "gain": 0.5,
+   "loop": false
+  },
+  "buzz": {
+   "file": "buzz.wav",
+   "gain": 0.55,
+   "loop": false
+  },
+  "thwack": {
+   "file": "thwack.wav",
+   "gain": 0.8,
+   "loop": false
+  },
+  "rumble": {
+   "file": "rumble.wav",
+   "gain": 0.7,
+   "loop": false
+  },
+  "scratch": {
+   "file": "scratch.wav",
+   "gain": 0.6,
+   "loop": false
+  },
+  "glitch": {
+   "file": "glitch.wav",
+   "gain": 0.5,
+   "loop": false
+  },
+  "powerup": {
+   "file": "powerup.wav",
+   "gain": 0.6,
+   "loop": false
+  },
+  "rain": {
+   "file": "rain.wav",
+   "gain": 0.35,
+   "loop": true
+  },
+  "storm": {
+   "file": "storm.wav",
+   "gain": 0.4,
+   "loop": true
+  },
+  "wind": {
+   "file": "wind.wav",
+   "gain": 0.25,
+   "loop": true
+  }
+ },
+ "fx": {
+  "impact": "impact",
+  "shock": "shock",
+  "speed_lines": "swish",
+  "anger": "thwack",
+  "fire": "fire",
+  "lightning": "electric",
+  "heart_eyes": "heartbeat",
+  "blush": "pop",
+  "tears": "drip",
+  "gloom": "gloom",
+  "sparkle": "sparkle",
+  "sweat_drop": "drip",
+  "dizzy": "boing",
+  "deadpan": "click",
+  "explosion": "boom",
+  "quake": "rumble",
+  "menacing": "rumble",
+  "record_scratch": "scratch",
+  "glitch": "glitch",
+  "awakening": "powerup",
+  "charge": "electric",
+  "thunder": "boom"
+ },
+ "words": {
+  "crack": [
+   "KRAK",
+   "CRACK",
+   "CRK",
+   "KRK",
+   "SNAP",
+   "CRUNCH",
+   "KRACK",
+   "CRACKLE",
+   "KRNCH",
+   "KRUNCH",
+   "KRIK",
+   "KRSH",
+   "KRCH",
+   "KRIKK"
+  ],
+  "boom": [
+   "BOOM",
+   "BAM",
+   "KABOOM",
+   "DOOM",
+   "BLAM",
+   "DOON",
+   "BOOOM",
+   "KABLAM",
+   "BWOOM",
+   "DON",
+   "BOM",
+   "DOM",
+   "KABOM",
+   "KRABOM",
+   "KRATHOM",
+   "BWAM",
+   "GABOOM",
+   "DOGOON",
+   "VWOM"
+  ],
+  "whoosh": [
+   "WHOOSH",
+   "FWOOSH",
+   "SWOOSH",
+   "SHOOM",
+   "VWOOSH",
+   "WOOSH",
+   "FWOOM"
+  ],
+  "swish": [
+   "SWISH",
+   "WHIP",
+   "FWIP",
+   "SHF",
+   "FWSH",
+   "SWSH",
+   "SHP"
+  ],
+  "impact": [
+   "THUD",
+   "WHAM",
+   "SLAM",
+   "THUMP",
+   "WHUMP",
+   "CRASH",
+   "SMASH",
+   "BANG",
+   "WHACK",
+   "THWACK",
+   "DOKAN",
+   "GOON",
+   "PAK",
+   "KLAK",
+   "KLUNK",
+   "THUNK",
+   "WHUNK",
+   "DONK",
+   "GONK",
+   "BONK",
+   "DOGO"
+  ],
+  "thud": [
+   "THD",
+   "DUD",
+   "WHUD",
+   "THOOM"
+  ],
+  "electric": [
+   "BZZT",
+   "ZAP",
+   "KRZZT",
+   "ZZT",
+   "BZZ",
+   "ZZZ",
+   "ZRAK",
+   "KZZT",
+   "BZAP",
+   "BIRI",
+   "ZRRT",
+   "KRZT"
+  ],
+  "blade": [
+   "SHNK",
+   "SHING",
+   "SHINK",
+   "SLASH",
+   "SHK",
+   "CLANG",
+   "KLANG",
+   "SHRING",
+   "KLINK",
+   "SHIN"
+  ],
+  "click": [
+   "CLICK",
+   "CLACK",
+   "TAP",
+   "TOK",
+   "KLIK",
+   "TIK",
+   "CLK",
+   "CHK",
+   "TCHK",
+   "TK",
+   "TST",
+   "SKRT",
+   "TCK",
+   "CHIK",
+   "KCHK",
+   "TUK"
+  ],
+  "ding": [
+   "DING",
+   "CHIME",
+   "TING",
+   "PING",
+   "DIN"
+  ],
+  "buzz": [
+   "BUZZ",
+   "BRRT",
+   "VRRR",
+   "BZT",
+   "BRR",
+   "VRR"
+  ],
+  "drip": [
+   "DRIP",
+   "PLIP",
+   "PLINK",
+   "DROP"
+  ],
+  "boing": [
+   "BOING",
+   "BOINK",
+   "SPROING",
+   "BOYOING"
+  ],
+  "pop": [
+   "PFFT",
+   "POP",
+   "POK",
+   "PUFF",
+   "POMF"
+  ],
+  "rumble": [
+   "RUMBLE",
+   "GRRR",
+   "GOGOGO",
+   "GOGO",
+   "RMBL"
+  ],
+  "fire": [
+   "FWOOM",
+   "WHOOMPH",
+   "FWOOSHH",
+   "BWOOSH"
+  ]
+ },
+ "weather": {
+  "rain": "rain",
+  "storm": "storm",
+  "snow": "wind",
+  "fog": "wind"
+ },
+ "events": {
+  "scene": "transition",
+  "phone": "buzz",
+  "fight": "impact",
+  "milestone": "chime"
+ }
+}
