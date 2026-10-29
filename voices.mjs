@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { parse, plain, words } from './public/parse.mjs';
+import { parse, plain, words, extractCues } from './public/parse.mjs';
 import * as fish from './fish.mjs';
 import * as sing from './sing.mjs';
 
@@ -124,6 +124,14 @@ export function learnSpeakers(mes) {
     if (changed) { try { fs.writeFileSync(HINTS_FILE, JSON.stringify(m, null, 2)); } catch { /* ignore */ } }
     return m;
 }
+// The line's delivery for Breeze (2026-10-28): the writer's [tone: ...] note, else its one-word cues read as a note ([hot] is
+// "loud, heated"); vocal events ([laugh], [sigh]) stay out of it. Without a cue the character's standing direction plays alone.
+const CUE_WORDS = { hot: 'loud, heated, intense', soft: 'quiet, soft and close', loud: 'loud', quiet: 'quiet', whisper: 'whispered', tender: 'tender', angry: 'angry', sad: 'sad', gentle: 'gentle', broken: 'voice breaking', furious: 'furious', excited: 'excited', fired: 'fired up', shush: 'hushed' };
+export function toneOf(text) {
+    const note = (String(text).match(/\[\s*tone\s*:\s*([^\]]{1,80})\]/i) || [])[1];
+    if (note) return note.trim();
+    return [...new Set(extractCues(text).map((c) => CUE_WORDS[c]).filter(Boolean))].join(', ');
+}
 export const keyOf = (who, text) => `${PROVIDER === 'fish' ? 'fish|' : ''}${who}|${plain(text)}`;   // Breeze keys are the old ones, so a rollback finds its cache
 const hash = (k) => crypto.createHash('sha1').update(k).digest('hex');
 function cachedFile(key) { const h = hash(key); for (const ext of ['wav', 'mp3', 'ogg', 'bin']) { const f = path.join(DIR, `${h}.${ext}`); if (fs.existsSync(f)) { try { const t = new Date(); fs.utimesSync(f, t, t); } catch { /* ignore */ } return f; } } return null; }
@@ -195,8 +203,8 @@ function renderWhole(page, key) {
         }
         let r = null;
         {
-            const tone = (String(page.text).match(/\[\s*tone\s*:\s*([^\]]{1,80})\]/i) || [])[1];
-            r = await fetch(`${BREEZE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: v.ref, instruction: tone ? `${v.instruction} This line: ${tone}.` : v.instruction, language: 'en', output_format: 'wav' }), signal: AbortSignal.timeout(180000) });
+            const tone = toneOf(page.text);
+            r = await fetch(`${BREEZE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: v.ref, instruction: tone ? `${v.instruction} This line, whatever the usual manner: ${tone}.` : v.instruction, language: 'en', output_format: 'wav' }), signal: AbortSignal.timeout(180000) });
             if (!r.ok) throw new Error('tts ' + r.status);
         }
         const buf = Buffer.from(await r.arrayBuffer()); const f = path.join(DIR, `${hash(key)}.${extOf(r.headers.get('content-type') || '')}`);
