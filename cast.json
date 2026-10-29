@@ -118,6 +118,12 @@
   "lady yaoyorozu": "Mrs. Yaoyorozu",
   "momo's mother": "Mrs. Yaoyorozu",
   "momo's father": "Mr. Yaoyorozu",
+  "reika": "Mrs. Yaoyorozu",
+  "reika yaoyorozu": "Mrs. Yaoyorozu",
+  "mrs. reika yaoyorozu": "Mrs. Yaoyorozu",
+  "takehiko": "Mr. Yaoyorozu",
+  "takehiko yaoyorozu": "Mr. Yaoyorozu",
+  "mr. takehiko yaoyorozu": "Mr. Yaoyorozu",
   "general hatake": "Hatake",
   "naomasa": "Tsukauchi",
   "detective tsukauchi": "Tsukauchi",
@@ -482,6 +488,6 @@
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
   "version": "1.135.0",
-  "at": "2026-10-29T15:11:07.679Z"
+  "at": "2026-10-29T15:29:03.937Z"
  }
 }
