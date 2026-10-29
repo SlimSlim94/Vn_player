@@ -20,11 +20,18 @@ const READONLY = process.env.READONLY === '1';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 
 const clients = new Set();           // SSE connections
-const recent = [];                   // last events, replayed to a client that connects mid-reply
+// a ping every 15 s (2026-10-29): Opus at xhigh can think for minutes without a token, and a silent connection is dropped
+// by the phone or Tailscale without the page noticing; the player reconnects when pings stop arriving
+setInterval(() => { const line = 'data: {"type":"ping"}\n\n'; for (const res of clients) { try { res.write(line); } catch { clients.delete(res); } } }, 15000).unref();
+// a client that connects mid-reply gets the reply so far: the 'started' line and the latest stream text. Nothing else is
+// replayed (2026-10-29): replaying finished events made a reconnecting phone re-live a reply it had already shown.
+let live = null;                     // { started, stream } while the writer works
 function broadcast(ev) {
     const line = `data: ${JSON.stringify({ t: Date.now(), ...ev })}\n\n`;
     if (ev.type !== 'stream') console.log('[engine]', JSON.stringify(ev).slice(0, 160));
-    recent.push(line); if (recent.length > 50) recent.shift();
+    if (ev.type === 'generation' && ev.state === 'started') live = { started: line, stream: null };
+    else if (ev.type === 'stream' && live) live.stream = line;
+    else if (ev.type === 'generation' && (ev.state === 'ended' || ev.state === 'stopped')) live = null;
     for (const res of clients) { try { res.write(line); } catch { clients.delete(res); } }
     afterEvent(ev).catch((e) => console.warn('[background]', e.message));
 }
@@ -112,8 +119,8 @@ async function handle(req, res) {
     try {
         if (url.pathname === '/api/events') {
             res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' });
-            res.write(`data: ${JSON.stringify({ type: 'hello', ready: engine.ready, readonly: READONLY })}\n\n`);
-            for (const line of recent) res.write(line);
+            res.write(`data: ${JSON.stringify({ type: 'hello', ready: engine.ready, readonly: READONLY, writing: !!live })}\n\n`);
+            if (live) { res.write(live.started); if (live.stream) res.write(live.stream); }
             clients.add(res); req.on('close', () => clients.delete(res));
             return;
         }

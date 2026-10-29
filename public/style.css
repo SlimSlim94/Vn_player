@@ -49,6 +49,7 @@ body {
   grid-template-rows: auto 1fr auto;
   grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
+  height: var(--app-h, 100dvh);   /* app.js fits this to the window (the phone keyboard could leave the input row below the screen) */
   width: 100%;
   overflow: hidden;
   touch-action: manipulation;

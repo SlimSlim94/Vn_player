@@ -539,7 +539,10 @@ function setMode(mode) {
 }
 function show(i, page = 0, { push = true } = {}) {
     const m = S.messages[i]; if (!m) return;
-    const changed = i !== S.cur;
+    // a new take (or an edit) lands in the same slot: a different reply for the bar, HUD and ticks (2026-10-29: the counter
+    // stayed on "Take 1" after a regenerate until the app was reopened)
+    const shownKey = `${i}:${m.swipe_id ?? 0}:${m.swipes ?? 1}:${String(m.mes || '').length}`;
+    const changed = i !== S.cur || shownKey !== S.shownKey; S.shownKey = shownKey;
     if (changed || S.stageHistKey !== `${i}:${m.swipe_id ?? 0}`) { S.stageHist = {}; S.stageHistKey = `${i}:${m.swipe_id ?? 0}`; }
     if (changed) { S.mindWho = null; S.seedStage = seedStage(i); S.lastStage = null; }
     S.cur = i; const { pages, meta } = parse(m.mes, { user: m.is_user }); S.pages = pages; S.meta = meta;
@@ -916,16 +919,39 @@ async function refresh({ goto = null, page = 0, push = false } = {}) {
     renderProfiles(); renderCastControls();
     if (!$('#sheet-log').hidden) renderLog();
 }
+// The live connection (2026-10-29). A phone put away while the writer thinks loses it without an error, so the reply
+// never arrived until the app was reopened. The server pings every 15 s; no event for 40 s (or the app coming back after
+// 20 s away) opens a fresh connection, and every hello after the first catches up from /api/state instead of the event
+// history: a reply that landed while away is shown like one that just arrived, otherwise the reading place is kept.
+let es = null, lastEv = 0, helloSeen = false;
+const lastKey = (msgs) => { const m = msgs?.[msgs.length - 1]; return m ? `${msgs.length}:${m.swipe_id ?? 0}:${m.swipes ?? 1}:${String(m.mes || '').length}` : ''; };
+async function catchUp(ev) {
+    if (!helloSeen) { helloSeen = true; return refresh({ goto: 'last' }); }
+    if (ev.writing) return;   // the server follows the hello with the reply so far
+    const before = lastKey(S.messages), was = S.generating || S.mode === 'stream';
+    const s = await (await fetch('/api/state')).json().catch(() => null); if (!s?.messages) return;
+    const landed = lastKey(s.messages) !== before;
+    if (was || (landed && !s.messages[s.messages.length - 1]?.is_user)) {
+        S.generating = false; setBusy(false); status('');
+        await refresh({ goto: 'last', push: true });
+        handoffDone = false; setMode('wait'); renderScript(); prefetchAll(S.pages); onReady();
+    } else await refresh(landed ? { goto: 'last' } : {});
+}
+function reconnect() { try { es?.close(); } catch { /* gone */ } listen(); }
+setInterval(() => { if (document.visibilityState === 'visible' && lastEv && Date.now() - lastEv > 40000) reconnect(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastEv > 20000) reconnect(); });
 function listen() {
-    const es = new EventSource('/api/events');
+    es = new EventSource('/api/events'); lastEv = Date.now();
     es.onmessage = async (e) => {
+        lastEv = Date.now();
         const ev = JSON.parse(e.data);
         switch (ev.type) {
-            case 'hello': if (ev.ready) refresh({ goto: 'last' }); else status('engine starting'); break;
+            case 'ping': break;
+            case 'hello': if (ev.ready) { status(''); catchUp(ev); } else status('engine starting'); break;
             case 'engine': if (ev.state === 'ready') { status(''); refresh({ goto: 'last' }); } else if (ev.state === 'failed') status('engine failed'); break;
             case 'generation':
                 if (ev.state === 'started') { S.generating = true; handoffDone = false; S.streamFetched.clear(); setBusy(true); setMode('stream'); $('#script-text').innerHTML = '<p><span class="cursor"></span></p>'; status('writing'); clearAttach(); }
-                if (ev.state === 'ended' || ev.state === 'stopped') { S.generating = false; setBusy(false); if (S.mode === 'stream') { status(''); setMode('play'); } }
+                if (ev.state === 'ended' || ev.state === 'stopped') { S.generating = false; setBusy(false); if (S.mode === 'stream') { status(''); setMode('play'); refresh({}); } }
                 break;
             case 'stream': if (S.mode === 'stream') renderScript(ev.text); break;
             case 'message':
@@ -1268,4 +1294,13 @@ if (S.rig) $('#frame').classList.add('rig'); $('#opt-rig').setAttribute('aria-pr
 Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; for (const [l, v] of Object.entries(a.pool?.assigned || {})) poolRegister(`npc:${l}`, v.name, a.big[`npc:${l}`]); if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 window.vnp = { S, setMode, renderScript, show, eyecatch, handoff, startCard, renderVoicesChip, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor, keyOf, spriteFor, stageCast, avatarHtml, analyzeBeat, stageBeats };   // extras.mjs and the phone-emulation probe drive the player through this
+// the page is sized to the window, re-measured when the keyboard closes, the window resizes or the app comes back (2026-10-29:
+// on the phone the input row could end up below the screen after reading until the app was reopened); any scroll the
+// keyboard left on the page is cleared
+function fitApp() { document.documentElement.style.setProperty('--app-h', `${window.innerHeight}px`); if (document.activeElement?.tagName !== 'TEXTAREA' && document.activeElement?.tagName !== 'INPUT') { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } }
+for (const ev of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(ev, fitApp);
+window.visualViewport?.addEventListener('resize', fitApp);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { fitApp(); setTimeout(fitApp, 400); } });
+document.addEventListener('focusout', () => setTimeout(fitApp, 300));
+fitApp();
 listen();
