@@ -25,11 +25,14 @@ const inflight = new Map();   // key -> Promise<file>
 // direction when there is one, the Narrator's voice for a woman on the roster's female list, the male default otherwise.
 // FX cards ("Broadcast") are read by the Narrator.
 let keyByName = null;
+// 2026-10-29: Mr./Mrs./Lady <surname> is a relative, so only an exact name or alias may make it a roster character
+export const FAMILY_TITLE = /^(?:mr|mrs|ms|miss|madam|madame|lady|lord|sir|father|mother|grandma|grandpa|grandmother|grandfather|uncle|aunt|old man|old lady)\.?\s/i;
 export function keyOfName(name) {
     const c = castData(); if (!keyByName) { keyByName = new Map(); for (const [k, r] of Object.entries(c.roster || {})) { keyByName.set(k, k); for (const n of (Array.isArray(r) ? r : r?.names || [])) keyByName.set(String(n).toLowerCase(), k); } }
     const l = String(name || '').trim().toLowerCase(); if (!l) return null;
     if (keyByName.has(l)) return keyByName.get(l);
     const a = c.aliases?.[l]; if (a && keyByName.has(String(a).toLowerCase())) return keyByName.get(String(a).toLowerCase());
+    if (FAMILY_TITLE.test(l)) return null;   // "Mrs. Yaoyorozu" is Momo's mother, not Momo: a titled surname never falls through to its namesake
     return [...keyByName.keys()].find((n) => n.length > 3 && l.split(/\s+/).includes(n)) ? keyByName.get([...keyByName.keys()].find((n) => n.length > 3 && l.split(/\s+/).includes(n))) : null;
 }
 // The generic pool: cast-pool.json lists male and female clips; pool-assigned.json remembers which unassigned speaker got

@@ -31,6 +31,9 @@
   "Sakuma": "ref:Robert.wav",
   "Tsukauchi": "ref:tsukauchi_fish.wav",
   "Mori": "ref:mori_ref.wav",
+  "Hayami": "ref:cast_tsunade.wav",
+  "Mrs. Yaoyorozu": "ref:cast_lust.wav",
+  "Mr. Yaoyorozu": "ref:cast_madara.wav",
   "Jiro": "ref:cast_makima_v2.wav",
   "Mina": "ref:cast_makima_v2.wav"
  },
@@ -50,6 +53,9 @@
   "Aizawa": "Weary, sleepy deadpan on the surface with real care underneath. Soft-spoken and dry, a hint of warmth.",
   "Bakugo": "Aggressive, arrogant teenager. Snarling, sharp and clipped at normal volume, bitter and low when angry; explodes only on lines with an exclamation mark.",
   "Hawks": "Laid-back, charming and quick-witted, an easy smile in the voice.",
+  "Hayami": "Dr. Hayami, a senior physician in her late forties. Mature, low and resonant, unhurried; dry clinical authority, the calm of someone who has delivered bad news a thousand times. Never girlish, never bright.",
+  "Mrs. Yaoyorozu": "Momo's mother, the matriarch of a billionaire family, late forties. Mature, low and sultry, silk over steel; slow, perfectly enunciated, every word priced. Amused, cool, never raises her voice, because she never has to.",
+  "Mr. Yaoyorozu": "Momo's father, a billionaire industrialist in his fifties. Deep, rich, resonant baritone; distinguished and warm-mannered, unhurried, the easy courtesy of old money with command underneath. Never gruff, never loud.",
   "Mori": "Dr. Mori, a clinical psychologist and researcher in her late thirties. Calm, warm, low and unhurried; precise, measured sentences in the patient cadence of someone used to being listened to. Soft-spoken and reassuring, with a faint clinical detachment under the kindness; she never raises her voice, and the warmth never changes no matter what is said to her, which is the unsettling part.",
   "Tsukauchi": "Calm, steady police detective in his thirties, All Might's trusted friend. Level, even and patient, a plain-spoken professional who listens more than he talks; quietly firm when he presses a point, never raises his voice.",
   "Shigaraki": "Low, cracked, raspy voice. Slow and drawling, with a creeping, unhinged edge and a short, dry laugh; contemptuous and sinister, calm on the surface. Deep and gravelly, never shrill.",
@@ -105,6 +111,13 @@
   "keigo": "Hawks",
   "principal nezu": "Nezu",
   "dr. kisaragi": "Kisaragi",
+  "dr. hayami": "Hayami",
+  "doctor hayami": "Hayami",
+  "mrs yaoyorozu": "Mrs. Yaoyorozu",
+  "mr yaoyorozu": "Mr. Yaoyorozu",
+  "lady yaoyorozu": "Mrs. Yaoyorozu",
+  "momo's mother": "Mrs. Yaoyorozu",
+  "momo's father": "Mr. Yaoyorozu",
   "general hatake": "Hatake",
   "naomasa": "Tsukauchi",
   "detective tsukauchi": "Tsukauchi",
@@ -147,7 +160,8 @@
   "recoverygirl",
   "nurse",
   "lilly",
-  "mori"
+  "mori",
+  "hayami"
  ],
  "roster": {
   "sean": [
@@ -468,6 +482,6 @@
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
   "version": "1.135.0",
-  "at": "2026-10-28T20:24:36.875Z"
+  "at": "2026-10-29T15:11:07.679Z"
  }
 }

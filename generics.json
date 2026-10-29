@@ -222,6 +222,40 @@
     "mom"
    ],
    "look": "a young office woman in her mid-twenties, chin-length brown hair, a shy pleasant face, a beige trench coat over a white top, a tote bag on her shoulder"
+  },
+  "m_tycoon": {
+   "gender": "m",
+   "words": [
+    "billionaire",
+    "tycoon",
+    "magnate",
+    "industrialist",
+    "mogul",
+    "ceo",
+    "chairman",
+    "heir",
+    "aristocrat",
+    "banker",
+    "investor"
+   ],
+   "look": "a wealthy Japanese gentleman in his fifties, portly and round-faced but impeccably groomed, clean-shaven, neatly combed black hair with distinguished grey at the temples, a warm composed confident expression, an immaculate tailored navy three-piece suit with a silk tie, a pocket square, gold cufflinks and a slim gold watch, polished and expensive"
+  },
+  "f_socialite": {
+   "gender": "f",
+   "words": [
+    "billionaire",
+    "tycoon",
+    "magnate",
+    "heiress",
+    "socialite",
+    "matriarch",
+    "aristocrat",
+    "ceo",
+    "chairwoman",
+    "investor",
+    "banker"
+   ],
+   "look": "an elegant Japanese billionaire matriarch in her late forties, tall and poised, long glossy black hair in a sleek low chignon, sharp dark eyes with a knowing half-lidded look, red lips, a fitted dark burgundy designer dress with a tailored cream coat draped over her shoulders, pearl earrings and a fine diamond necklace, effortlessly expensive"
   }
  },
  "general": [

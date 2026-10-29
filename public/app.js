@@ -108,7 +108,8 @@ function keyOf(name) {   // a story name → roster key (null for the Narrator a
     if (!name) return null; const l = String(name).toLowerCase().replace(/[^a-z0-9 -]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!l || l === 'narrator' || l === 'broadcast') return null;
     if (KEY_BY_NAME.has(l)) return KEY_BY_NAME.get(l);
     const a = S.cast?.aliases?.[l]; if (a && KEY_BY_NAME.has(String(a).toLowerCase())) return KEY_BY_NAME.get(String(a).toLowerCase());
-    for (const w of l.split(/[ -]/)) if (w.length > 2 && KEY_BY_NAME.has(w)) return KEY_BY_NAME.get(w);
+    // "Mrs. Yaoyorozu" is Momo's mother, not Momo: a titled surname never falls through to its namesake (2026-10-29)
+    if (!/^(?:mr|mrs|ms|miss|madam|madame|lady|lord|sir|father|mother|grandma|grandpa|grandmother|grandfather|uncle|aunt|old man|old lady) /.test(l)) for (const w of l.split(/[ -]/)) if (w.length > 2 && KEY_BY_NAME.has(w)) return KEY_BY_NAME.get(w);
     poolAsk(name, l); return null;
 }
 // the generic sprite pool (2026-10-28): a speaker with no set asks the PC once for a generic set (picked by gender and role
