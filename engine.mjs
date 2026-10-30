@@ -42,7 +42,7 @@ export class Engine {
             const ctx = SillyTavern.getContext();
             const { eventSource: es, eventTypes: et } = ctx;
             const send = (ev) => { try { window.vnpEvent(ev); } catch { /* ignore */ } };
-            es.on(et.GENERATION_STARTED, (type) => send({ type: 'generation', state: 'started', kind: type }));
+            es.on(et.GENERATION_STARTED, (type, _params, dryRun) => { if (dryRun) return; send({ type: 'generation', state: 'started', kind: type }); });   // a dry run (prompts()) builds the prompt only and never ends: not a generation
             es.on(et.STREAM_TOKEN_RECEIVED, (text) => send({ type: 'stream', text: String(text ?? '') }));
             es.on(et.MESSAGE_RECEIVED, (id) => send({ type: 'message', state: 'received', id }));
             es.on(et.CHARACTER_MESSAGE_RENDERED, (id) => send({ type: 'message', state: 'rendered', id }));
@@ -245,6 +245,24 @@ export class Engine {
 
     async stop() {
         return this.page.evaluate(() => { document.querySelector('#mes_stop')?.click(); return 'ok'; });
+    }
+
+    /** The last n prompts as sent (ST's itemized prompts for the open chat: the exact messages[] each reply was generated
+     *  from), for cache diagnostics (2026-10-30: which message changes between turns and breaks the prefix). */
+    async prompts(n = 2, { dry = false } = {}) {
+        return this.page.evaluate(async ([n, dry]) => {
+            const ctx = SillyTavern.getContext();
+            const text = (c) => typeof c === 'string' ? c : JSON.stringify(c ?? '');
+            const pack = (msgs) => msgs.map((m) => ({ role: m.role, name: m.name, content: text(m.content) }));
+            if (dry) {   // the prompt the NEXT reply would get, assembled by ST without sending (itemized prompts live in the tab's memory and go with a restart)
+                const ready = new Promise((res) => ctx.eventSource.once(ctx.eventTypes.CHAT_COMPLETION_PROMPT_READY, (d) => res(d)));
+                await ctx.generate('normal', {}, true);
+                const d = await Promise.race([ready, new Promise((res) => setTimeout(() => res(null), 60000))]);
+                return d?.chat ? { result: [{ mesId: -1, dry: true, messages: pack(d.chat) }] } : { error: 'dry run gave no prompt' };
+            }
+            const list = (ctx.itemizedPrompts || []).slice().sort((a, b) => Number(a.mesId) - Number(b.mesId)).slice(-n);
+            return { result: list.map((p) => ({ mesId: Number(p.mesId), model: p.modelUsed || null, messages: Array.isArray(p.rawPrompt) ? pack(p.rawPrompt) : null })) };
+        }, [Number(n) || 2, !!dry]);
     }
 
     /** The memory stack in this tab. 'status' reports each layer for the open chat; 'prompt' rewrites Qvink's summary prompt
