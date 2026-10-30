@@ -193,7 +193,14 @@ export class Engine {
             const prompt = String(tpl).replace('{{input}}', clean); const depth = Number(kind === 'regen' ? gg.depthPromptGuidedSwipe : gg.depthPromptGuidedResponse) || 0; const role = gg.injectionEndRole || 'system';
             await ctx.executeSlashCommandsWithOptions(`/inject id=instruct position=chat ephemeral=true scan=true depth=${depth} role=${role} ${prompt}`);
             if (kind === 'continue' && !ctx.chat?.[ctx.chat.length - 1]?.is_user) { ctx.executeSlashCommandsWithOptions('/continue').catch(() => {}); return 'continue'; }   // continuing your own line would write the reply into it; a reply is triggered instead
-            if (kind === 'regen') { const b = document.querySelector('#option_regenerate'); if (!b) return 'no regenerate'; b.click(); return 'regenerate'; }
+            // a redo is a NEW TAKE, like regenerate() (2026-10-29): ST's #option_regenerate deletes every take of the reply in a group chat
+            if (kind === 'regen') {
+                const m = ctx.chat?.[ctx.chat.length - 1];
+                if (!m || m.is_user) { ctx.executeSlashCommandsWithOptions('/trigger await=true').catch(() => {}); return 'no reply yet: writing one'; }
+                const n = Array.isArray(m.swipes) ? m.swipes.length : 1;
+                for (let k = 0; k < 40 && (m.swipe_id ?? 0) < n - 1; k++) { document.querySelector('.last_mes .swipe_right')?.click(); await new Promise((r) => setTimeout(r, 250)); }
+                const b = document.querySelector('.last_mes .swipe_right'); if (!b) return 'no swipe button'; b.click(); return 'new take';
+            }
             const who = String(member || '').replace(/[|{}]/g, '').trim();
             ctx.executeSlashCommandsWithOptions(who ? `/trigger await=true ${who}` : '/trigger await=true').catch(() => {});
             return who ? `triggered ${who}` : 'triggered';
