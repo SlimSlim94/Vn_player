@@ -1191,14 +1191,22 @@ $('#sheet-log').addEventListener('click', (e) => {
 let editing = null;
 function openEdit(i) { const m = S.messages[i]; if (!m) return; editing = i; $('#edit-title').textContent = `Edit ${m.is_user ? 'your line' : m.name || 'the reply'} (${i + 1})`; $('#edit-text').value = m.mes; openSheet('#sheet-edit'); }
 $('#edit-save').onclick = async () => { if (editing == null) return; const i = editing; await post('/api/edit', { i, text: $('#edit-text').value }); closeSheets(); await refresh({ goto: i, page: S.cur === i ? S.page : 0 }); };
-// Sean's phone (VN-FX's side model writes it after a reply; the engine hands it over per message)
+// Sean's phone (VN-FX's side model writes it after a reply; the engine hands it over per message). The texts are the
+// latest update's; the HeroNet feed is the latest one that moved (it only moves after a public scene), with its time.
 function openPhone() {
-    let ph = null; for (let k = S.cur; k >= 0 && !ph; k--) ph = S.messages[k]?.phone || null;
+    let ph = null, at = -1; for (let k = S.cur; k >= 0 && !ph; k--) { ph = S.messages[k]?.phone || null; at = k; }
     const body = $('#phone-body'); if (!ph) { body.innerHTML = '<p class="quiet">Nothing on the phone yet.</p>'; openSheet('#sheet-phone'); return; }
     const threads = new Map(); for (const t of ph.texts || []) { const k = t.thread || t.from || 'Unknown'; threads.set(k, [...(threads.get(k) || []), t]); }
     let html = '';
     for (const [name, msgs] of threads) html += `<div class="thread"><b>${esc(name)}</b>${msgs.map((t) => `<div class="msg${t.me ? ' me' : ''}">${esc(t.text)}${t.t ? `<small>${esc(t.t)}</small>` : ''}</div>`).join('')}</div>`;
-    if (Array.isArray(ph.feed) && ph.feed.length) html += '<h3>HeroNet</h3>' + ph.feed.map((p) => `<div class="post"><b>${esc(p.name || p.handle || '')}</b>${p.handle ? `<i>@${esc(p.handle)}</i>` : ''}${p.t ? `<i>${esc(p.t)}</i>` : ''}<div>${esc(p.text || '')}</div>${p.hearts != null || p.reposts != null ? `<i>♥ ${esc(p.hearts ?? p.likes ?? 0)} · ↻ ${esc(p.reposts ?? 0)}</i>` : ''}</div>`).join('');
+    // VN-FX stores the feed as { tag, posts } (2026-10-30: the old check wanted a plain list, so HeroNet never showed here)
+    let feed = null, feedAt = '';
+    for (let k = at; k >= 0 && !feed; k--) { const f = S.messages[k]?.phone?.feed; const posts = Array.isArray(f) ? f : f?.posts; if (Array.isArray(posts) && posts.length) { feed = { tag: Array.isArray(f) ? '' : String(f.tag || ''), posts }; feedAt = String(S.messages[k].phone.at || ''); } }
+    if (feed) {
+        const post = (p, cls = 'post') => `<div class="${cls}"><b>${esc(String(p.name || p.handle || ''))}</b>${p.handle ? `<i>@${esc(String(p.handle))}</i>` : ''}${p.t ? `<i>${esc(String(p.t))}</i>` : ''}<div>${esc(String(p.text || ''))}</div>${(p.likes ?? p.hearts) != null || (p.rt ?? p.reposts) != null ? `<i class="stats">♥ ${esc(String(p.likes ?? p.hearts ?? 0))} · ↻ ${esc(String(p.rt ?? p.reposts ?? 0))}</i>` : ''}${Array.isArray(p.replies) && p.replies.length ? `<div class="replies">${p.replies.map((r) => post(r, 'reply')).join('')}</div>` : ''}</div>`;
+        const tag = feed.tag ? (feed.tag.startsWith('#') ? feed.tag : '#' + feed.tag) : '';
+        html += `<h3 class="feed-head">HeroNet${tag ? ` <span class="tag">${esc(tag)}</span>` : ''}${feedAt && feedAt !== ph.at ? `<small>as of ${esc(feedAt)}</small>` : ''}</h3>` + feed.posts.map((p) => post(p)).join('');
+    }
     body.innerHTML = html || '<p class="quiet">Nothing on the phone yet.</p>'; openSheet('#sheet-phone');
 }
 // Author's secrets (2026-10-28): the lorebook entry of Narrator-only truths, read and extended from the phone (/api/lore)
