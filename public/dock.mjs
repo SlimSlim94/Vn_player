@@ -222,7 +222,7 @@ function buildInjuries() {
 
 // ---- boot ----
 // ---- 🎴 Cast: base cards (never change) + development notes (what the story changed; drafted, then approved here) ----
-const CS = { data: null, q: '', open: null, busy: new Set() };
+const CS = { data: null, q: '', open: null, busy: new Set(), dir: {} };   // dir: the direction typed per character, kept across re-renders until a draft uses it
 async function loadCast(fresh = false) {
     try { CS.data = await (await fetch('/api/cast' + (fresh ? '?fresh=1' : ''))).json(); } catch (e) { CS.data = { roster: [], error: e.message }; }
     D.castPending = (CS.data.roster || []).filter((c) => c.dev?.proposed).length; badges(); return CS.data;
@@ -245,9 +245,10 @@ function renderCastDetail(name) {
         ${c.aliases?.length > 1 ? `<p class="quiet">Also: ${esc(c.aliases.filter((n) => n !== name).join(', '))}</p>` : ''}
         <details class="cs-base"><summary>Base card <small>· ${esc(c.base?.source || '')} · never changes</small></summary><pre>${esc(c.base?.text || '')}</pre></details></div>
       <h3>Development</h3>
-      <p class="quiet">Only what the story has changed since the base card. The writer drafts it at chapter breaks or when you ask; nothing reaches the writer until you approve it here.</p>
+      <p class="quiet">What the story has changed since the base card; where they differ, the note wins. The writer drafts it at chapter breaks or when you ask; nothing reaches the writer until you approve it here.</p>
       ${prop ? `<div class="dk-card cs-prop" style="--dk-c:#fbbf24"><div class="dk-head"><b>Proposed</b><i class="dk-tag hot">from #${prop.from}–#${prop.to}</i><small>${when(prop)}</small></div><textarea id="cs-prop-text" rows="9" aria-label="Proposed note">${esc(prop.text)}</textarea><div class="dk-tools"><button type="button" data-cs-apply="${prop.id}">✓ Approve${live ? ' (replaces the live note)' : ''}</button><button type="button" class="dk-danger" data-cs-reject="${prop.id}">✕ Reject</button></div></div>` : ''}
       <div class="dk-card"><div class="dk-head"><b>Live note</b>${live ? `<i class="dk-tag ok">as of #${live.msg}</i><small>${when(live)}${live.source === 'edit' ? ' · edited' : ''}</small>` : '<i class="dk-tag">none</i>'}</div>${live ? `<p class="cs-note">${esc(live.text)}</p><div class="dk-tools"><button type="button" data-cs-revert="">Hide from the writer</button></div>` : '<p class="quiet">The writer sees the base card only.</p>'}</div>
+      <label class="cs-dir"><span>Your direction <small>· optional: what this update should say</small></span><textarea id="cs-dir" rows="3" placeholder="e.g. Since the night they said they care, she has taken the motherly step and shows it openly">${esc(CS.dir[name] || '')}</textarea></label>
       <div class="dk-tools"><button type="button" data-cs-draft ${drafting ? 'disabled' : ''}>${drafting ? '✎ Drafting… (the writer’s model is at work)' : '✎ Draft an update now'}</button></div>
       ${hist.length ? '<h3>History</h3>' + hist.map((v) => `<div class="dk-card cs-ver"><div class="dk-head"><b>#${v.msg}</b><i class="dk-tag${v.status === 'live' ? ' ok' : ''}">${esc(v.status)}</i><small>${when(v)}</small>${v.status !== 'live' ? `<button type="button" class="cs-use" data-cs-revert="${v.id}" aria-label="Use this version" title="Use this version">↶</button>` : ''}</div><p class="cs-note">${esc(v.text)}</p></div>`).join('') : ''}`;
     $('#cs-list').hidden = true; $('#cs-tools').hidden = true; $('#cs-search').hidden = true; box.hidden = false;
@@ -261,6 +262,7 @@ function buildCast() {
       <input id="cs-search" type="search" placeholder="Find someone…" aria-label="Find a character" autocomplete="off">
       <div id="cs-tools" class="dk-tools"></div><div id="cs-list"></div><div id="cs-detail" hidden></div></section>`);
     $('#cs-search').addEventListener('input', (e) => { CS.q = e.target.value; renderCastList(); });
+    $('#sheet-cast').addEventListener('input', (e) => { if (e.target.id === 'cs-dir' && CS.open) CS.dir[CS.open] = e.target.value; });
     const post = async (op, b) => { const r = await (await fetch('/api/cast/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) })).json(); if (r.error) throw new Error(r.error); return r; };
     $('#sheet-cast').addEventListener('click', async (e) => {
         const item = e.target.closest('.cs-item'); if (item) { CS.open = item.dataset.who; renderCastDetail(CS.open); return; }
@@ -270,7 +272,7 @@ function buildCast() {
             if (btn.hasAttribute('data-cs-inject')) { await post('settings', { inject: btn.getAttribute('aria-pressed') !== 'true' }); await loadCast(true); renderCastList(); return; }
             if (btn.hasAttribute('data-cs-auto')) { await post('settings', { auto: btn.getAttribute('aria-pressed') !== 'true' }); await loadCast(true); renderCastList(); return; }
             if (btn.hasAttribute('data-cs-reset')) { if (!confirm('Switch every development note off and start the chapter clock over? The history and the base cards stay.')) return; await post('reset'); await loadCast(true); renderCastList(); return; }
-            if (btn.hasAttribute('data-cs-draft') && who) { CS.busy.add(who); renderCastDetail(who); V().status(`drafting ${who}…`); try { await post('draft', { who }); } finally { CS.busy.delete(who); } V().status(''); await loadCast(true); renderCastDetail(who); return; }
+            if (btn.hasAttribute('data-cs-draft') && who) { const direction = (CS.dir[who] || '').trim(); CS.busy.add(who); renderCastDetail(who); V().status(`drafting ${who}…`); try { await post('draft', { who, direction }); delete CS.dir[who]; } finally { CS.busy.delete(who); } V().status(''); await loadCast(true); renderCastDetail(who); return; }
             if (btn.hasAttribute('data-cs-apply') && who) { await post('apply', { who, id: Number(btn.dataset.csApply), text: $('#cs-prop-text')?.value }); await loadCast(true); renderCastDetail(who); V().status('note approved'); setTimeout(() => V().status(''), 1800); return; }
             if (btn.hasAttribute('data-cs-reject') && who) { await post('reject', { who, id: Number(btn.dataset.csReject) }); await loadCast(true); renderCastDetail(who); return; }
             if (btn.hasAttribute('data-cs-revert') && who) { const id = btn.dataset.csRevert; await post('revert', { who, id: id === '' ? null : Number(id) }); await loadCast(true); renderCastDetail(who); return; }

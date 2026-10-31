@@ -9,7 +9,7 @@ const SAVE_ROUTES = /\/api\/(?:chats\/(?:group\/)?save|settings\/save|worldinfo\
 
 export class Engine {
     constructor({ st, url, groupId, groupName = '', readonly = false, onEvent = () => {} }) {
-        Object.assign(this, { st, url, groupId, groupName, readonly, onEvent, page: null, browser: null, ready: false, busy: false });
+        Object.assign(this, { st, url, groupId, groupName, readonly, onEvent, page: null, browser: null, ready: false });   // no 'busy' field: it shadowed busy() below and every Cast draft failed (2026-10-31)
     }
 
     async start() {

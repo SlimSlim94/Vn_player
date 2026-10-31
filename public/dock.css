@@ -559,6 +559,12 @@ h3 .dk-clear {
 .cs-base summary small { color: var(--mute); font-weight: 400; }
 .cs-base pre { white-space: pre-wrap; font: 13.5px/1.5 var(--sans); color: var(--fg2); margin: 8px 0 0; max-height: 40vh; overflow: auto; }
 .cs-note { white-space: pre-wrap; color: var(--fg); font-size: 14.5px; line-height: 1.5; }
-.cs-prop textarea { width: 100%; box-sizing: border-box; min-height: 180px; margin: 6px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--seam); background: rgba(7, 10, 18, 0.7); color: var(--fg); font: 14.5px/1.5 var(--sans); resize: vertical; }
+.cs-prop textarea, .cs-dir textarea { width: 100%; box-sizing: border-box; min-height: 180px; margin: 6px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--seam); background: rgba(7, 10, 18, 0.7); color: var(--fg); font: 16px/1.5 var(--sans); resize: vertical; }
+.cs-prop textarea { font-size: 14.5px; }
+.cs-dir { display: block; margin: 10px 0 2px; }   /* the direction for a draft (2026-10-31); 16px so the phone doesn't zoom on focus */
+.cs-dir > span { display: block; color: var(--fg); font-weight: 600; font-size: 14px; }
+.cs-dir > span small { color: var(--mute); font-weight: 400; }
+.cs-dir textarea { min-height: 76px; }
+.cs-dir textarea:focus { border-color: var(--accent); outline: none; }
 .cs-ver .cs-use { margin-left: auto; width: 32px !important; height: 28px !important; border-radius: 8px !important; padding: 0 !important; }
 .cs-nav { margin-bottom: 4px; }

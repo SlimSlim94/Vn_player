@@ -83,7 +83,8 @@ async function baseCard(engine, name, cards, memberName) {
 // ---- drafting ----
 const SYSTEM = `You maintain character development notes for a long-running roleplay story. You are given one character's BASE PROFILE (fixed; it is never rewritten), their PREVIOUS NOTE (may be empty), chapter summaries of the earlier story, and the recent STORY EXCERPTS they appear in. Write the character's updated development note.
 Rules:
-- The base profile stays true and unchanged. Never restate it and never contradict it: the note holds only what the story has CHANGED or ADDED since the base.
+- The base profile describes the character when the story began; it is never rewritten. Never restate it. The note holds what the story has CHANGED or ADDED since then, and where the story has moved them past the base's starting point (a bond that has deepened, a stance that has turned, a stage the base saves for later), the note says so plainly: the note is current where the two differ. Anything the base marks as never (never romantic, never cruel) still holds.
+- When THE AUTHOR'S DIRECTION is given, it is true: build the note around it, ground it in the story where the material allows, and say concretely how it shows now (what they say and do).
 - Keep everything in the previous note that the new material does not change; update what changed; drop only what the story has resolved.
 - Only what the material shows. No predictions, no invented history, no reading beyond what a careful reader would conclude.
 - Sean is the user's own character: never write his thoughts, choices or plans. Other characters' view of him appears only as the story has shown it.
@@ -104,8 +105,8 @@ function excerpt(m, al, re, name) {
     const body = (t + (peeks.length || hud.length ? '\n' + [...peeks, ...hud].join('\n') : '')).slice(0, 2200);
     return `#${m.i} ${m.is_user ? '[Sean, the user] ' : ''}${body}`;
 }
-export async function draft(engine, who, broadcast) {
-    load(); const name = canon(who); if (!name) throw new Error('who');
+export async function draft(engine, who, broadcast, direction = '') {
+    load(); const name = canon(who); if (!name) throw new Error('who'); direction = String(direction || '').trim().slice(0, 1500);
     if (drafting.has(name)) throw new Error(`already drafting ${name}`);
     if (await engine.busy().catch(() => false)) throw new Error('the writer is busy with a reply; try again when it lands');
     drafting.add(name); broadcast?.({ type: 'cast', state: 'drafting', who: name });
@@ -125,14 +126,14 @@ export async function draft(engine, who, broadcast) {
             chapters = bits.join('\n').slice(0, 9000);
         } catch { /* no memory book */ }
         const cards = await engine.cards().catch(() => []); const base = await baseCard(engine, name, cards, (s.members || []).find((n) => canon(n) === name));
-        const prompt = `CHARACTER: ${name}${al.length > 1 ? ` (also called ${al.filter((n) => n !== name).join(', ')})` : ''}\n\nBASE PROFILE (${base.source}):\n${base.text}\n\nPREVIOUS NOTE${live ? ` (approved as of message #${live.msg})` : ''}:\n${live ? live.text : '(none yet)'}\n\nEARLIER STORY (chapter summaries, the lines about ${name}):\n${chapters || '(none)'}\n\nSTORY EXCERPTS (messages #${from}–#${now}; spoken lines are "Name: words"; "Sean" is the user's character):\n${ex.join('\n\n') || '(the character does not appear in this stretch)'}`;
+        const prompt = `CHARACTER: ${name}${al.length > 1 ? ` (also called ${al.filter((n) => n !== name).join(', ')})` : ''}\n\nBASE PROFILE (${base.source}):\n${base.text}\n\nPREVIOUS NOTE${live ? ` (approved as of message #${live.msg})` : ''}:\n${live ? live.text : '(none yet)'}\n\nEARLIER STORY (chapter summaries, the lines about ${name}):\n${chapters || '(none)'}\n\nSTORY EXCERPTS (messages #${from}–#${now}; spoken lines are "Name: words"; "Sean" is the user's character):\n${ex.join('\n\n') || '(the character does not appear in this stretch)'}${direction ? `\n\nTHE AUTHOR'S DIRECTION (the user wrote this about where ${name} stands now; it is true):\n${direction}` : ''}`;
         const r = await engine.generate({ system: SYSTEM, prompt, length: 12000 });
         if (r?.error) throw new Error(r.error);
         let text = String(r?.result || '').replace(/```[a-z]*\n?|```/g, '').replace(/\*\*/g, '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); if (!text) throw new Error('empty draft');
         if (!/Standing with Sean:/i.test(text)) text = text.slice(0, 1600); else text = text.slice(0, 2000);
         for (const v of ch.versions) if (v.status === 'proposed') v.status = 'superseded';
         const id = (ch.versions.reduce((m, v) => Math.max(m, v.id), 0) || 0) + 1;
-        ch.versions.push({ id, at: new Date().toISOString(), msg: now, from, to: now, text, source: 'draft', status: 'proposed', excerpts: picked.length });
+        ch.versions.push({ id, at: new Date().toISOString(), msg: now, from, to: now, text, source: 'draft', status: 'proposed', excerpts: picked.length, ...(direction ? { direction } : {}) });
         ch.proposed = id; save(); rosterCache = null;
         broadcast?.({ type: 'cast', state: 'proposed', who: name, id });
         return { who: name, id, text, from, to: now, excerpts: picked.length };
@@ -140,7 +141,9 @@ export async function draft(engine, who, broadcast) {
 }
 
 // ---- approval, history, the lorebook entry ----
-const header = (name, v) => `[${name} — development since the story began, as of message #${v.msg}. The base profile stays true; this adds only what the story has changed.]`;
+// the base card is who they were when the story began: a note that says they have moved past it must win (2026-10-31: Midnight's card
+// said "not his mother, no mothering speeches early" and the old header, "the base profile stays true", let it overrule her note)
+const header = (name, v) => `[${name} — how the story has changed them, as of message #${v.msg}. The base card is who they were when the story began; where this note differs, this note is current.]`;
 async function writeEntry(engine, name) {
     load(); const ch = db.chars[name]; const live = ch && ch.versions.find((v) => v.id === ch.live);
     const r = await engine.lore('upsert', { book: db.settings.book, template: db.settings.template, comment: `🧬 Development: ${name}`, keys: aliasesOf(name), content: live ? `${header(name, live)}\n${live.text}` : `[${name}: no development note is active.]`, disable: !live || !db.settings.inject, order: 160 });
@@ -149,7 +152,7 @@ async function writeEntry(engine, name) {
 export async function op(engine, what, b = {}, broadcast) {
     load(); const name = b.who ? canon(b.who) : '';
     const ch = () => db.chars[name] || (db.chars[name] = { versions: [], live: null, proposed: null });
-    if (what === 'draft') return draft(engine, name, broadcast);
+    if (what === 'draft') return draft(engine, name, broadcast, b.direction);
     if (what === 'apply') {
         const c = ch(); const v = c.versions.find((x) => x.id === Number(b.id)); if (!v) throw new Error('no such version');
         if (b.text != null && String(b.text).trim() && String(b.text).trim() !== v.text) { v.text = String(b.text).trim().slice(0, 2000); v.source = 'edit'; }
