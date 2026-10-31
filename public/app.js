@@ -184,15 +184,17 @@ function spriteFor(key, idx = S.page, pages = S.pages, meta = S.meta) {   // one
     const used = entry === INDEX()[key] ? null : look;
     return { key, look: used, stem, src: bigUrl(key, used, stem), eyes: entry.eyes?.[stem] || [], est: !!entry.est?.[stem] };
 }
-function faceOf(sp) {   // where the face is on the sheet: the eye pair, else the character's average over its stems
-    const e = sp?.eyes || []; const mid = (v) => ({ x: (v[0][0] + v[1][0]) / 2, y: (v[0][1] + v[1][1]) / 2, fd: Math.max(.04, Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1])) });
-    if (e.length >= 2) return mid(e);
-    // no eyes on this stem: the median over every sheet of this character (the estimated sets hold a few wild pairs)
-    const all = Object.entries(INDEX()).filter(([k]) => k === sp.key || k.startsWith(sp.key + '@')).flatMap(([, e]) => Object.values(e?.eyes || {}));
-    const pairs = all.filter((v) => v && v.length >= 2).map(mid).filter((f) => f.fd > .05 && f.fd < .16 && f.y > .05 && f.y < .6);
-    const med = (arr) => { const a = [...arr].sort((p, q) => p - q); return a.length ? a[Math.floor(a.length / 2)] : null; };
-    if (pairs.length) return { x: med(pairs.map((f) => f.x)), y: med(pairs.map((f) => f.y)), fd: med(pairs.map((f) => f.fd)) };
-    return { x: .5, y: .2, fd: .08 };
+const eyeMid = (v) => ({ x: (v[0][0] + v[1][0]) / 2, y: (v[0][1] + v[1][1]) / 2, fd: Math.max(.04, Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1])) });
+function medFace(entries) {   // the median face over some sets' stems (the estimated sets hold a few wild pairs)
+    const pairs = entries.flatMap((e) => Object.values(e?.eyes || {})).filter((v) => v && v.length >= 2).map(eyeMid).filter((f) => f.fd > .05 && f.fd < .16 && f.y > .05 && f.y < .6);
+    const med = (arr) => { const a = [...arr].sort((p, q) => p - q); return a[Math.floor(a.length / 2)]; };
+    return pairs.length ? { x: med(pairs.map((f) => f.x)), y: med(pairs.map((f) => f.y)), fd: med(pairs.map((f) => f.fd)) } : null;
+}
+function faceOf(sp) {   // where the face is on the sheet: the eye pair, else this set's median, else the character's over all its sets
+    const e = sp?.eyes || []; const own = medFace([entryOf(sp.key, sp.look)]);
+    // an estimated pair far off its own set's median is the detector on a button or a fold (2026-10-31: Momo's grief sheet at y .59)
+    if (e.length >= 2) { const f = eyeMid(e); if (!sp.est || !own || (Math.abs(f.y - own.y) < .1 && f.fd > own.fd * .6 && f.fd < own.fd * 1.6)) return f; }
+    return own || medFace(Object.entries(INDEX()).filter(([k]) => k === sp.key || k.startsWith(sp.key + '@')).map(([, x]) => x)) || { x: .5, y: .2, fd: .08 };
 }
 // a face crop for the avatars (the script, the telepathy banner, the cut-in): the sheet zoomed so the eyes sit in the box
 function avatarHtml(name, idx, cls, zoomMul = 1, pages = S.pages, meta = S.meta) {
