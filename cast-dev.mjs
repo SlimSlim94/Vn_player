@@ -43,7 +43,7 @@ export async function roster(engine, { fresh = false } = {}) {
     const lines = new Map(), last = new Map();
     msgs.forEach((m) => { if (m.is_user) return; for (const x of String(m.mes || '').matchAll(/<say who="([^"]+)"/g)) { const n = canon(x[1]); if (!n || GENERIC.test(n)) continue; lines.set(n, (lines.get(n) || 0) + 1); last.set(n, m.i); } });
     const members = new Map((s.members || []).filter((n) => !/^narrator$/i.test(n)).map((n) => [canon(n), n]));
-    const names = [...new Set([...members.keys(), ...[...lines].filter(([, v]) => v >= db.settings.minLines).map(([k]) => k)])];
+    const names = [...new Set([...members.keys(), ...[...lines].filter(([, v]) => v >= db.settings.minLines).map(([k]) => k), ...Object.keys(db.chars)])];   // + anyone given a note or added by hand
     const cards = await engine.cards().catch(() => []);
     const out = [];
     for (const name of names) {
@@ -95,6 +95,11 @@ Current goal:
 Open threads:
 - Output only the note.`;
 let drafting = new Set();
+function cleanNote(r) {
+    if (r?.error) throw new Error(r.error);
+    const text = String(r?.result || '').replace(/```[a-z]*\n?|```/g, '').replace(/\*\*/g, '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); if (!text) throw new Error('empty draft');
+    return text.slice(0, /Standing with Sean:/i.test(text) ? 2000 : 1600);
+}
 function excerpt(m, al, re, name) {
     let t = String(m.mes || '').replace(/<!--[\s\S]*?-->/g, '');
     const peeks = [...t.matchAll(/<peek\b[^>]*>([\s\S]*?)<\/peek>/gi)].map((x) => x[1]).join('\n').split('\n').filter((l) => re.test(l)).map((l) => `(inner) ${l.replace(/<[^>]+>/g, '').trim()}`);
@@ -127,10 +132,7 @@ export async function draft(engine, who, broadcast, direction = '') {
         } catch { /* no memory book */ }
         const cards = await engine.cards().catch(() => []); const base = await baseCard(engine, name, cards, (s.members || []).find((n) => canon(n) === name));
         const prompt = `CHARACTER: ${name}${al.length > 1 ? ` (also called ${al.filter((n) => n !== name).join(', ')})` : ''}\n\nBASE PROFILE (${base.source}):\n${base.text}\n\nPREVIOUS NOTE${live ? ` (approved as of message #${live.msg})` : ''}:\n${live ? live.text : '(none yet)'}\n\nEARLIER STORY (chapter summaries, the lines about ${name}):\n${chapters || '(none)'}\n\nSTORY EXCERPTS (messages #${from}–#${now}; spoken lines are "Name: words"; "Sean" is the user's character):\n${ex.join('\n\n') || '(the character does not appear in this stretch)'}${direction ? `\n\nTHE AUTHOR'S DIRECTION (the user wrote this about where ${name} stands now; it is true):\n${direction}` : ''}`;
-        const r = await engine.generate({ system: SYSTEM, prompt, length: 12000 });
-        if (r?.error) throw new Error(r.error);
-        let text = String(r?.result || '').replace(/```[a-z]*\n?|```/g, '').replace(/\*\*/g, '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); if (!text) throw new Error('empty draft');
-        if (!/Standing with Sean:/i.test(text)) text = text.slice(0, 1600); else text = text.slice(0, 2000);
+        const text = cleanNote(await engine.generate({ system: SYSTEM, prompt, length: 12000 }));
         for (const v of ch.versions) if (v.status === 'proposed') v.status = 'superseded';
         const id = (ch.versions.reduce((m, v) => Math.max(m, v.id), 0) || 0) + 1;
         ch.versions.push({ id, at: new Date().toISOString(), msg: now, from, to: now, text, source: 'draft', status: 'proposed', excerpts: picked.length, ...(direction ? { direction } : {}) });
@@ -138,6 +140,46 @@ export async function draft(engine, who, broadcast, direction = '') {
         broadcast?.({ type: 'cast', state: 'proposed', who: name, id });
         return { who: name, id, text, from, to: now, excerpts: picked.length };
     } finally { drafting.delete(name); }
+}
+
+// ---- the author's own additions (2026-10-31): a fact typed in the Cast sheet goes into the pending proposal, else the live
+// note, either folded in by the writer's model (no story reading, a few seconds) or as written; the result is a proposal ----
+const ADD_SYSTEM = `You maintain character development notes for a long-running roleplay story. The author (the user) is adding something to one character's note by hand. You are given the character's BASE PROFILE (who they were when the story began), their CURRENT NOTE (may be empty) and THE AUTHOR'S ADDITION. Rewrite the note with the addition folded in.
+Rules:
+- The addition is true: it comes from the author. Put it under the heading where it belongs, in the note's plain present-tense prose; where it changes something the note or the base profile says, the note now says the new thing plainly.
+- Keep everything else in the current note as it is. Add nothing that neither the addition nor the current note says: no new events, quotes or reasons.
+- Sean is the user's own character: never write his thoughts, choices or plans.
+- At most 190 words, under exactly these four headings, one to three sentences each (a heading with nothing to say yet reads "None yet."):
+Standing with Sean:
+What has changed:
+Current goal:
+Open threads:
+- Output only the note.`;
+async function add(engine, name, text, raw, broadcast) {
+    load(); text = String(text || '').trim().slice(0, 1500); if (!name) throw new Error('who'); if (!text) throw new Error('nothing to add');
+    if (drafting.has(name)) throw new Error(`already drafting ${name}`);
+    const ch = db.chars[name] || (db.chars[name] = { versions: [], live: null, proposed: null });
+    const cur = ch.versions.find((v) => v.id === ch.proposed) || ch.versions.find((v) => v.id === ch.live) || null;
+    const s = await engine.state(); const now = (s.messages || []).length - 1;
+    let out;
+    if (raw) out = cur ? `${cur.text}\n\nFrom the author: ${text}` : text;
+    else {
+        if (await engine.busy().catch(() => false)) throw new Error('the writer is busy with a reply; try again when it lands');
+        drafting.add(name); broadcast?.({ type: 'cast', state: 'drafting', who: name });
+        try {
+            const cards = await engine.cards().catch(() => []); const base = await baseCard(engine, name, cards, (s.members || []).find((n) => canon(n) === name));
+            const al = aliasesOf(name);
+            const prompt = `CHARACTER: ${name}${al.length > 1 ? ` (also called ${al.filter((n) => n !== name).join(', ')})` : ''}\n\nBASE PROFILE (${base.source}):\n${base.text}\n\nCURRENT NOTE:\n${cur ? cur.text : '(none yet)'}\n\nTHE AUTHOR'S ADDITION:\n${text}`;
+            out = cleanNote(await engine.generate({ system: ADD_SYSTEM, prompt, length: 4000 }));
+        } finally { drafting.delete(name); }
+    }
+    for (const v of ch.versions) if (v.status === 'proposed') v.status = 'superseded';
+    const id = (ch.versions.reduce((m, v) => Math.max(m, v.id), 0) || 0) + 1;
+    // the note still covers the story only as far as the version it grew from: the next draft reads on from there
+    ch.versions.push({ id, at: new Date().toISOString(), msg: cur ? cur.msg : now, from: cur ? cur.from : now, to: cur ? cur.to : now, text: out, source: raw ? 'added' : 'added+folded', status: 'proposed', addition: text });
+    ch.proposed = id; save(); rosterCache = null;
+    broadcast?.({ type: 'cast', state: 'proposed', who: name, id });
+    return { who: name, id, text: out };
 }
 
 // ---- approval, history, the lorebook entry ----
@@ -153,6 +195,8 @@ export async function op(engine, what, b = {}, broadcast) {
     load(); const name = b.who ? canon(b.who) : '';
     const ch = () => db.chars[name] || (db.chars[name] = { versions: [], live: null, proposed: null });
     if (what === 'draft') return draft(engine, name, broadcast, b.direction);
+    if (what === 'add') return add(engine, name, b.text, !!b.raw, broadcast);
+    if (what === 'person') { if (!name) throw new Error('who'); if (!db.chars[name]) { db.chars[name] = { versions: [], live: null, proposed: null }; save(); } rosterCache = null; return { ok: true, who: name }; }   // someone the sheet doesn't list yet (too few lines)
     if (what === 'apply') {
         const c = ch(); const v = c.versions.find((x) => x.id === Number(b.id)); if (!v) throw new Error('no such version');
         if (b.text != null && String(b.text).trim() && String(b.text).trim() !== v.text) { v.text = String(b.text).trim().slice(0, 2000); v.source = 'edit'; }
