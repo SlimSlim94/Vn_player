@@ -67,9 +67,9 @@ const transcript = (ref) => { const f = path.join(TEXTS, path.basename(ref).repl
 const save = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch { /* ignore */ } };
 
 // ---- the text: drama-3 reads [direction] before the words, <emphasis> around stressed words; the plain model gets neither ----
-export function fishText(page, { model, canon, direction }) {
+export function fishText(page, { model, canon, direction, tone }) {
     const raw = String(page.text || '');
-    const tone = (raw.match(/\[\s*tone\s*:\s*([^\]]{1,80})\]/i) || [])[1];
+    tone = tone ?? (raw.match(/\[\s*tone\s*:\s*([^\]]{1,80})\]/i) || [])[1];   // voices.mjs passes toneOf(): the [tone: x] note, else the one-word cues
     const drama = model === 'drama-3';
     // keep *emphasis* through plain() (which strips asterisks) as placeholders, then make it a paired tag
     let t = raw.replace(/\*([^*\n]{1,60})\*/g, (m, w) => drama ? `\u0001${w}\u0002` : w);
@@ -77,7 +77,10 @@ export function fishText(page, { model, canon, direction }) {
     t = t.replace(/\s*\|\|\s*/g, '. ').replace(/\s*[·•]\s*/g, ', ').replace(/([.!?])\s*\.\s/g, '$1 ').replace(/\s+/g, ' ').trim();
     if (!t) return '';
     if (drama) {
-        const dir = [direction || config().directions[canon] || '', config().cap || '', tone ? tone.trim() : ''].filter(Boolean).join('; ');   // cap: upset = raised voice, the scream only on ! lines
+        // one actor's brief: who they are, then how this line goes. No volume rules (2026-10-31): the old global cap, "not a
+        // scream; a full shout only on !", made Drama 3 shout calm lines, as the same kind of sentence did on Breeze
+        const brief = direction || config().directions[canon] || ''; const line = tone ? String(tone).trim() : '';
+        const dir = [brief, line && (brief ? `this line: ${line}` : line)].filter(Boolean).join('; ');
         if (dir) t = `[${dir}] ${t}`;
     }
     return t;
@@ -97,8 +100,8 @@ export function usageSummary() {
 }
 
 /** Render one page. Returns { buf, contentType, model, bytes }. Throws on failure (after one retry on 429 / 5xx). */
-export async function tts(page, { ref, voice, canon, direction }, model = modelFor(page.kind)) {
-    const text = fishText(page, { model, canon, direction }); if (!text) throw new Error('empty');
+export async function tts(page, { ref, voice, canon, direction, tone }, model = modelFor(page.kind)) {
+    const text = fishText(page, { model, canon, direction, tone }); if (!text) throw new Error('empty');
     const id = voice || (ref ? await voiceId(ref, canon) : null);
     const body = { text, format: 'wav', latency: 'normal', temperature: 0.7, top_p: 0.7, prosody: { speed: 1, volume: 0, normalize_loudness: true } };
     const headers = { Authorization: `Bearer ${apiKey()}`, model };
@@ -112,7 +115,7 @@ export async function tts(page, { ref, voice, canon, direction }, model = modelF
         const detail = (await r.text().catch(() => '')).slice(0, 160);
         // a paid model with no balance (402, or 403 naming payment): the line is read by the plain model rather than left silent
         const plainModel = modelFor('narration');
-        if (model !== plainModel && (r.status === 402 || (r.status === 403 && /pay|balance|credit|insufficient/i.test(detail)))) { console.warn(`[fish] ${model} ${r.status}: ${detail || 'no balance'}; using ${plainModel}`); return tts(page, { ref, voice, canon, direction }, plainModel); }
+        if (model !== plainModel && (r.status === 402 || (r.status === 403 && /pay|balance|credit|insufficient/i.test(detail)))) { console.warn(`[fish] ${model} ${r.status}: ${detail || 'no balance'}; using ${plainModel}`); return tts(page, { ref, voice, canon, direction, tone }, plainModel); }
         if (attempt === 0 && (r.status === 429 || r.status >= 500)) { await new Promise((res) => setTimeout(res, 2500)); continue; }
         throw new Error(`fish ${model} ${r.status} ${detail}`);
     }

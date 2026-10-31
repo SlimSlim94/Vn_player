@@ -3,7 +3,8 @@ rem VN Player: phone front end for the story, SillyTavern stays the engine (head
 rem Needs SillyTavern (8000); waits for it, then keeps the player up (restarts it 3 s after a crash). Phone:
 rem http://100.92.189.70:8010/  Voices: the local Breeze server (port 8004, VNP_TTS=breeze, the default again since
 rem 2026-10-27 after an A/B against Fish Audio). Start-VN-Player-Fish.bat runs the Fish Audio voices instead (fish.key;
-rem spoken lines on drama-3, narration on the plain model).
+rem spoken lines on drama-3, narration on the plain model). tts-provider.txt next to server.js (one word: fish or breeze)
+rem overrides both, so a running launcher switches on the next restart; since 2026-10-31 it says fish.
 rem Close the story chat in any SillyTavern tab first: two clients on one chat overwrite each other's saves.
 pushd %~dp0
 :wait

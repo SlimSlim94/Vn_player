@@ -11,8 +11,10 @@ import * as sing from './sing.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const DIR = path.join(HERE, 'voices');
 const BREEZE = process.env.VNP_BREEZE || 'http://127.0.0.1:8004';
-// the provider: VNP_TTS=fish|breeze; unset = Breeze (the user's pick on 2026-10-27 after an A/B against Fish; Fish needs the key)
-export const PROVIDER = String(process.env.VNP_TTS || 'breeze').toLowerCase() === 'fish' && fish.available() ? 'fish' : 'breeze';
+// the provider: tts-provider.txt (fish|breeze; wins, so a running launcher can be switched by a restart), else VNP_TTS, else
+// Breeze (the user's pick on 2026-10-27 after an A/B against Fish; back to Fish on 2026-10-31 once its directions were fixed)
+const PROVIDER_FILE = (() => { try { return fs.readFileSync(path.join(HERE, 'tts-provider.txt'), 'utf8').trim(); } catch { return ''; } })();
+export const PROVIDER = String(PROVIDER_FILE || process.env.VNP_TTS || 'breeze').toLowerCase() === 'fish' && fish.available() ? 'fish' : 'breeze';
 // No volume rule on Breeze: a sentence about shouting/screaming in the instruction made undirected speakers (Sakuma, Lumen)
 // shout every calm line on 2026-10-27; Breeze never had Drama 3's over-shouting, so its instruction is the direction + tone only.
 const MAX_FILES = 700;
@@ -201,7 +203,7 @@ function renderWhole(page, key) {
             const c = castData(); const nref = String(c.voices.Narrator).replace(/^ref:/, ''), mref = String(c.male).replace(/^ref:/, '');
             const clip = fish.clipFor(v.canon, v.key, page.who); const ref = clip || v.ref;   // a clip named for the character beats the cast.json fallback
             const fv = fish.libraryVoice(v.canon, v.key, page.who, !clip && v.ref === nref ? 'Narrator' : !clip && v.ref === mref ? 'default' : '');
-            const out = await fish.tts(page, { ref: fv ? null : ref, voice: fv, canon: v.canon, direction: page.kind === 'say' ? fish.directionFor(v.canon, v.key, page.who) : '' });
+            const out = await fish.tts(page, { ref: fv ? null : ref, voice: fv, canon: v.canon, direction: page.kind === 'say' ? fish.directionFor(v.canon, v.key, page.who) : '', tone: page.kind === 'say' ? toneOf(page.text) : '' });
             const f = path.join(DIR, `${hash(key)}.${extOf(out.contentType)}`); fs.writeFileSync(f, out.buf); prune(); return f;
         }
         let r = null;
