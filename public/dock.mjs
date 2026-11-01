@@ -200,15 +200,15 @@ async function renderInjuries() {
         try { const key = await api('injuryKey', $('#inj-who').value); if (!key) throw new Error('unknown character'); await api('injuryRecord', [{ key, part: partOf(text), lvl, side: sideOf(text), note: text }], id); await V().refresh(); await renderInjuries(); } catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); } };
 }
 // ---- Wardrobe: the looks each character has sheets for (VN-FX pixel/big index: key@look), Auto or a pin ----
-const LOOK_LABEL = { hero: 'Hero gear', classic: 'Original hero costume (red)', casual: 'Casual', vigilante: 'Vigilante', shirtless: 'Shirtless', sleep: 'Sleepwear', gown: 'Hospital gown' };
-const looksOf = (key) => { const big = V().S.assets?.big || {}; if (!big[key]) return []; const looks = ['hero']; for (const k of Object.keys(big)) { const [c, l] = k.split('@'); if (c === key && l && !/^(?:classic_)?(?:act|dmg\d)$/.test(l)) looks.push(l); } return looks; };
+const LOOK_LABEL = { hero: 'Hero gear', kayama: 'Hero gear (redesign)', classic: 'Original hero costume (red)', casual: 'Casual', vigilante: 'Vigilante', shirtless: 'Shirtless', sleep: 'Sleepwear', gown: 'Hospital gown' };
+const looksOf = (key) => { const big = V().S.assets?.big || {}; if (!big[key]) return []; const looks = ['hero']; for (const k of Object.keys(big)) { const [c, l] = k.split('@'); if (c === key && l && !/^(?:(?:classic|hero2|kayama)_)?(?:act|dmg\d)$/.test(l)) looks.push(l); } return looks; };
 function wardrobeHtml() {
     const S = V().S; let o = { state: {}, why: {} }; try { o = outfitState({ chat: S.messages, upto: S.cur, place: S.scene?.label || '', settings: S.vnfx }) || o; } catch { /* none */ }
     const auto = (() => { try { return outfitState({ chat: S.messages, upto: S.cur, place: S.scene?.label || '', settings: { ...(S.vnfx || {}), outfitPins: {}, userOutfit: 'auto', momoOutfit: 'auto' } })?.state || {}; } catch { return {}; } })();
     const keys = Object.keys(o.state || {}).filter((k) => looksOf(k).length > 1);
     if (!keys.length) return '<p class="quiet dk-empty">No outfit sets on this stage.</p>';
     return keys.map((k) => { const name = V().canon(k); const cur = o.state[k]; const pinned = /^pinned/.test(o.why?.[k] || ''); const looks = looksOf(k).filter((l) => !(k === 'momo' && l === 'hero' && S.vnfx?.momoHeroLook !== 'partner'));
-        const label = (l) => k === 'momo' && l === 'hero' ? 'Partner gear' : k === 'momo' && l === 'vigilante' ? 'Partner gear (black & purple)' : LOOK_LABEL[l] || l;
+        const label = (l) => k === 'sean' && l === 'hero' ? 'First hero costume (gold)' : k === 'momo' && l === 'hero' ? 'Partner gear' : k === 'momo' && l === 'vigilante' ? 'Partner gear (black & purple)' : LOOK_LABEL[l] || l;
         return `<div class="dk-card dk-wear" style="--dk-c:${dkColor(name)}"><div class="dk-head">${dkAva(name)}<b>${esc(name)}</b><i class="dk-tag${pinned ? ' hot' : ''}">${pinned ? 'pinned' : 'auto'}</i></div>
           <p class="quiet">${pinned ? `Held as ${esc(label(cur))} until the story dresses ${esc(name)} again.` : `The story says ${esc(label(cur))}${o.why?.[k] && o.why[k] !== 'default' ? ` (${esc(o.why[k])})` : ''}.`}</p>
           <select data-outfit="${k}" aria-label="${esc(name)}'s outfit"><option value="auto"${pinned ? '' : ' selected'}>Auto · ${esc(label(auto[k] || cur))}</option>${looks.map((l) => `<option value="${l}"${pinned && cur === l ? ' selected' : ''}>${esc(label(l))}</option>`).join('')}</select></div>`; }).join('');

@@ -86,6 +86,7 @@ void main(){
   float l=dot(c.rgb, vec3(.3,.59,.11)); c.rgb=mix(c.rgb, vec3(l), desat)*bright; c.rgb=mix(c.rgb, vec3(1.)*c.a, flash);
   gl_FragColor=c*alpha; }`;
 
+const RED_GLOW = [1, .38, .15];   // Sean in his redesigned costume (pixel/big/sean_kayama*, 2026-11-01)
 const GLOW_RGB = { sean: [1, .82, .25], juri: [1, .82, .25], mirko: [1, .42, .48], momo: [1, .52, .78], midnight: [.92, .48, .96] };
 const GLOW_BASE = { sean: .82, juri: .75, mirko: .10, momo: .08, midnight: .12 };
 const now = () => performance.now() / 1000, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
@@ -186,7 +187,7 @@ export function createRig(frame, castEl) {
             const piv = (sp) => sp.eyes.length ? (sp.eyes[0][1] + (sp.eyes[1] || sp.eyes[0])[1]) / 2 + .085 : .3;
             gl.uniform1f(P.U.pivot, lerp(piv(A), piv(B), mixT)); gl.uniform1f(P.U.tilt, sw * 18);
             gl.uniform1f(P.U.glow, (GLOW_BASE[c.key] || 0) * (1 + c.glowK * 1.1) + (c.glowK > .05 && !GLOW_BASE[c.key] ? c.glowK * .45 : 0));
-            const GC = GLOW_RGB[c.key] || GLOW_RGB.sean; gl.uniform3f(P.U.glowC, GC[0], GC[1], GC[2]);
+            const GC = c.key === 'sean' && /sean_kayama/.test(c.cur?.src || '') ? RED_GLOW : GLOW_RGB[c.key] || GLOW_RGB.sean; gl.uniform3f(P.U.glowC, GC[0], GC[1], GC[2]);
             gl.uniform1f(P.U.bright, c.lit); gl.uniform1f(P.U.desat, (1 - Math.min(1, c.lit)) * .9); gl.uniform1f(P.U.flash, c.flash); gl.uniform1f(P.U.alpha, alpha);
             gl.drawArrays(gl.TRIANGLES, 0, 6);
         }

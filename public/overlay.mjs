@@ -10,6 +10,7 @@
 //   5. Remade & Multi-Frame Animated Pixel Portrait Cut-In Cards (.port) with pixel-art emote badges
 const now = () => performance.now() / 1000, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const SPARKS = { sean: 1, juri: .65 };
+const isRed = (c) => c?.key === 'sean' && /sean_kayama/.test(c.src || '');   // Sean's redesigned costume: red-orange lightning (2026-11-01)
 const AURA = new Set(['mirko', 'momo', 'midnight']);
 const LABELS = { sean: 'SEAN // RAIJIN', mirko: 'MIRKO // RUMI USAGIYAMA', momo: 'MOMO YAOYOROZU // CREATI', midnight: 'MIDNIGHT // NEMURI KAYAMA', juri: 'JURI // LITTLE ECHO' };
 const SUBS = { romance: '💘 HEARTBEAT CLIMAX // DOKI-DOKI', dualgaze: '⚡ LOCKED GAZE // UNSPOKEN TENSION', awakening: '🔥 PLUS ULTRA // OVERCLOCK AWAKENING', drama: '⚡ DRAMATIC TURNING POINT' };
@@ -753,14 +754,14 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
         }
         if (!c.sparks.length) return;
         const grief = c.expr === 'sadness' || c.expr === 'fear', rage = c.expr === 'anger' && c.glowK > .4;
-        ox.save(); ox.globalCompositeOperation = 'lighter'; ox.lineCap = 'round'; ox.lineJoin = 'round'; ox.shadowColor = grief ? '#ff9b26' : '#ffd23f';
+        ox.save(); ox.globalCompositeOperation = 'lighter'; ox.lineCap = 'round'; ox.lineJoin = 'round'; const red = isRed(c); ox.shadowColor = grief ? '#ff9b26' : red ? '#ff5a1f' : '#ffd23f';
         for (let i = c.sparks.length - 1; i >= 0; i--) {
             const p = c.sparks[i], age = t - p.t0; if (age > p.life) { c.sparks.splice(i, 1); continue; }
             const k = 1 - age / p.life, u = s * .016 * (1 + c.glowK * .85); let x = x0 + p.x * s, y = y0 + p.y * s, h = p.seed;
             if (i % 3 === 0 && okImg(vfxImg('lightning_arc'))) {
                 drawPixelSprite('lightning_arc', x, y, Math.max(18, s * 0.095), (p.seed % 6.28), k * 0.85);
             }
-            ox.strokeStyle = grief ? `rgba(255,155,45,${(.58 * k).toFixed(3)})` : rage ? `rgba(255,235,140,${(.72 * k).toFixed(3)})` : `rgba(255,214,70,${(.55 * k).toFixed(3)})`;
+            ox.strokeStyle = grief ? `rgba(255,155,45,${(.58 * k).toFixed(3)})` : rage ? `rgba(${red ? '255,190,145' : '255,235,140'},${(.72 * k).toFixed(3)})` : `rgba(${red ? '255,90,31' : '255,214,70'},${(.55 * k).toFixed(3)})`;
             ox.lineWidth = Math.max(2.2, u * .45); ox.shadowBlur = u * 1.1;
             ox.beginPath(); ox.moveTo(x, y); const pts = [[x, y]];
             for (let j = 0; j < p.n; j++) { h = (h * 9301 + 49297) % 233280; const a = (h / 233280) * Math.PI * 2; x += Math.cos(a) * u * (1.2 + (j % 2)); y += Math.sin(a) * u * (1.2 + (j % 2)); ox.lineTo(x, y); pts.push([x, y]); }
@@ -861,7 +862,7 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
         const ease = (1 - Math.pow(1 - enter, 3)) * exit;
         const c = CH.get(sc.who), pChar = sc.partner ? CH.get(sc.partner) : null; if (!c) return;
         const isDual = sc.mode === 'dualgaze' && pChar, isRom = sc.mode === 'romance', isAwk = sc.mode === 'awakening';
-        const accA = isRom ? '#ff7eb6' : isAwk ? '#ffe875' : (colorOf(sc.who) || '#ffd23f'); const accB = pChar ? (colorOf(sc.partner) || '#ff5268') : accA;
+        const accA = isRom ? '#ff7eb6' : isAwk ? '#ffe875' : (isRed(c) ? '#ff5a1f' : colorOf(sc.who) || '#ffd23f'); const accB = pChar ? (isRed(pChar) ? '#ff5a1f' : colorOf(sc.partner) || '#ff5268') : accA;
         const drawStripe = (ch, cy, bandH, tilt, slideDir, accent, labelSide) => {
             const im = ch.src ? imgOf(ch.src) : null; const fa = ch.face || { x: .5, y: .2, fd: .08 };
             const span = clamp(fa.fd * 1.7, .095, .16); const slideX = (1 - ease) * W * .45 * slideDir;

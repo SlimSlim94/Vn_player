@@ -141,8 +141,9 @@ const hasSet = (k) => !!(k && INDEX()[k]);
 function damageOf(key, i = S.cur) { const d = S.story?.damage?.[key]; if (!d) return 0; if (d.user) return d.lvl | 0; return Math.max(0, (d.lvl | 0) - Math.floor(Math.max(0, i - (d.at | 0)) / 4)); }
 function lookOf(key) {
     const o = S.outfit?.[key]; let look = o && o !== 'hero' && hasSet(`${key}@${o}`) ? o : null;
-    const lv = damageOf(key); const pre = look === 'classic' || look === 'hero2' ? `${look}_` : '';   // looks with their own act / damage sets (Momo's classic and hero2)
-    if (lv && (!look || look === 'classic' || look === 'hero2') && hasSet(`${key}@${pre}dmg${lv}`)) look = `${pre}dmg${lv}`;
+    const own = look === 'classic' || look === 'hero2' || look === 'kayama';   // looks with their own act / damage sets (Momo's classic and hero2, Sean's kayama)
+    const lv = damageOf(key); const pre = own ? `${look}_` : '';
+    if (lv && (!look || own) && hasSet(`${key}@${pre}dmg${lv}`)) look = `${pre}dmg${lv}`;
     return look;
 }
 const entryOf = (key, look) => (look && INDEX()[`${key}@${look}`]) || INDEX()[key];
@@ -178,7 +179,7 @@ function actPoseFor(key, idx, pages = S.pages, meta = S.meta) {
 }
 function spriteFor(key, idx = S.page, pages = S.pages, meta = S.meta) {   // one character's picture for a page
     if (!hasSet(key)) return null;
-    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = look === 'classic' || look === 'hero2' ? `${look}_act` : 'act';
+    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = /^(classic|hero2|kayama)(?:_dmg\d)?$/.test(look || '') ? `${look.replace(/_dmg\d$/, '')}_act` : 'act';
     if (act && INDEX()[`${key}@${actLook}`]?.emos?.[act]) { const e = INDEX()[`${key}@${actLook}`]; const stem = e.emos[act]; return { key, look: actLook, stem, src: bigUrl(key, actLook, stem), eyes: e.eyes?.[stem] || [], est: !!e.est?.[stem] }; }
     const entry = entryOf(key, look); const stem = stemOf(entry, exprAt(key, idx, pages, meta)); if (!stem) return null;
     const used = entry === INDEX()[key] ? null : look;
@@ -346,9 +347,10 @@ function setFace(holder, src) {   // crossfade the expression: the new face load
     under.src = src;
 }
 // the eye glow the SillyTavern stage shades in WebGL: Sean's and Juri's gold at full, the main cast's catchlight softer
+const RED = ['255,98,40', .8];   // Sean in his redesigned costume (the Kayama set, 2026-11-01): red-orange eyes and sparks
 const GLOW = { sean: ['255,210,63', .75], juri: ['255,210,63', .75], mirko: ['255,107,122', .28], momo: ['255,133,199', .22], midnight: ['235,122,245', .32] };
 function setEyes(holder, w) {
-    holder.querySelectorAll('.eye').forEach((e) => e.remove()); const g = GLOW[w.key]; if (!g) return;
+    holder.querySelectorAll('.eye').forEach((e) => e.remove()); const g = w.key === 'sean' && /sean_kayama/.test(w.sprite?.src || '') ? RED : GLOW[w.key]; if (!g) return;
     for (const [x, y, ew] of w.sprite.eyes || []) { const e = document.createElement('i'); e.className = 'eye'; e.style.left = `${(x * 100).toFixed(2)}%`; e.style.top = `${(y * 100).toFixed(2)}%`; e.style.setProperty('--w', `${(Math.max(ew || .02, .015) * 220).toFixed(1)}%`); e.style.setProperty('--c', g[0]); e.style.setProperty('--k', g[1]); holder.appendChild(e); }
 }
 function renderCast() {
@@ -940,6 +942,7 @@ function renderVoicesLine() {
 // ---------- engine ----------
 async function refresh({ goto = null, page = 0, push = false } = {}) {
     const s = await (await fetch('/api/state')).json();
+    if (!Array.isArray(s?.messages)) return;   // the engine is reopening the story (503): its 'ready' event refreshes again
     S.messages = s.messages; S.user = s.user; S.members = s.members || []; S.castInfo = s.cast || []; S.profiles = s.profiles || []; S.profile = s.profile || ''; S.recall = s.recall || ''; S.story = s.story || {}; S.vnfx = s.vnfx || null;
     S.sceneCache.clear();
     if (goto === 'last') show(S.messages.length - 1, page, { push }); else if (typeof goto === 'number') show(goto, page, { push });
