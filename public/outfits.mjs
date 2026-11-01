@@ -11,12 +11,12 @@
 // Outfits: hero (the main sprite set: costume for Sean, pro gear for Mirko/Midnight, the normal sprites for Momo and
 // Juri), casual, vigilante (Sean's masked look, Momo's matching black-and-purple), gown (hospital), sleep (pyjamas).
 
-export const OUTFITS = ['hero', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless', 'classic', 'hero2', 'kayama'];   // shirtless: Sean only; classic: Momo's original red costume (2026-10-18); kayama: Sean's redesigned hero costume (2026-11-01)
+export const OUTFITS = ['hero', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless', 'classic', 'hero2', 'kayama', 'ember'];   // shirtless: Sean only; classic: Momo's original red costume (2026-10-18); kayama: Sean's redesigned hero costume, ember: Momo's matching partner costume (2026-11-01)
 // who is tracked: the roster key, how the prose names them, and which outfits they own art for
 const GENDER = { sean: 'm', juri: 'm', momo: 'f', mirko: 'f', midnight: 'f' };
 export const TRACKED = {
     sean: { who: /\b(?:Sean|Boom|Kasura|Raijin|Mr\.? Kayama|Kayama[- ]kun)\b/i, has: ['hero', 'kayama', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless'] },   // 2026-11-01: Sean took the Kayama name; plain "Kayama" stays Midnight's
-    momo: { who: /\b(?:Momo|Yaoyorozu|Creati)\b/i, has: ['hero', 'classic', 'hero2', 'casual', 'vigilante', 'gown', 'sleep'] },
+    momo: { who: /\b(?:Momo|Yaoyorozu|Creati)\b/i, has: ['hero', 'ember', 'classic', 'hero2', 'casual', 'vigilante', 'gown', 'sleep'] },
     mirko: { who: /\b(?:Mirko|Rumi|Usagiyama)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
     midnight: { who: /\b(?:Midnight|Nemuri|(?<!\b(?:Mr\.?|Sean) )Kayama(?![- ]kun))\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
     juri: { who: /\b(?:Juri|Violet-Two|Violet Two)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
@@ -167,7 +167,9 @@ export function outfitState({ chat = [], upto = null, place = '', settings = nul
     // Momo's hero look is her ORIGINAL red costume (user 2026-10-18: "for now I'd like all sprites to be her original")
     // until she becomes Sean's partner and gets a new outfit: then settings.momoHeroLook = 'partner' brings back the
     // black-and-purple hero set. The matching vigilante outfit stays its own cue either way.
-    if (state.momo === 'hero') state.momo = settings?.momoHeroLook === 'partner' ? 'hero2' : 'classic';   // 2026-10-28: the partner look is the new black-and-gold set (hero2), not the old black-and-purple one
+    // 2026-11-01 (user: "Active now"): her hero look is the ember partner costume that matches Sean's Kayama set;
+    // momoHeroLook = 'classic' brings back the red original, 'partner' the black-and-gold hero2
+    if (state.momo === 'hero') state.momo = settings?.momoHeroLook === 'classic' ? 'classic' : settings?.momoHeroLook === 'partner' ? 'hero2' : 'ember';   // 2026-10-28: the partner look is the new black-and-gold set (hero2), not the old black-and-purple one
     // Sean's hero look is his redesigned costume (the Kayama set, user 2026-11-01: "make it the active set for my hero costumed
     // form"); settings.seanHeroLook = 'raijin' brings back the first, gold-trimmed costume
     // (a pin on plain 'hero' in the outfit picker still shows the first costume)

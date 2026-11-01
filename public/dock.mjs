@@ -200,8 +200,8 @@ async function renderInjuries() {
         try { const key = await api('injuryKey', $('#inj-who').value); if (!key) throw new Error('unknown character'); await api('injuryRecord', [{ key, part: partOf(text), lvl, side: sideOf(text), note: text }], id); await V().refresh(); await renderInjuries(); } catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); } };
 }
 // ---- Wardrobe: the looks each character has sheets for (VN-FX pixel/big index: key@look), Auto or a pin ----
-const LOOK_LABEL = { hero: 'Hero gear', kayama: 'Hero gear (redesign)', classic: 'Original hero costume (red)', casual: 'Casual', vigilante: 'Vigilante', shirtless: 'Shirtless', sleep: 'Sleepwear', gown: 'Hospital gown' };
-const looksOf = (key) => { const big = V().S.assets?.big || {}; if (!big[key]) return []; const looks = ['hero']; for (const k of Object.keys(big)) { const [c, l] = k.split('@'); if (c === key && l && !/^(?:(?:classic|hero2|kayama)_)?(?:act|dmg\d)$/.test(l)) looks.push(l); } return looks; };
+const LOOK_LABEL = { hero: 'Hero gear', kayama: 'Hero gear (redesign)', ember: 'Partner costume (black)', classic: 'Original hero costume (red)', casual: 'Casual', vigilante: 'Vigilante', shirtless: 'Shirtless', sleep: 'Sleepwear', gown: 'Hospital gown' };
+const looksOf = (key) => { const big = V().S.assets?.big || {}; if (!big[key]) return []; const looks = ['hero']; for (const k of Object.keys(big)) { const [c, l] = k.split('@'); if (c === key && l && !/^(?:(?:classic|hero2|kayama|ember)_)?(?:act|dmg\d)$/.test(l)) looks.push(l); } return looks; };
 function wardrobeHtml() {
     const S = V().S; let o = { state: {}, why: {} }; try { o = outfitState({ chat: S.messages, upto: S.cur, place: S.scene?.label || '', settings: S.vnfx }) || o; } catch { /* none */ }
     const auto = (() => { try { return outfitState({ chat: S.messages, upto: S.cur, place: S.scene?.label || '', settings: { ...(S.vnfx || {}), outfitPins: {}, userOutfit: 'auto', momoOutfit: 'auto' } })?.state || {}; } catch { return {}; } })();

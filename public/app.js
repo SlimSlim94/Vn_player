@@ -142,7 +142,7 @@ const hasSet = (k) => !!(k && INDEX()[k]);
 function damageOf(key, i = S.cur) { const d = S.story?.damage?.[key]; if (!d) return 0; if (d.user) return d.lvl | 0; return Math.max(0, (d.lvl | 0) - Math.floor(Math.max(0, i - (d.at | 0)) / 4)); }
 function lookOf(key) {
     const o = S.outfit?.[key]; let look = o && o !== 'hero' && hasSet(`${key}@${o}`) ? o : null;
-    const own = look === 'classic' || look === 'hero2' || look === 'kayama';   // looks with their own act / damage sets (Momo's classic and hero2, Sean's kayama)
+    const own = look === 'classic' || look === 'hero2' || look === 'kayama' || look === 'ember';   // looks with their own act / damage sets (Momo's classic and hero2, Sean's kayama)
     const lv = damageOf(key); const pre = own ? `${look}_` : '';
     if (lv && (!look || own) && hasSet(`${key}@${pre}dmg${lv}`)) look = `${pre}dmg${lv}`;
     return look;
@@ -180,7 +180,7 @@ function actPoseFor(key, idx, pages = S.pages, meta = S.meta) {
 }
 function spriteFor(key, idx = S.page, pages = S.pages, meta = S.meta) {   // one character's picture for a page
     if (!hasSet(key)) return null;
-    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = /^(classic|hero2|kayama)(?:_dmg\d)?$/.test(look || '') ? `${look.replace(/_dmg\d$/, '')}_act` : 'act';
+    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = /^(classic|hero2|kayama|ember)(?:_dmg\d)?$/.test(look || '') ? `${look.replace(/_dmg\d$/, '')}_act` : 'act';
     if (act && INDEX()[`${key}@${actLook}`]?.emos?.[act]) { const e = INDEX()[`${key}@${actLook}`]; const stem = e.emos[act]; return { key, look: actLook, stem, src: bigUrl(key, actLook, stem), eyes: e.eyes?.[stem] || [], est: !!e.est?.[stem] }; }
     const entry = entryOf(key, look); const stem = stemOf(entry, exprAt(key, idx, pages, meta)); if (!stem) return null;
     const used = entry === INDEX()[key] ? null : look;
@@ -712,7 +712,7 @@ function renderPage() {
 const PORT_RULES = [['cryjoy', 2, ['cryjoy', 'love']], ['tear', 3, ['cry']], ['gloom', 3, ['gloom', 'cry']], ['love', 2, ['love']], ['shock', 2, ['shock']], ['anger', 3, ['anger', 'stern']], ['menace', 2, ['menace', 'stern', 'anger']], ['proud', 3, ['proud']], ['sweat', 3, ['worry']], ['dread', 3, ['worry']], ['blush', 3, ['blush', 'shy']], ['fire', 3, ['fire', 'stern']], ['smug', 2, ['smug']], ['warm', 2, ['smile', 'happy']], ['laugh', 2, ['laugh', 'smile', 'happy']]];
 const ROMANCE_MOMENTS = new Set(['kiss', 'forehead', 'handhold', 'hand', 'cuddle', 'hug', 'embrace', 'comfort', 'cheek', 'chin']);
 const NO_ROMANCE = (a, b) => !a || !b || a === 'juri' || b === 'juri' || (a === 'midnight' && b === 'sean') || (a === 'sean' && b === 'midnight');
-const LOCAL_PORT_KEYS = new Set(['sean', 'sean_kayama', 'momo', 'mirko', 'midnight']);   // sean_kayama: his cards in the redesigned costume (2026-11-01)
+const LOCAL_PORT_KEYS = new Set(['sean', 'sean_kayama', 'momo', 'momo_ember', 'mirko', 'midnight']);   // sean_kayama: his cards in the redesigned costume (2026-11-01)
 const LOCAL_PORT_EYES = {};
 for (const k of LOCAL_PORT_KEYS) fetch(`/pixel/portrait/${k}/eyes.json`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) LOCAL_PORT_EYES[k] = d; }).catch(() => {});
 function portraitFor(key, mood) {
@@ -766,7 +766,7 @@ function stageBeats() {
         const n = S.portN?.cur === S.cur && S.portN?.take === (m?.swipe_id ?? 0) ? S.portN : { cur: S.cur, take: m?.swipe_id ?? 0, n: 0, at: -9 };
         if (n.n >= 5 || (idx - n.at < 2 && pt.lvl < 3) || !once('port:' + k)) continue;
         S.portN = { ...n, n: n.n + 1, at: idx }; const box = [...$('#cast').children].find((a) => a.dataset.key === k); const side = box ? (parseFloat(box.style.getPropertyValue('--x')) < 50 ? 1 : -1) : (k === 'sean' ? -1 : 1);
-        const isLocal = LOCAL_PORT_KEYS.has(k); const red = k === 'sean' && /^kayama/.test(lookOf('sean') || ''); const pk = red ? 'sean_kayama' : k;
+        const isLocal = LOCAL_PORT_KEYS.has(k); const red = k === 'sean' && /^kayama/.test(lookOf('sean') || ''); const pk = red ? 'sean_kayama' : k === 'momo' && /^ember/.test(lookOf('momo') || '') ? 'momo_ember' : k;   // momo_ember: her partner costume's cards
         const src = isLocal ? `/pixel/portrait/${pk}/${pt.type}.png` : `/st/pixel/portrait/${k}/${pt.type}.png`;
         const stripSrc = isLocal ? `/pixel/portrait/${pk}/${pt.type}_strip.png` : null;
         const eyes = (isLocal && LOCAL_PORT_EYES[pk]?.[pt.type]) || S.assets?.portraits?.[k]?.eyes?.[pt.type] || null;
