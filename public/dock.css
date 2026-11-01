@@ -59,7 +59,7 @@
 #dock .dock-btn[data-tool="chronicle"]::after { content: "CHRON"; }
 #dock .dock-btn[data-tool="inner"]::after { content: "THINK"; }
 #dock .dock-btn[data-tool="clock"]::after { content: "CLOCK"; }
-#dock .dock-btn[data-tool="phone"]::after { content: "PHONE"; }
+#dock .dock-btn[data-tool="phone"]::after { content: "HERONET"; }
 #dock .dock-btn[data-tool="hud"]::after { content: "HUD"; }
 
 #dock .dock-btn:hover,

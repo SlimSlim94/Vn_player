@@ -2052,74 +2052,17 @@ button.wide:hover {
 #secrets-list .secret-rule { margin-top: 14px; font-size: 13px; color: var(--mute); }
 #secret-form textarea { width: 100%; margin: 6px 0; font: 14.5px/1.5 var(--sans); }
 
-/* ---- SEAN'S PHONE (#phone-body) ---- */
-#phone-body .thread {
-  margin: 12px 0 18px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: rgba(12, 16, 25, 0.72);
-  border: 1px solid var(--seam);
-}
-#phone-body .thread b {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--caps);
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--seam);
-}
-#phone-body .thread b::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
-}
-#phone-body .msg {
-  max-width: 86%;
-  padding: 9px 13px;
-  border-radius: 14px 14px 14px 4px;
-  margin: 6px 0;
-  font-size: 14.5px;
-  line-height: 1.42;
-  background: #161e2e;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  color: var(--fg);
-}
-#phone-body .msg.me {
-  margin-left: auto;
-  border-radius: 14px 14px 4px 14px;
-  background: linear-gradient(135deg, #7fb7ff, #5494f0);
-  border-color: transparent;
-  color: var(--accent-ink);
-  font-weight: 500;
-}
-#phone-body .msg small { display: block; font-size: 11.5px; color: inherit; opacity: .68; margin-top: 3px; }
-#phone-body .post {
-  padding: 12px 14px;
-  margin: 6px 0;
-  border-radius: 14px;
-  background: rgba(14, 19, 30, 0.65);
-  border: 1px solid var(--seam);
-  font-size: 14.5px;
-  line-height: 1.45;
-  color: var(--fg2);
-}
-#phone-body .post b { color: var(--fg); font-weight: 600; }
-#phone-body .post i { color: var(--mute); font-style: normal; font-size: 12.5px; margin-left: 6px; }
-#phone-body .post .stats { display: block; margin: 6px 0 0; }
+/* ---- HERONET (#phone-body): the feed VN-FX's side model writes (the texts were dropped 2026-11-01) ---- */
+#feed-picks { display: flex; gap: 6px; overflow-x: auto; margin: 0 -20px 2px; padding: 2px 20px 8px; scrollbar-width: none; overscroll-behavior-x: contain; }
+#feed-picks::-webkit-scrollbar { display: none; }
+#feed-picks button { flex: none; width: auto; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13.5px; font-weight: 600; white-space: nowrap; border-color: var(--seam); }
+#feed-picks button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 #phone-body .feed-head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin: 18px 0 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 14px 0 8px;
   font-family: var(--caps);
   font-size: 13.5px;
   letter-spacing: .16em;
@@ -2127,11 +2070,61 @@ button.wide:hover {
   color: var(--accent);
 }
 #phone-body .feed-head .tag { color: var(--fg); font-weight: 600; letter-spacing: .04em; text-transform: none; }
-#phone-body .feed-head small { margin-left: auto; font-size: 11.5px; letter-spacing: .04em; text-transform: none; color: var(--mute); }
+#phone-body .feed-head small { margin-left: auto; font-family: var(--sans); font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--mute); }
+#phone-body .trends { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+#phone-body .trends span { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; color: var(--fg2); background: var(--well-hi); border: 1px solid var(--seam); }
+#phone-body .post {
+  padding: 12px 14px;
+  margin: 8px 0;
+  border-radius: 14px;
+  background: rgba(14, 19, 30, 0.65);
+  border: 1px solid var(--seam);
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--fg2);
+}
+#phone-body .who { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+#phone-body .who b { color: var(--fg); font-weight: 600; }
+#phone-body .who .v { color: var(--accent); font-size: 12px; }
+#phone-body .who i { color: var(--mute); font-style: normal; font-size: 12.5px; }
+#phone-body .txt { margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#phone-body .img {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--well-hi);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  font-style: italic;
+}
+#phone-body .img svg { flex: none; width: 18px; height: 18px; margin-top: 1px; fill: none; stroke: var(--mute); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#phone-body .quote { margin-top: 8px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 13.5px; }
+#phone-body .poll { display: grid; gap: 6px; margin-top: 8px; }
+#phone-body .poll > b { color: var(--fg); font-weight: 600; }
+#phone-body .poll .opt {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--well);
+  font-size: 13.5px;
+  color: var(--fg);
+}
+#phone-body .poll .opt::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--pct); background: var(--accent-glow); }
+#phone-body .poll .opt > * { position: relative; }
+#phone-body .poll .opt i { font-style: normal; color: var(--fg2); font-variant-numeric: tabular-nums; }
+#phone-body .poll small { color: var(--mute); font-size: 12px; }
+#phone-body .stats { display: block; margin-top: 8px; color: var(--mute); font-style: normal; font-size: 12.5px; }
 #phone-body .replies { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--seam); }
 #phone-body .reply { padding: 6px 0 2px; font-size: 13.5px; color: var(--fg2); }
-#phone-body .reply b { color: var(--fg); font-weight: 600; }
-#phone-body .reply i { color: var(--mute); font-style: normal; font-size: 12px; margin-left: 6px; }
+#phone-body .reply .who i { font-size: 12px; }
+#phone-body .reply .stats { margin-top: 4px; }
 
 /* ---- DESKTOP / TABLET THEATRE PRESENTATION ---- */
 @media (min-width: 900px) {

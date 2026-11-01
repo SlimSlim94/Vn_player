@@ -1,5 +1,5 @@
 // VN Player service worker: the shell installs, assets (backgrounds, sprites) cache as they are seen; the engine API never caches.
-const SHELL = 'vnp-shell-v30', ASSETS = 'vnp-assets-v1';
+const SHELL = 'vnp-shell-v31', ASSETS = 'vnp-assets-v1';
 const shell = ['/', '/index.html', '/app.js', '/style.css', '/outfits.mjs', '/parse.mjs', '/rig.mjs', '/overlay.mjs', '/extras.mjs', '/extras.css', '/dock.mjs', '/dock.css', '/sfx.mjs', '/cast.json', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png',
     '/fonts/SourceSans3-400.woff2', '/fonts/SourceSans3-400i.woff2', '/fonts/SourceSans3-600.woff2', '/fonts/BarlowCondensed-500.woff2', '/fonts/BarlowCondensed-600.woff2', '/fonts/BarlowCondensed-700.woff2',
     '/fonts/Literata-400.woff2', '/fonts/Literata-400i.woff2', '/fonts/Literata-600.woff2'];

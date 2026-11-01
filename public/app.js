@@ -243,7 +243,7 @@ function storyBadgesAt(idx, pages = S.pages, meta = S.meta) {
     if (idx === 0 && !m?.is_user && S.cur === S.messages.length - 1 && recallItems().length) out.push({ icon: '🧠', text: `${recallItems().length} MEMORIES RECALLED`, cls: 'b-thought' });
     if (idx === 0 && S.outfitChanges?.length && pages === S.pages) for (const c of S.outfitChanges) out.push({ icon: '👔', text: `${c.name.toUpperCase()} · ${c.outfit.toUpperCase()}`, cls: 'b-scene' });
     if (last && meta?.hudFields?.milestone) out.push({ icon: '★', text: `MILESTONE · ${meta.hudFields.milestone}`.toUpperCase().slice(0, 48), cls: 'b-gold' });
-    if (last && m?.phone && pages === S.pages) { const n = (m.phone.texts || []).filter((t) => !t.me).length; out.push({ icon: '📱', text: n ? `${n} NEW TEXT${n === 1 ? '' : 'S'}` : 'PHONE UPDATE', cls: 'b-thought' }); }
+    if (last && m?.phone?.feed && pages === S.pages) { const t = hashTag(String(m.phone.feed.tag || '')); out.push({ icon: '📱', text: `HERONET${t ? ' · ' + t : ''}`.toUpperCase().slice(0, 48), cls: 'b-thought' }); }
     return out;
 }
 function analyzeBeat(idx = S.page, pages = S.pages, meta = S.meta) {
@@ -429,7 +429,7 @@ function renderBar() {   // day · time and the place come from the latest HUD; 
     latest.hidden = S.cur >= S.messages.length - 1;
     document.dispatchEvent(new CustomEvent('vnp:bar'));   // extras.mjs corrects the day from the story clock
     const n = recallItems().length; const chip = $('#btn-recall'); chip.hidden = !n; chip.textContent = `${n} recalled`;
-    const ph = m?.phone; const pc = $('#btn-phone'); pc.hidden = !ph; if (ph) pc.querySelector('span').textContent = String((ph.texts || []).filter((t) => !t.me).length || (ph.feed?.length || 0));
+    const posts = Array.isArray(m?.phone?.feed) ? m.phone.feed : m?.phone?.feed?.posts; const pc = $('#btn-phone'); pc.hidden = !posts?.length; if (posts?.length) pc.querySelector('span').textContent = String(posts.length);   // this message moved HeroNet: its post count
     // the song named in the user's latest line stays "now playing" on the frame until the next one
     let song = null; for (let k = S.cur; k >= Math.max(0, S.cur - 3) && !song; k--) { const mm = S.messages[k]; if (mm?.is_user) { const s = mm.mes.match(SONG); if (s) song = s[1]; } }
     const np = $('#nowplaying'); np.hidden = !song; if (song) np.querySelector('span').textContent = song;
@@ -977,7 +977,7 @@ function listen() {
             case 'ping': break;
             case 'hello': if (ev.ready) { status(''); catchUp(ev); } else status('engine starting'); showAlert(ev.alert); break;
             case 'alert': showAlert(ev); break;
-            case 'engine': if (ev.state === 'ready') { status(''); refresh({ goto: 'last' }); } else if (ev.state === 'failed') status('engine failed'); break;
+            case 'engine': if (ev.state === 'ready') { status(''); refresh({ goto: 'last' }); } else if (ev.state === 'reloading') status('reopening the story…'); else if (ev.state === 'failed') status('engine failed'); break;
             case 'generation':
                 if (ev.state === 'started' && ['normal', 'swipe', 'regenerate', 'continue'].includes(ev.kind)) hideAlert();
                 if (ev.state === 'started') { S.generating = true; handoffDone = false; S.streamFetched.clear(); setBusy(true); setMode('stream'); $('#script-text').innerHTML = '<p><span class="cursor"></span></p>'; status('writing'); clearAttach(); }
@@ -1208,23 +1208,42 @@ $('#sheet-log').addEventListener('click', (e) => {
 let editing = null;
 function openEdit(i) { const m = S.messages[i]; if (!m) return; editing = i; $('#edit-title').textContent = `Edit ${m.is_user ? 'your line' : m.name || 'the reply'} (${i + 1})`; $('#edit-text').value = m.mes; openSheet('#sheet-edit'); }
 $('#edit-save').onclick = async () => { if (editing == null) return; const i = editing; await post('/api/edit', { i, text: $('#edit-text').value }); closeSheets(); await refresh({ goto: i, page: S.cur === i ? S.page : 0 }); };
-// Sean's phone (VN-FX's side model writes it after a reply; the engine hands it over per message). The texts are the
-// latest update's; the HeroNet feed is the latest one that moved (it only moves after a public scene), with its time.
-function openPhone() {
-    let ph = null, at = -1; for (let k = S.cur; k >= 0 && !ph; k--) { ph = S.messages[k]?.phone || null; at = k; }
-    const body = $('#phone-body'); if (!ph) { body.innerHTML = '<p class="quiet">Nothing on the phone yet.</p>'; openSheet('#sheet-phone'); return; }
-    const threads = new Map(); for (const t of ph.texts || []) { const k = t.thread || t.from || 'Unknown'; threads.set(k, [...(threads.get(k) || []), t]); }
-    let html = '';
-    for (const [name, msgs] of threads) html += `<div class="thread"><b>${esc(name)}</b>${msgs.map((t) => `<div class="msg${t.me ? ' me' : ''}">${esc(t.text)}${t.t ? `<small>${esc(t.t)}</small>` : ''}</div>`).join('')}</div>`;
-    // VN-FX stores the feed as { tag, posts } (2026-10-30: the old check wanted a plain list, so HeroNet never showed here)
-    let feed = null, feedAt = '';
-    for (let k = at; k >= 0 && !feed; k--) { const f = S.messages[k]?.phone?.feed; const posts = Array.isArray(f) ? f : f?.posts; if (Array.isArray(posts) && posts.length) { feed = { tag: Array.isArray(f) ? '' : String(f.tag || ''), posts }; feedAt = String(S.messages[k].phone.at || ''); } }
-    if (feed) {
-        const post = (p, cls = 'post') => `<div class="${cls}"><b>${esc(String(p.name || p.handle || ''))}</b>${p.handle ? `<i>@${esc(String(p.handle))}</i>` : ''}${p.t ? `<i>${esc(String(p.t))}</i>` : ''}<div>${esc(String(p.text || ''))}</div>${(p.likes ?? p.hearts) != null || (p.rt ?? p.reposts) != null ? `<i class="stats">♥ ${esc(String(p.likes ?? p.hearts ?? 0))} · ↻ ${esc(String(p.rt ?? p.reposts ?? 0))}</i>` : ''}${Array.isArray(p.replies) && p.replies.length ? `<div class="replies">${p.replies.map((r) => post(r, 'reply')).join('')}</div>` : ''}</div>`;
-        const tag = feed.tag ? (feed.tag.startsWith('#') ? feed.tag : '#' + feed.tag) : '';
-        html += `<h3 class="feed-head">HeroNet${tag ? ` <span class="tag">${esc(tag)}</span>` : ''}${feedAt && feedAt !== ph.at ? `<small>as of ${esc(feedAt)}</small>` : ''}</h3>` + feed.posts.map((p) => post(p)).join('');
+// HeroNet (VN-FX's side model writes it after every public scene, and with the world's own news and politics on a new
+// story day or a quiet stretch; the engine hands it over per message). 2026-11-01: the texts are gone (user: "remove the
+// text part since I haven't really used it"). The sheet shows the latest feed up to the message on screen; the earlier
+// ones are a tap away in the strip of tags. VN-FX stores a feed as { tag, trends, posts } (very old ones: a plain list).
+function feedsUpTo(i) {
+    const out = [];
+    for (let k = 0; k <= i && k < S.messages.length; k++) {
+        const ph = S.messages[k]?.phone; const f = ph?.feed; const posts = Array.isArray(f) ? f : f?.posts;
+        if (Array.isArray(posts) && posts.length) out.push({ i: k, at: String(ph.at || ''), tag: Array.isArray(f) ? '' : String(f.tag || ''), trends: Array.isArray(f?.trends) ? f.trends : [], posts });
     }
-    body.innerHTML = html || '<p class="quiet">Nothing on the phone yet.</p>'; openSheet('#sheet-phone');
+    return out;
+}
+const hashTag = (t) => (t ? (t.startsWith('#') ? t : '#' + t) : '');
+function feedHtml(feed) {
+    const who = (p) => { const raw = String(p.name || p.handle || ''); const v = p.v || raw.includes('✔'); return `<b>${esc(raw.replace(/\s*✔\s*/g, ' ').trim())}</b>${v ? '<span class="v" aria-label="verified">✔</span>' : ''}${p.handle ? `<i>@${esc(String(p.handle))}</i>` : ''}${p.t ? `<i>· ${esc(String(p.t))}</i>` : ''}`; };
+    const has = (v) => v != null && v !== '' && String(v) !== 'undefined';
+    const post = (p, cls = 'post') => `<div class="${cls}"><div class="who">${who(p)}</div>${p.text ? `<div class="txt">${esc(String(p.text))}</div>` : ''}`
+        + (p.img ? `<div class="img"><svg aria-hidden="true"><use href="#i-image"/></svg><span>${esc(String(p.img))}</span></div>` : '')
+        + (p.quote?.text ? `<div class="quote"><div class="who">${who(p.quote)}</div><div class="txt">${esc(String(p.quote.text))}</div></div>` : '')
+        + (p.poll?.options?.length ? `<div class="poll"><b>${esc(String(p.poll.q || ''))}</b>${p.poll.options.map((o) => { const pct = Math.max(0, Math.min(100, Math.round(Number(o.pct) || 0))); return `<div class="opt" style="--pct:${pct}%"><span>${esc(String(o.t ?? o))}</span><i>${pct}%</i></div>`; }).join('')}${p.poll.votes ? `<small>${esc(String(p.poll.votes))} votes</small>` : ''}</div>` : '')
+        + ((st) => (st ? `<i class="stats">${st}</i>` : ''))([has(p.likes ?? p.hearts) ? `♥ ${esc(String(p.likes ?? p.hearts))}` : '', has(p.rt ?? p.reposts) ? `↻ ${esc(String(p.rt ?? p.reposts))}` : ''].filter(Boolean).join(' · '))
+        + (Array.isArray(p.replies) && p.replies.length ? `<div class="replies">${p.replies.map((r) => post(r, 'reply')).join('')}</div>` : '') + '</div>';
+    const tag = hashTag(feed.tag);
+    return `<h3 class="feed-head">HeroNet${tag ? ` <span class="tag">${esc(tag)}</span>` : ''}${feed.at ? `<small>${esc(feed.at)}</small>` : ''}</h3>`
+        + ((tr) => (tr.length ? `<div class="trends" aria-label="Trending">${tr.map((t) => `<span>${esc(String(t))}</span>`).join('')}</div>` : ''))(feed.trends.filter((t) => String(t).toLowerCase() !== tag.toLowerCase()))
+        + feed.posts.map((p) => post(p)).join('');
+}
+function openPhone() {
+    const body = $('#phone-body'); const feeds = feedsUpTo(S.cur);
+    if (!feeds.length) { delete body.dataset.at; body.innerHTML = '<p class="quiet">HeroNet is quiet so far. It moves after a public scene, and with the world\'s news on a new story day.</p>'; openSheet('#sheet-phone'); return; }
+    const recent = feeds.slice(-12).reverse();
+    const show = (f) => { body.dataset.at = String(f.i); $('#feed-view').innerHTML = feedHtml(f); for (const b of body.querySelectorAll('#feed-picks button')) b.setAttribute('aria-pressed', String(Number(b.dataset.i) === f.i)); };
+    body.innerHTML = (recent.length > 1 ? `<div id="feed-picks" role="group" aria-label="Earlier feeds">${recent.map((f) => `<button type="button" data-i="${f.i}" aria-pressed="false">${esc(hashTag(f.tag) || f.at || `#${f.i + 1}`)}</button>`).join('')}</div>` : '') + '<div id="feed-view"></div>';
+    for (const b of body.querySelectorAll('#feed-picks button')) b.onclick = () => show(feeds.find((f) => f.i === Number(b.dataset.i)));
+    show(feeds[feeds.length - 1]);
+    openSheet('#sheet-phone');
 }
 // Author's secrets (2026-10-28): the lorebook entry of Narrator-only truths, read and extended from the phone (/api/lore)
 function renderSecrets(content) {

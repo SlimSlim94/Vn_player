@@ -38,7 +38,7 @@ const TOOLS = [
     { id: 'chronicle', icon: '📜', label: 'Chronicle', sheet: '#sheet-chronicle' },
     { id: 'inner', icon: '💭', label: 'Inner thoughts', sheet: '#sheet-inner', badge: () => (V().S.story?.inner || []).filter((n) => n.used == null).length },
     { id: 'clock', icon: '🕒', label: 'Story clock', sheet: '#sheet-clock' },
-    { id: 'phone', icon: '📱', label: "Sean's phone", sheet: '#sheet-phone' },
+    { id: 'phone', icon: '📱', label: 'HeroNet', sheet: '#sheet-phone' },
     { id: 'cast', icon: '🎴', label: 'Cast', sheet: '#sheet-cast', badge: () => D.castPending || 0 },
     { id: 'hud', icon: '🧠', label: 'HUD & memories', sheet: '#sheet-hud', badge: () => String(V().S.recall || '').split('\n').filter((l) => l.trim().length > 12).length },
 ];

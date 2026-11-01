@@ -878,16 +878,22 @@ async function dayBar() {
 }
 document.addEventListener('vnp:bar', () => { dayBar().catch(() => {}); });
 function augmentPhone() {
+    // HeroNet only (2026-11-01): Refresh asks the side model for the latest reply (a public scene: its reaction; otherwise
+    // the world's news and politics); Remember and Clear act on the feed on show (app.js keeps #phone-body's data-at)
     const sheet = $('#sheet-phone'); const body = $('#phone-body'); if (body.querySelector('.ex-phone-tools')) return;
-    let at = -1; for (let k = V().S.cur; k >= 0 && at < 0; k--) if (V().S.messages[k]?.phone) at = k;
-    body.insertAdjacentHTML('afterbegin', `<div class="ex-phone-tools"><button type="button" id="phone-check">Check the phone now</button>${at >= 0 ? `<button type="button" id="phone-remember">Remember this update</button><button type="button" id="phone-clear" class="dk-danger">Clear the phone</button>` : ''}<p class="quiet ex-note" id="phone-note" hidden></p></div>`);
-    const clr = $('#phone-clear'); if (clr) clr.onclick = async () => { try { await api('phoneClear', at); await V().refresh(); V().closeSheets(); V().status('phone cleared'); setTimeout(() => V().status(''), 2000); } catch (e) { note($('#phone-note'), e.message); } };
-    $('#phone-check').onclick = async () => { note($('#phone-note'), 'Asking the side model…'); try { await api('phoneCheck', lastReply()); await V().refresh(); note($('#phone-note'), 'Updated.'); $('#opt-phone').click(); } catch (e) { note($('#phone-note'), e.message); } };
-    const rem = $('#phone-remember'); if (rem) rem.onclick = async () => { try { const on = await api('phoneRemember', at, true); note($('#phone-note'), on ? 'Remembered: the writer will know.' : 'Not saved.'); } catch (e) { note($('#phone-note'), e.message); } };
-    for (const th of body.querySelectorAll('.thread')) {
-        const name = th.querySelector('b')?.textContent?.trim(); if (!name) continue;
-        th.insertAdjacentHTML('beforeend', `<div class="ex-reply"><input placeholder="Text ${esc(name)}…" aria-label="Reply to ${esc(name)}"><button type="button" aria-label="Send"><svg><use href="#i-send"/></svg></button></div>`);
-        const row = th.lastElementChild; row.querySelector('button').onclick = async () => { const t = row.querySelector('input').value.trim(); if (!t) return; V().closeSheets(); await V().post('/api/send', { text: `Sean texts ${name}: "${t.replace(/"/g, '’')}"` }); };
-    }
+    const at = () => Number(body.dataset.at ?? -1);
+    body.insertAdjacentHTML('afterbegin', `<div class="ex-phone-tools"><button type="button" id="phone-check">Refresh HeroNet</button>${at() >= 0 ? `<button type="button" id="phone-remember">Remember this feed</button><button type="button" id="phone-clear" class="dk-danger">Clear this feed</button>` : ''}<p class="quiet ex-note" id="phone-note" hidden></p></div>`);
+    const clr = $('#phone-clear'); if (clr) clr.onclick = async () => { try { await api('phoneClear', at()); await V().refresh(); V().closeSheets(); V().status('feed cleared'); setTimeout(() => V().status(''), 2000); } catch (e) { note($('#phone-note'), e.message); } };
+    $('#phone-check').onclick = async () => {
+        note($('#phone-note'), 'Asking the side model (about half a minute)…');
+        try {
+            const r = await api('phoneCheck', lastReply());
+            if (r?.error || r?.none) { note($('#phone-note'), r.error ? `It failed: ${r.error}` : r.none); return; }
+            await V().refresh();
+            if (!r?.feed) { note($('#phone-note'), 'HeroNet had nothing new to say.'); return; }
+            $('#opt-phone').click();
+        } catch (e) { note($('#phone-note'), e.message); }
+    };
+    const rem = $('#phone-remember'); if (rem) rem.onclick = async () => { try { const on = await api('phoneRemember', at(), true); note($('#phone-note'), on ? 'Remembered: the writer will know what was trending.' : 'Not saved.'); } catch (e) { note($('#phone-note'), e.message); } };
     sheet.scrollTop = 0;
 }

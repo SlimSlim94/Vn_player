@@ -29,6 +29,18 @@ export class Engine {
         if (this.readonly) await this.page.route(SAVE_ROUTES, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
         await this.page.exposeFunction('vnpEvent', (ev) => this.onEvent(ev));
         await this.page.goto(this.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        await this.open();
+        // VN-FX reloads a tab that runs an outdated copy of itself (its manifest version moved); this tab then woke on
+        // ST's welcome screen with no chat, and the player showed two system messages until a restart (2026-11-01).
+        // Any later load of the tab opens the group again; the player refreshes on the 'ready' that follows.
+        this.page.on('load', () => {
+            if (!this.ready || this.reopening) return;
+            this.ready = false; this.reopening = true; this.onEvent({ type: 'engine', state: 'reloading' });
+            this.open().catch((err) => this.onEvent({ type: 'engine', state: 'failed', text: String(err?.message || err) })).finally(() => { this.reopening = false; });
+        });
+    }
+
+    async open() {
         await this.page.waitForSelector('#rm_print_characters_block .character_select, #rm_print_characters_block .group_select', { state: 'attached', timeout: 90000 });
         await this.page.waitForTimeout(2500);
         await this.installListeners();
@@ -79,7 +91,8 @@ export class Engine {
             if (!name) throw new Error(`group ${this.groupId} unknown to ST`);
             await this.page.evaluate(async (n) => { const ctx = SillyTavern.getContext(); await ctx.executeSlashCommandsWithOptions(`/go ${n}`); }, name);
         }
-        await this.page.waitForFunction(() => document.querySelectorAll('#chat .mes').length > 0, null, { timeout: 60000 });
+        // the welcome screen has messages of its own: wait for the group itself (a reopen after a reload starts there)
+        await this.page.waitForFunction((id) => SillyTavern.getContext().groupId === id && document.querySelectorAll('#chat .mes').length > 0, this.groupId, { timeout: 60000 });
         await this.page.waitForTimeout(1500);
     }
 
@@ -103,7 +116,8 @@ export class Engine {
                 messages: (ctx.chat || []).map((m, i) => ({
                     i, is_user: !!m.is_user, is_system: !!m.is_system, name: m.name, mes: m.mes ?? '',
                     swipe_id: m.swipe_id ?? 0, swipes: Array.isArray(m.swipes) ? m.swipes.length : 1, date: m.send_date ?? null,
-                    phone: m.extra?.vnfx_phone && (m.extra.vnfx_phone.texts?.length || m.extra.vnfx_phone.feed) ? { texts: m.extra.vnfx_phone.texts || [], feed: m.extra.vnfx_phone.feed || null, at: m.extra.vnfx_phone.at || '' } : null,
+                    // HeroNet only (2026-11-01: the user dropped the texts); a message carries its feed when the feed moved there
+                    phone: m.extra?.vnfx_phone?.feed && !m.extra.vnfx_phone.quiet ? { feed: m.extra.vnfx_phone.feed, at: m.extra.vnfx_phone.at || '', mode: m.extra.vnfx_phone.mode || '' } : null,
                     image: m.extra?.image || null,
                 })),
             };
