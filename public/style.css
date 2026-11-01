@@ -2298,3 +2298,24 @@ button.wide:hover {
 
 /* the menu's effects volume (2026-10-29) */
 .sheet input[type=range] { width: 150px; accent-color: var(--accent); }
+
+/* ---- ultimate moves + hit effects (ult.mjs, 2026-11-01): charge dim, impact frame, tinted flash, rings, pops, heavy shake, title ---- */
+#fx .ult-dim { position: absolute; inset: 0; background: radial-gradient(60% 50% at 50% 50%, color-mix(in srgb, var(--c) 22%, transparent), rgba(0, 0, 0, .86) 72%); animation: ultDim .42s ease-in forwards; }
+#fx .ult-dim.out { animation: fadeout .4s ease-out forwards; }
+#fx .ult-converge { position: absolute; inset: -30%; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 60%, transparent) 0 .8deg, transparent .8deg 6deg); -webkit-mask: radial-gradient(circle, transparent 16%, #000 58%); mask: radial-gradient(circle, transparent 16%, #000 58%); animation: ultConverge .42s ease-in forwards; }
+#fx .ult-flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #fff 0 28%, var(--c) 78%); mix-blend-mode: screen; animation: ultFlash .65s ease-out forwards; }
+#fx .ult-ring { position: absolute; left: 50%; top: 48%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 6px solid var(--c); box-shadow: 0 0 24px var(--c), inset 0 0 18px var(--c); animation: ultRing .85s cubic-bezier(.15, .7, .3, 1) forwards; }
+#fx .ult-pop { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: radial-gradient(circle, #fff 0 16%, var(--c) 30%, transparent 62%); transform: scale(0); animation: ultPop .5s var(--d, 0ms) cubic-bezier(.2, 1.6, .4, 1) forwards; }
+#fx .ult-title { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); font-family: var(--caps); font-weight: 700; font-size: clamp(28px, 8.5vw, 64px); letter-spacing: .08em; color: #fff; text-align: center; white-space: nowrap; text-shadow: 0 0 6px var(--c), 0 0 22px var(--c), 3px 3px 0 #000; animation: ultTitle 2.2s cubic-bezier(.2, 1.4, .3, 1) forwards; }
+#frame.ult-impact { animation: ultImpact .25s steps(1) forwards; }
+#frame.ult-shake { animation: ultShake .9s linear; }
+@keyframes ultDim { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ultConverge { from { opacity: 0; transform: scale(1.4) rotate(0deg); } to { opacity: .9; transform: scale(.9) rotate(8deg); } }
+@keyframes ultFlash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ultRing { from { transform: scale(.2); opacity: 1; } to { transform: scale(28); opacity: 0; } }
+@keyframes ultPop { 0% { transform: scale(0); opacity: 1; } 60% { transform: scale(var(--s, 1)); opacity: 1; } 100% { transform: scale(calc(var(--s, 1) * 1.3)); opacity: 0; } }
+@keyframes ultTitle { 0% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; } 12% { transform: translate(-50%, -50%) scale(.94); opacity: 1; } 18% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.04); opacity: 0; } }
+@keyframes ultImpact { 0% { filter: invert(1) contrast(1.6); } 35% { filter: grayscale(1) contrast(2.4) brightness(1.3); } 70% { filter: none; } }
+@keyframes ultShake { 0%, 100% { transform: translate(0, 0); } 8% { transform: translate(-14px, 9px); } 16% { transform: translate(12px, -10px); } 24% { transform: translate(-10px, 6px); } 32% { transform: translate(9px, -5px); } 44% { transform: translate(-6px, 4px); } 56% { transform: translate(5px, -3px); } 70% { transform: translate(-3px, 2px); } 85% { transform: translate(2px, -1px); } }
+body.ult-on #rig, body.ult-on #mind-bar, body.ult-on #cast { animation: ultStepBack 3s ease forwards; }
+@keyframes ultStepBack { 0% { opacity: 1; } 8% { opacity: .08; } 78% { opacity: .08; } 100% { opacity: 1; } }

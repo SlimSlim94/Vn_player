@@ -20,6 +20,7 @@ window.__vnp = S;
 
 import { esc, extractCues, inline, twWrap, plain, attr, words, titleCase, SONG, parse as parseText, parseUser, hudFields } from './parse.mjs';
 import * as sfx from './sfx.mjs';
+import * as ult from './ult.mjs';
 const parse = (mes, o = {}) => parseText(mes, { ...o, same: (x, y) => { const kx = keyOf(x), ky = keyOf(y); return kx || ky ? kx === ky : canon(x) === canon(y); } });
 function extractMinds(meta) {
     const out = []; const byWho = new Map();
@@ -408,9 +409,15 @@ function updateTimeGrade(hint) {
 }
 function renderScene() {   // the plate for this page: the reply's <scene> cuts land where the writer put them
     const sc = sceneAt(S.cur, S.page); const file = sc ? resolveBg(sc.slug) : null; const label = sc ? titleCase(sc.slug) + (sc.time ? ` · ${sc.time}` : '') : '';
-    if (file && file !== S.scene.file) {
+    // an ultimate move's plate (ult.mjs) holds for its page and the next, then the scene comes back
+    const u = S.ult && S.ult.cur === S.cur && S.page >= S.ult.at && S.page <= S.ult.at + 1 ? S.ult : null;
+    const src = u ? `/ult/${encodeURIComponent(u.plate)}` : file ? `/st/backgrounds/${encodeURIComponent(file)}` : (S.scene.src || null);
+    if (src && src !== S.scene.src) {
         const [a, b] = [$('#plate-a'), $('#plate-b')]; const on = a.classList.contains('on') ? b : a, off = on === a ? b : a;
-        on.style.backgroundImage = `url("/st/backgrounds/${encodeURIComponent(file)}")`; on.classList.add('on'); off.classList.remove('on');
+        on.style.backgroundImage = `url("${src}")`; on.classList.add('on'); off.classList.remove('on');
+        S.scene.src = src;
+    }
+    if (file && file !== S.scene.file) {
         if (S.scene.file) S.lastStage = null;   // a cut empties the stage until the page names someone
         S.scene.file = file;
     }
@@ -444,10 +451,16 @@ const EFFECT = {
     anger: { color: 'rgba(255,60,60,.55)', shake: true }, fire: { color: 'rgba(255,120,30,.55)', sparks: true }, heart_eyes: { color: 'rgba(255,40,140,.45)', sparks: true },
     blush: { color: 'rgba(255,120,170,.35)' }, tears: { color: 'rgba(80,140,255,.4)' }, gloom: { color: 'rgba(0,0,0,.65)' }, sparkle: { sparks: true, color: 'rgba(200,220,255,.25)' },
     sweat_drop: { color: 'rgba(120,180,255,.25)' }, dizzy: { wobble: true, color: 'rgba(200,120,255,.3)' }, deadpan: { color: 'rgba(0,0,0,.35)' },
+    // 2026-11-01: these used to fall through to a faint white vignette
+    lightning: { flash: true, shake: true, lines: true, ring: '#ffe27a', pops: 4 }, thunder: { flash: true, shake: true, ring: '#dfe8ff' },
+    explosion: { flash: true, heavy: true, ring: '#ff8a1f', pops: 8, color: 'rgba(255,120,30,.45)' }, awakening: { sparks: true, ring: '#ffd23f', color: 'rgba(255,210,63,.35)' },
+    menacing: { zoom: true, color: 'rgba(40,0,60,.55)' }, ultimate: {},
 };
 function playFx(cue) {
     const e = EFFECT[cue.type] || { color: 'rgba(255,255,255,.25)' }; const fx = $('#fx'); const frame = $('#frame');
     const add = (cls, c) => { const d = document.createElement('div'); d.className = cls; if (c) d.style.setProperty('--c', c); fx.appendChild(d); setTimeout(() => d.remove(), 2000); };
+    const red = /^kayama/.test(lookOf('sean') || '') && (cue.type === 'lightning' || cue.type === 'awakening');   // his lightning is red-orange in the new costume
+    if (e.ring) ult.ring(red ? '#ff5a1f' : e.ring); if (e.pops) ult.pops(red ? '#ff5a1f' : e.ring || '#ffffff', e.pops); if (e.heavy) ult.shake(true);
     if (e.flash) add('flash'); if (e.lines) add('lines'); if (e.sparks) add('sparks'); if (e.color || cue.color) add('vig', cue.color || e.color);
     if (cue.text) { const t = document.createElement('div'); t.className = 'text'; t.textContent = cue.text; if (cue.color) t.style.setProperty('--c', cue.color); fx.appendChild(t); setTimeout(() => t.remove(), 2000); }
     for (const k of ['shake', 'zoom', 'wobble']) if (e[k]) { frame.classList.remove(k); void frame.offsetWidth; frame.classList.add(k); setTimeout(() => frame.classList.remove(k), k === 'wobble' ? 1300 : 600); }
@@ -562,7 +575,7 @@ function show(i, page = 0, { push = true } = {}) {
     const shownKey = `${i}:${m.swipe_id ?? 0}:${m.swipes ?? 1}:${String(m.mes || '').length}`;
     const changed = i !== S.cur || shownKey !== S.shownKey; S.shownKey = shownKey;
     if (changed || S.stageHistKey !== `${i}:${m.swipe_id ?? 0}`) { S.stageHist = {}; S.stageHistKey = `${i}:${m.swipe_id ?? 0}`; }
-    if (changed) { S.mindWho = null; S.seedStage = seedStage(i); S.lastStage = null; }
+    if (changed) { S.mindWho = null; S.seedStage = seedStage(i); S.lastStage = null; S.ult = null; }
     S.cur = i; const { pages, meta } = parse(m.mes, { user: m.is_user }); S.pages = pages; S.meta = meta;
     S.page = Math.max(0, Math.min(page, Math.max(0, pages.length - 1)));
     try {   // the outfit tracker with VN-FX's own pins; what changed since the previous reply becomes a badge on its first page
@@ -699,7 +712,7 @@ function renderPage() {
 const PORT_RULES = [['cryjoy', 2, ['cryjoy', 'love']], ['tear', 3, ['cry']], ['gloom', 3, ['gloom', 'cry']], ['love', 2, ['love']], ['shock', 2, ['shock']], ['anger', 3, ['anger', 'stern']], ['menace', 2, ['menace', 'stern', 'anger']], ['proud', 3, ['proud']], ['sweat', 3, ['worry']], ['dread', 3, ['worry']], ['blush', 3, ['blush', 'shy']], ['fire', 3, ['fire', 'stern']], ['smug', 2, ['smug']], ['warm', 2, ['smile', 'happy']], ['laugh', 2, ['laugh', 'smile', 'happy']]];
 const ROMANCE_MOMENTS = new Set(['kiss', 'forehead', 'handhold', 'hand', 'cuddle', 'hug', 'embrace', 'comfort', 'cheek', 'chin']);
 const NO_ROMANCE = (a, b) => !a || !b || a === 'juri' || b === 'juri' || (a === 'midnight' && b === 'sean') || (a === 'sean' && b === 'midnight');
-const LOCAL_PORT_KEYS = new Set(['sean', 'momo', 'mirko', 'midnight']);
+const LOCAL_PORT_KEYS = new Set(['sean', 'sean_kayama', 'momo', 'mirko', 'midnight']);   // sean_kayama: his cards in the redesigned costume (2026-11-01)
 const LOCAL_PORT_EYES = {};
 for (const k of LOCAL_PORT_KEYS) fetch(`/pixel/portrait/${k}/eyes.json`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) LOCAL_PORT_EYES[k] = d; }).catch(() => {});
 function portraitFor(key, mood) {
@@ -715,6 +728,16 @@ function stageBeats() {
     const key = (t) => `${S.cur}:${m?.swipe_id ?? 0}:${idx}:${t}`; const once = (t) => { const k = key(t); if (S.played.has(k)) return false; S.played.add(k); return true; };
     const onStage = stageCast(idx).map((c) => c.key); const speaker = p.kind === 'say' ? keyOf(p.who) : null; const line = p.kind === 'say' ? plain(p.text) : '';
     const moods = (S.meta?.moods || []).filter((x) => x.at === idx); const moment = (S.meta?.moments || []).find((x) => x.at === idx); const fx = (S.meta?.fx || []).find((f) => f.at === idx); const fight = (S.meta?.fights || []).find((f) => f.at === idx);
+    const u = ult.findUlt({ fight, fightWho: fight ? keyOf(fight.who) : null, speaker, line, fx, onStage }); let ultFired = false;
+    if (u && once('ult')) {
+        ultFired = true; const gold = u.m.who === 'sean' && !/^kayama/.test(lookOf('sean') || ''); const color = gold ? '#ffd23f' : u.m.color;
+        const plate = ult.plateFor(u.m, { sceneFile: S.scene.file || '', gold });
+        ult.play({ title: String(u.name || u.m.title).toUpperCase(), color, onSwap: () => { S.ult = { cur: S.cur, at: idx, plate }; renderScene(); } });
+        sfx.play('powerup'); setTimeout(() => { sfx.play('boom'); sfx.play('crack'); }, 420);
+        if (onStage.includes(u.who)) S.ov.surge?.(u.who, 1.6);
+    } else if (fight && once('hit')) {
+        const c = (ROSTER[keyOf(fight.who)] || [])[1] || '#ffffff'; ult.pops(c, 5); ult.ring(c, 1); ult.shake(false);   // fxForPage plays the fight sound
+    }
     let cut = null;
     if (moment && ROMANCE_MOMENTS.has(moment.type)) { const who = keyOf(moment.who); const partner = onStage.find((k) => k !== who); if (who && partner && !NO_ROMANCE(who, partner)) cut = { mode: 'romance', who, partner, quote: line }; }
     else if (moment?.type === 'gaze' && onStage.length >= 2) { const who = keyOf(moment.who) || speaker || onStage[0]; cut = { mode: 'dualgaze', who, partner: onStage.find((k) => k !== who), quote: line }; }
@@ -722,7 +745,7 @@ function stageBeats() {
     if (!cut && fight?.name && keyOf(fight.who)) cut = { mode: 'drama', who: keyOf(fight.who), quote: fight.name, sub: `⚔ ${fight.name.toUpperCase()}` };
     if (!cut) { const rage = moods.find((x) => ['anger', 'menace'].includes(x.type) && x.level >= 3 && keyOf(x.who)); if (rage) cut = { mode: 'drama', who: keyOf(rage.who), quote: line }; }
     if (cut && onStage.includes(cut.who) && once('cutin')) {
-        S.ov.cutin({ ...cut, ms: 2900 });
+        if (ultFired) { const at = `${S.cur}:${idx}`; setTimeout(() => { if (`${S.cur}:${S.page}` === at) S.ov.cutin({ ...cut, ms: 2900 }); }, 3000); } else S.ov.cutin({ ...cut, ms: 2900 });
         if (cut.mode === 'awakening') { S.ov.awaken('sean', 6); S.ov.moodScene?.('epiphany', { who: 'sean', ms: 5400 }); }
         else { S.ov.surge(cut.who, 1.2); if (cut.mode === 'drama') S.ov.moodScene?.('tension', { who: cut.who, ms: 4800 }); }
         if (cut.mode === 'romance' && cut.partner) { S.ov.duo([cut.who, cut.partner], 3.2); S.ov.moodScene?.('romance', { who: cut.who, ms: 5200 }); }
@@ -743,11 +766,11 @@ function stageBeats() {
         const n = S.portN?.cur === S.cur && S.portN?.take === (m?.swipe_id ?? 0) ? S.portN : { cur: S.cur, take: m?.swipe_id ?? 0, n: 0, at: -9 };
         if (n.n >= 5 || (idx - n.at < 2 && pt.lvl < 3) || !once('port:' + k)) continue;
         S.portN = { ...n, n: n.n + 1, at: idx }; const box = [...$('#cast').children].find((a) => a.dataset.key === k); const side = box ? (parseFloat(box.style.getPropertyValue('--x')) < 50 ? 1 : -1) : (k === 'sean' ? -1 : 1);
-        const isLocal = LOCAL_PORT_KEYS.has(k);
-        const src = isLocal ? `/pixel/portrait/${k}/${pt.type}.png` : `/st/pixel/portrait/${k}/${pt.type}.png`;
-        const stripSrc = isLocal ? `/pixel/portrait/${k}/${pt.type}_strip.png` : null;
-        const eyes = (isLocal && LOCAL_PORT_EYES[k]?.[pt.type]) || S.assets?.portraits?.[k]?.eyes?.[pt.type] || null;
-        S.ov.portrait({ key: k, type: pt.type, lvl: pt.lvl, side, ms: Math.min(2800, Math.max(1600, 900 + plain(p.text).length * 40)), src, stripSrc, color: ROSTER[k][1], name: ROSTER[k][0], eyes, glow: GLOW[k] ? (k === 'sean' || k === 'juri' ? '255,188,40' : GLOW[k][0]) : null });   // warmer than the stage glow: it sits over an amber iris
+        const isLocal = LOCAL_PORT_KEYS.has(k); const red = k === 'sean' && /^kayama/.test(lookOf('sean') || ''); const pk = red ? 'sean_kayama' : k;
+        const src = isLocal ? `/pixel/portrait/${pk}/${pt.type}.png` : `/st/pixel/portrait/${k}/${pt.type}.png`;
+        const stripSrc = isLocal ? `/pixel/portrait/${pk}/${pt.type}_strip.png` : null;
+        const eyes = (isLocal && LOCAL_PORT_EYES[pk]?.[pt.type]) || S.assets?.portraits?.[k]?.eyes?.[pt.type] || null;
+        S.ov.portrait({ key: k, type: pt.type, lvl: pt.lvl, side, ms: Math.min(2800, Math.max(1600, 900 + plain(p.text).length * 40)), src, stripSrc, color: ROSTER[k][1], name: ROSTER[k][0], eyes, glow: GLOW[k] ? (red ? '255,98,40' : k === 'sean' || k === 'juri' ? '255,188,40' : GLOW[k][0]) : null });   // warmer than the stage glow: it sits over an amber iris
         if (pt.lvl >= 3) S.ov.surge(k, 1); break;
     }
 }

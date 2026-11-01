@@ -1,0 +1,296 @@
+{
+ "_": "Ultimate moves (2026-11-01): a named special on a page swaps the stage to its plate and plays the ultimate VFX. plates.stadium is used when the scene is the stadium; stadiumGold when Sean is not in his Kayama costume.",
+ "moves": [
+  {
+   "id": "raiju",
+   "who": "sean",
+   "names": [
+    "Raiju"
+   ],
+   "title": "RAIJU",
+   "color": "#ff5a1f",
+   "plates": {
+    "open": "raiju_sky.jpg",
+    "stadium": "raiju_stadium.jpg",
+    "stadiumGold": "raiju_stadium_gold.jpg"
+   }
+  },
+  {
+   "id": "volt_flash",
+   "who": "sean",
+   "names": [
+    "Thousand Volt Flash",
+    "Volt Flash"
+   ],
+   "title": "THOUSAND VOLT FLASH",
+   "color": "#ff5a1f",
+   "plates": {
+    "open": "volt_flash.jpg",
+    "stadium": "volt_flash.jpg"
+   }
+  },
+  {
+   "id": "raijin_issen",
+   "who": "sean",
+   "names": [
+    "Raijin Issen",
+    "Issen"
+   ],
+   "title": "RAIJIN ISSEN",
+   "color": "#ff5a1f",
+   "plates": {
+    "open": "raijin_issen_open.jpg",
+    "stadium": "raijin_issen.jpg"
+   }
+  },
+  {
+   "id": "thunderfall",
+   "who": "sean",
+   "names": [
+    "Thunderfall Drop Kick",
+    "Thunderfall"
+   ],
+   "title": "THUNDERFALL",
+   "color": "#ff5a1f",
+   "plates": {
+    "open": "thunderfall_open.jpg",
+    "stadium": "thunderfall.jpg"
+   }
+  },
+  {
+   "id": "luna",
+   "who": "mirko",
+   "names": [
+    "Lunar Rampage",
+    "Luna Fall",
+    "Luna Arc",
+    "Luna Ring",
+    "Luna Tijeras"
+   ],
+   "title": "LUNAR RAMPAGE",
+   "color": "#cfe3ff",
+   "plates": {
+    "open": "mirko_luna_open.jpg",
+    "stadium": "mirko_luna.jpg"
+   }
+  },
+  {
+   "id": "arsenal",
+   "who": "momo",
+   "names": [
+    "Creation Arsenal"
+   ],
+   "title": "CREATION ARSENAL",
+   "color": "#ff7ac8",
+   "plates": {
+    "open": "momo_arsenal_open.jpg",
+    "stadium": "momo_arsenal.jpg"
+   },
+   "fightNames": [
+    "Creation"
+   ]
+  },
+  {
+   "id": "rose",
+   "who": "midnight",
+   "names": [
+    "Rose Whip Waltz",
+    "Somnambulist"
+   ],
+   "title": "ROSE WHIP WALTZ",
+   "color": "#d96bff",
+   "plates": {
+    "open": "midnight_rose_open.jpg",
+    "stadium": "midnight_rose.jpg"
+   }
+  },
+  {
+   "id": "howitzer",
+   "who": "bakugo",
+   "names": [
+    "Howitzer Impact",
+    "Explosion Rampage",
+    "AP Shot",
+    "Cluster"
+   ],
+   "title": "HOWITZER IMPACT",
+   "color": "#ff8a1f",
+   "plates": {
+    "open": "bakugo_blast_open.jpg",
+    "stadium": "bakugo_blast.jpg"
+   }
+  },
+  {
+   "id": "heatwave",
+   "who": "shoto",
+   "names": [
+    "Flashfreeze Heatwave",
+    "Glacier Wall",
+    "Heaven-Piercing Ice Wall"
+   ],
+   "title": "FLASHFREEZE HEATWAVE",
+   "color": "#9fd8ff",
+   "plates": {
+    "open": "shoto_split_open.jpg",
+    "stadium": "shoto_split.jpg"
+   }
+  },
+  {
+   "id": "deku",
+   "who": "midoriya",
+   "names": [
+    "Detroit Smash",
+    "Delaware Smash",
+    "St. Louis Smash",
+    "Manchester Smash"
+   ],
+   "title": "SMASH",
+   "color": "#3ddc84",
+   "plates": {
+    "open": "deku_smash_open.jpg",
+    "stadium": "deku_smash.jpg"
+   }
+  },
+  {
+   "id": "usa",
+   "who": "allmight",
+   "names": [
+    "United States of Smash",
+    "Detroit Smash",
+    "Texas Smash",
+    "Carolina Smash"
+   ],
+   "title": "UNITED STATES OF SMASH",
+   "color": "#ffe066",
+   "plates": {
+    "open": "allmight_smash_open.jpg",
+    "stadium": "allmight_smash.jpg"
+   }
+  },
+  {
+   "id": "prominence",
+   "who": "endeavor",
+   "names": [
+    "Prominence Burn",
+    "Hell Spider",
+    "Flashfire Fist",
+    "Jet Burn"
+   ],
+   "title": "PROMINENCE BURN",
+   "color": "#ff6a1f",
+   "plates": {
+    "open": "endeavor_burn_open.jpg",
+    "stadium": "endeavor_burn.jpg"
+   }
+  },
+  {
+   "id": "blueflame",
+   "who": "dabi",
+   "names": [
+    "Prominence Burn",
+    "Blue Flame",
+    "Blueflame"
+   ],
+   "title": "PROMINENCE BURN",
+   "color": "#5aa9ff",
+   "plates": {
+    "open": "dabi_blue.jpg",
+    "stadium": "dabi_blue.jpg"
+   }
+  },
+  {
+   "id": "decay",
+   "who": "shigaraki",
+   "names": [
+    "Decay"
+   ],
+   "title": "DECAY",
+   "color": "#c9b9a8",
+   "plates": {
+    "open": "shigaraki_decay_open.jpg",
+    "stadium": "shigaraki_decay.jpg"
+   }
+  },
+  {
+   "id": "afo",
+   "who": "afo",
+   "names": [
+    "Stolen Quirks"
+   ],
+   "title": "ALL FOR ONE",
+   "color": "#c0102a",
+   "plates": {
+    "open": "afo_void_open.jpg",
+    "stadium": "afo_void.jpg"
+   }
+  },
+  {
+   "id": "shock",
+   "who": "kaminari",
+   "names": [
+    "Indiscriminate Shock"
+   ],
+   "title": "INDISCRIMINATE SHOCK",
+   "color": "#ffe14a",
+   "plates": {
+    "open": "kaminari_shock_open.jpg",
+    "stadium": "kaminari_shock.jpg"
+   }
+  },
+  {
+   "id": "meteor",
+   "who": "uraraka",
+   "names": [
+    "Meteor Storm",
+    "Comet Home Run"
+   ],
+   "title": "METEOR STORM",
+   "color": "#ff9ad5",
+   "plates": {
+    "open": "uraraka_meteor_open.jpg",
+    "stadium": "uraraka_meteor.jpg"
+   }
+  },
+  {
+   "id": "ankh",
+   "who": "tokoyami",
+   "names": [
+    "Black Ankh",
+    "Abyssal Black Ankh"
+   ],
+   "title": "BLACK ANKH",
+   "color": "#8a5cff",
+   "plates": {
+    "open": "tokoyami_abyss_open.jpg",
+    "stadium": "tokoyami_abyss.jpg"
+   }
+  },
+  {
+   "id": "wings",
+   "who": "hawks",
+   "names": [
+    "Fierce Wings"
+   ],
+   "title": "FIERCE WINGS",
+   "color": "#e0323c",
+   "plates": {
+    "open": "hawks_feathers_open.jpg",
+    "stadium": "hawks_feathers.jpg"
+   }
+  },
+  {
+   "id": "unbreakable",
+   "who": "kirishima",
+   "names": [
+    "Red Riot Unbreakable",
+    "Red Gauntlet"
+   ],
+   "title": "RED RIOT UNBREAKABLE",
+   "color": "#ff4d4d",
+   "plates": {
+    "open": "kirishima_rock_open.jpg",
+    "stadium": "kirishima_rock.jpg"
+   }
+  }
+ ]
+}
