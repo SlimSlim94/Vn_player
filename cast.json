@@ -30,6 +30,7 @@
   "Lumen": "ref:lumen_ref.wav",
   "Sakuma": "ref:Robert.wav",
   "Tsukauchi": "ref:tsukauchi_fish.wav",
+  "Ferryman": "ref:cast_kakashi.wav",
   "Mori": "ref:mori_ref.wav",
   "Best Jeanist": "ref:jeanist_ref.wav",
   "Edgeshot": "ref:edgeshot_ref.wav",
@@ -62,6 +63,7 @@
   "Mr. Yaoyorozu": "Momo's father, a billionaire industrialist in his fifties. Deep, rich, resonant baritone; distinguished and warm-mannered, unhurried, the easy courtesy of old money with command underneath. Never gruff, never loud.",
   "Mori": "Dr. Mori, a clinical psychologist and researcher in her late thirties. Calm, warm, low and unhurried; precise, measured sentences in the patient cadence of someone used to being listened to. Soft-spoken and reassuring, with a faint clinical detachment under the kindness; she never raises her voice, and the warmth never changes no matter what is said to her, which is the unsettling part.",
   "Tsukauchi": "Calm, steady police detective in his thirties, All Might's trusted friend. Level, even and patient, a plain-spoken professional who listens more than he talks; quietly firm when he presses a point, never raises his voice.",
+  "Ferryman": "Ferryman, a charismatic underground fixer in his forties. A low, relaxed, lazy drawl, laid-back and completely unbothered, dry and quietly amused; he never hurries and never raises his voice. Warm and fatherly on the surface, every word smooth and deliberate, with a calculating edge underneath, as if he already knows how this ends. General American accent.",
   "Shigaraki": "Low, cracked, raspy voice. Slow and drawling, with a creeping, unhinged edge and a short, dry laugh; contemptuous and sinister, calm on the surface. Deep and gravelly, never shrill.",
   "Todoroki": "Calm, quiet, reserved young man. Cool and even, few words, a low soft voice that rarely rises. Understated, sincere under the distance.",
   "Kirishima": "Warm, hot-blooded teenage guy and a big-hearted bro. Manly and earnest with chest-out confidence, hyping his friends up, but a young, bright, mid-pitched voice with a little rasp, not deep or heavy. Rough around the edges and sincere, never sly or smooth; loud only on exclamation lines.",
@@ -102,6 +104,8 @@
   "boom": "Sean",
   "sean kasura": "Sean",
   "kasura": "Sean",
+  "sean kayama": "Sean",
+  "raijin": "Sean",
   "momo yaoyorozu": "Momo",
   "yaoyorozu": "Momo",
   "nemuri": "Midnight",
@@ -509,7 +513,7 @@
  },
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
-  "version": "1.135.1",
-  "at": "2026-10-31T04:34:51.784Z"
+  "version": "1.139.0",
+  "at": "2026-11-01T20:31:11.816Z"
  }
 }
