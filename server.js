@@ -27,7 +27,26 @@ setInterval(() => { const line = 'data: {"type":"ping"}\n\n'; for (const res of 
 // a client that connects mid-reply gets the reply so far: the 'started' line and the latest stream text. Nothing else is
 // replayed (2026-10-29): replaying finished events made a reconnecting phone re-live a reply it had already shown.
 let live = null;                     // { started, stream } while the writer works
+// a reply that fails says so on the phone (2026-11-01: a reply died with no sign; ST's error toast only showed in the hidden
+// engine tab). ST's error toasts become alerts, its warnings only while a reply is out; a reply that ends with no message and
+// no error gets its own alert. The latest alert is kept ten minutes for a phone that reconnects after it.
+const REPLY_KINDS = new Set(['normal', 'swipe', 'regenerate', 'continue']);
+let reply = null;                    // { alerted } while a reply is being written
+let lastAlert = null;                // { t, ...alert }
 function broadcast(ev) {
+    if (ev.type === 'toast') {
+        if (ev.level !== 'error' && !reply) { console.log('[engine] toast', ev.title, ev.text.slice(0, 120)); return; }
+        if (reply) reply.alerted = true;
+        ev = { type: 'alert', level: ev.level, title: ev.title || (ev.level === 'error' ? 'Error' : 'Warning'), text: ev.text, retry: !!reply };
+    }
+    if (ev.type === 'generation' && ev.state === 'started' && REPLY_KINDS.has(ev.kind)) reply = { alerted: false };
+    else if (ev.type === 'message' && ['received', 'rendered', 'swiped'].includes(ev.state)) reply = null;
+    else if (ev.type === 'generation' && ev.state === 'stopped') reply = null;   // the Stop button
+    else if (ev.type === 'generation' && ev.state === 'ended' && reply) {
+        // ST ends the generation a moment before the reply arrives, so wait before calling it lost
+        const r = reply; setTimeout(() => { if (reply !== r) return; reply = null; if (!r.alerted) broadcast({ type: 'alert', level: 'error', title: 'No reply', text: 'The writer stopped without writing anything. Try again, or switch writers if it keeps happening.', retry: true }); }, 5000);
+    }
+    if (ev.type === 'alert') lastAlert = { t: Date.now(), ...ev };
     const line = `data: ${JSON.stringify({ t: Date.now(), ...ev })}\n\n`;
     if (ev.type !== 'stream') console.log('[engine]', JSON.stringify(ev).slice(0, 160));
     if (ev.type === 'generation' && ev.state === 'started') live = { started: line, stream: null };
@@ -121,7 +140,7 @@ async function handle(req, res) {
     try {
         if (url.pathname === '/api/events') {
             res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' });
-            res.write(`data: ${JSON.stringify({ type: 'hello', ready: engine.ready, readonly: READONLY, writing: !!live })}\n\n`);
+            res.write(`data: ${JSON.stringify({ type: 'hello', ready: engine.ready, readonly: READONLY, writing: !!live, alert: lastAlert && Date.now() - lastAlert.t < 600000 ? lastAlert : null })}\n\n`);
             if (live) { res.write(live.started); if (live.stream) res.write(live.stream); }
             clients.add(res); req.on('close', () => clients.delete(res));
             return;

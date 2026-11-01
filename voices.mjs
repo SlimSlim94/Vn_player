@@ -16,7 +16,11 @@ const BREEZE = process.env.VNP_BREEZE || 'http://127.0.0.1:8004';
 const PROVIDER_FILE = (() => { try { return fs.readFileSync(path.join(HERE, 'tts-provider.txt'), 'utf8').trim(); } catch { return ''; } })();
 export const PROVIDER = String(PROVIDER_FILE || process.env.VNP_TTS || 'breeze').toLowerCase() === 'fish' && fish.available() ? 'fish' : 'breeze';
 // No volume rule on Breeze: a sentence about shouting/screaming in the instruction made undirected speakers (Sakuma, Lumen)
-// shout every calm line on 2026-10-27; Breeze never had Drama 3's over-shouting, so its instruction is the direction + tone only.
+// shout every calm line on 2026-10-27; Breeze never had Drama 3's over-shouting, so its instruction is the direction + tone,
+// plus one positive sentence of liveliness on spoken lines (2026-11-01, user: the expressions sound "a little muted" since
+// Argon took over the writing; tools/ab-breeze-vivid.mjs: pitch movement +12% on charged lines and +29% on calm ones, same
+// loudness, no general shouting). Narration keeps the plain direction.
+const LIVELY = 'Expressive and animated, with natural rises and falls.';
 const MAX_FILES = 700;
 fs.mkdirSync(DIR, { recursive: true });
 let cast = null; const castPath = path.join(HERE, 'cast.json');
@@ -167,6 +171,24 @@ function wavJoin(parts, gapMs = 140) {   // same format only; null when the form
     const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(channels, 22); h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * channels * (bits / 8), 28); h.writeUInt16LE(channels * (bits / 8), 32); h.writeUInt16LE(bits, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
     return Buffer.concat([h, pcm]);
 }
+// Breeze takes vary in level, and the quiet ones read as "soft" under the music (2026-11-01: Sean's clips since the writer
+// changed sat ~2 dB under his earlier ones). A take whose voiced part is under the cast's usual level is lifted toward it, by
+// 4 dB at most and never past -1 dBFS, so a whisper stays a whisper; louder takes are left as they are.
+const LEVEL_DB = -18, LIFT_MAX_DB = 4;
+function level(buf) {
+    const out = Buffer.from(buf); const w = wavParts(out); if (!w || w.bits !== 16) return buf;
+    const n = w.pcm.length >> 1, F = 1024; if (n < F) return buf;
+    const at = (i) => w.pcm.readInt16LE(i * 2) / 32768;
+    const frames = []; let peak = 0;
+    for (let s = 0; s + F <= n; s += F) { let e = 0; for (let i = s; i < s + F; i++) { const x = at(i); e += x * x; if (Math.abs(x) > peak) peak = Math.abs(x); } frames.push(e / F); }
+    const top = Math.max(...frames); const voiced = frames.filter((e) => e > top * 0.01);   // frames above a tenth of the loudest frame's amplitude
+    const loud = 10 * Math.log10(voiced.reduce((a, b) => a + b, 0) / voiced.length + 1e-12);
+    const gainDb = Math.min(LIFT_MAX_DB, LEVEL_DB - loud, -1 - 20 * Math.log10(peak + 1e-9));
+    if (gainDb < 0.5) return buf;
+    const g = 10 ** (gainDb / 20);
+    for (let i = 0; i < n; i++) w.pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(w.pcm.readInt16LE(i * 2) * g))), i * 2);
+    return out;
+}
 
 /** The audio file for one page ({ who, kind, text }); rendered through the provider when not cached. Throws when it cannot. */
 export function render(page) {
@@ -208,11 +230,11 @@ function renderWhole(page, key) {
         }
         let r = null;
         {
-            const tone = toneOf(page.text);
-            r = await fetch(`${BREEZE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: v.ref, instruction: tone ? `${v.instruction} This line, whatever the usual manner: ${tone}.` : v.instruction, language: 'en', output_format: 'wav' }), signal: AbortSignal.timeout(180000) });
+            const tone = toneOf(page.text); const lively = page.kind === 'say' ? ` ${LIVELY}` : '';
+            r = await fetch(`${BREEZE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: v.ref, instruction: ((tone ? `${v.instruction} This line, whatever the usual manner: ${tone}.` : v.instruction) + lively).trim(), language: 'en', output_format: 'wav' }), signal: AbortSignal.timeout(180000) });
             if (!r.ok) throw new Error('tts ' + r.status);
         }
-        const buf = Buffer.from(await r.arrayBuffer()); const f = path.join(DIR, `${hash(key)}.${extOf(r.headers.get('content-type') || '')}`);
+        const buf = level(Buffer.from(await r.arrayBuffer())); const f = path.join(DIR, `${hash(key)}.${extOf(r.headers.get('content-type') || '')}`);
         fs.writeFileSync(f, buf); prune(); return f;
     })();
     return job;

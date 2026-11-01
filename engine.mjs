@@ -52,6 +52,22 @@ export class Engine {
             es.on(et.MESSAGE_SWIPED, (id) => send({ type: 'message', state: 'swiped', id }));
             es.on(et.MESSAGE_DELETED, () => send({ type: 'message', state: 'deleted' }));
             es.on(et.CHAT_CHANGED, () => send({ type: 'chat', state: 'changed' }));
+            // ST's error and warning toasts (an API error, an empty reply) only ever showed in this hidden tab, so a reply that
+            // failed looked to the phone like nothing happened (2026-11-01). The server decides which reach the phone.
+            const tz = window.toastr;
+            if (tz && !tz.vnpWrapped) {
+                for (const level of ['error', 'warning']) {
+                    const orig = tz[level];
+                    tz[level] = function (msg, title, ...rest) {
+                        // Group Utilities fails on every reply, harmlessly, and toasts the Error object itself
+                        const groupUtils = msg instanceof Error && (/st-group-utils/.test(msg.stack || '') || title === 'An Error Occurred!');
+                        const text = String(msg instanceof Error ? msg.message : msg ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                        if (!groupUtils && text) send({ type: 'toast', level, title: String(title ?? '').replace(/<[^>]+>/g, ' ').trim(), text: text.slice(0, 400) });
+                        return orig.call(this, msg, title, ...rest);
+                    };
+                }
+                tz.vnpWrapped = true;
+            }
         });
     }
 

@@ -881,6 +881,18 @@ $('#opt-redo').onclick = async () => {
     if (!r.error && S.cur === i) prefetchAll(S.pages);
 };
 function status(t) { const el = $('#status'); el.hidden = !t; el.textContent = t || ''; }
+// a reply that failed, or an error from ST, said here instead of nothing (2026-11-01). The server sends 'alert'; the latest
+// one also rides on 'hello' for ten minutes, so a phone that was asleep still hears about it, once.
+let alertSeen = 0;
+function showAlert(a) {
+    if (!a || (a.t || 0) <= alertSeen) return; alertSeen = a.t || Date.now();
+    const el = $('#alert'); el.dataset.level = a.level === 'warning' ? 'warning' : 'error';
+    $('#alert-title').textContent = a.title || 'Error'; $('#alert-text').textContent = a.text || '';
+    $('#alert-retry').hidden = !a.retry; el.hidden = false;
+}
+function hideAlert() { $('#alert').hidden = true; }
+$('#alert-close').onclick = hideAlert;
+$('#alert-retry').onclick = () => { hideAlert(); post('/api/regenerate'); };
 function eyecatch(title, sub, ms = 1100) {
     return new Promise((resolve) => {
         const el = $('#eyecatch'); $('#ec-title').textContent = title; $('#ec-sub').textContent = sub; el.classList.remove('out'); el.hidden = false;
@@ -963,9 +975,11 @@ function listen() {
         const ev = JSON.parse(e.data);
         switch (ev.type) {
             case 'ping': break;
-            case 'hello': if (ev.ready) { status(''); catchUp(ev); } else status('engine starting'); break;
+            case 'hello': if (ev.ready) { status(''); catchUp(ev); } else status('engine starting'); showAlert(ev.alert); break;
+            case 'alert': showAlert(ev); break;
             case 'engine': if (ev.state === 'ready') { status(''); refresh({ goto: 'last' }); } else if (ev.state === 'failed') status('engine failed'); break;
             case 'generation':
+                if (ev.state === 'started' && ['normal', 'swipe', 'regenerate', 'continue'].includes(ev.kind)) hideAlert();
                 if (ev.state === 'started') { S.generating = true; handoffDone = false; S.streamFetched.clear(); setBusy(true); setMode('stream'); $('#script-text').innerHTML = '<p><span class="cursor"></span></p>'; status('writing'); clearAttach(); }
                 if (ev.state === 'ended' || ev.state === 'stopped') { S.generating = false; setBusy(false); if (S.mode === 'stream') { status(''); setMode('play'); refresh({}); } }
                 break;

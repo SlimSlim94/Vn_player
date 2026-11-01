@@ -24,6 +24,8 @@
   --accent: #7fb7ff;
   --accent-glow: rgba(127, 183, 255, 0.28);
   --accent-ink: #040b14;
+  --danger: #ff8f85;
+  --warn: #f5c56b;
   --speaker-accent: var(--accent);
   --sans: 'Source Sans 3', system-ui, sans-serif;
   --caps: 'Barlow Condensed', 'Arial Narrow', sans-serif;
@@ -786,6 +788,65 @@ input:focus, textarea:focus {
   color: var(--accent);
   z-index: 4;
 }
+/* a failed reply or an ST error: stays until dismissed or the next reply starts */
+#alert {
+  --alert-c: var(--danger);
+  position: absolute;
+  top: 44px;
+  left: 12px;
+  right: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px 8px 14px;
+  border-radius: 12px;
+  background: rgba(6, 9, 15, 0.9);
+  border: 1px solid color-mix(in srgb, var(--alert-c) 45%, transparent);
+  border-left: 3px solid var(--alert-c);
+  backdrop-filter: blur(10px);
+  z-index: 7;   /* over the director rail (6): an alert stays readable until it is dismissed */
+  animation: alert-in .28s var(--ease);
+}
+#alert[data-level="warning"] { --alert-c: var(--warn); }
+#alert .alert-body { flex: 1; min-width: 0; }
+#alert-title {
+  display: block;
+  font-family: var(--caps);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--alert-c);
+}
+#alert-text {
+  margin: 2px 0 0;
+  font: 14px/1.4 var(--sans);
+  color: var(--fg2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#alert-retry {
+  flex: none;
+  width: auto;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-family: var(--caps);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--fg);
+  border-color: color-mix(in srgb, var(--alert-c) 55%, transparent);
+}
+#alert-close { flex: none; width: 40px; height: 40px; background: none; border-color: transparent; color: var(--mute); }
+#alert-close svg { width: 16px; height: 16px; }
+@keyframes alert-in { from { opacity: 0; transform: translateY(-6px); } }
 #nowplaying {
   position: absolute;
   top: 10px;
