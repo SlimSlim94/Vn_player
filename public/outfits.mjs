@@ -11,18 +11,22 @@
 // Outfits: hero (the main sprite set: costume for Sean, pro gear for Mirko/Midnight, the normal sprites for Momo and
 // Juri), casual, vigilante (Sean's masked look, Momo's matching black-and-purple), gown (hospital), sleep (pyjamas).
 
-export const OUTFITS = ['hero', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless', 'classic', 'hero2', 'kayama', 'ember'];   // shirtless: Sean only; classic: Momo's original red costume (2026-10-18); kayama: Sean's redesigned hero costume, ember: Momo's matching partner costume (2026-11-01)
+export const OUTFITS = ['hero', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless', 'classic', 'hero2', 'kayama', 'ember', 'gaunt'];   // gaunt: All Might's true form (2026-11-02)
+//   // shirtless: Sean only; classic: Momo's original red costume (2026-10-18); kayama: Sean's redesigned hero costume, ember: Momo's matching partner costume (2026-11-01)
 // who is tracked: the roster key, how the prose names them, and which outfits they own art for
-const GENDER = { sean: 'm', juri: 'm', momo: 'f', mirko: 'f', midnight: 'f' };
+const GENDER = { sean: 'm', juri: 'm', momo: 'f', mirko: 'f', midnight: 'f', allmight: 'm' };
 export const TRACKED = {
     sean: { who: /\b(?:Sean|Boom|Kasura|Raijin|Mr\.? Kayama|Kayama[- ]kun)\b/i, has: ['hero', 'kayama', 'casual', 'vigilante', 'gown', 'sleep', 'shirtless'] },   // 2026-11-01: Sean took the Kayama name; plain "Kayama" stays Midnight's
     momo: { who: /\b(?:Momo|Yaoyorozu|Creati)\b/i, has: ['hero', 'ember', 'classic', 'hero2', 'casual', 'vigilante', 'gown', 'sleep'] },
     mirko: { who: /\b(?:Mirko|Rumi|Usagiyama)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
     midnight: { who: /\b(?:Midnight|Nemuri|(?<!\b(?:Mr\.?|Sean) )Kayama(?![- ]kun))\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
     juri: { who: /\b(?:Juri|Violet-Two|Violet Two)\b/i, has: ['hero', 'casual', 'gown', 'sleep'] },
+    allmight: { who: /\b(?:All Might|Toshinori|Yagi)\b/i, has: ['hero', 'gaunt'] },   // 2026-11-02: his gaunt true form after Kamino (allmight@gaunt)
 };
 // the cues, most specific first; each regex runs over one paragraph and the match nearest after a name wins
 const CUES = [
+    ['gaunt', /\b(?:true form|skinny form|gaunt form|(?:his|the) (?:skeletal|emaciated|gaunt|withered) (?:form|frame|body)|deflat(?:es|ed|ing)|(?:shrinks?|shrank|shrinking|collapses?|collapsed) (?:back )?(?:down )?(?:in)?to (?:his )?(?:true|skinny|real|gaunt|weakened) (?:form|self|state)|muscle form (?:gives? out|gave out|fades?|faded|collapses?|collapsed|ends?|ended|runs? out|ran out|fails?|failed|is gone|vanishes|vanished)|steam (?:pours?|poured|billows?|billowed|hiss(?:es)?|hissed) off (?:him|his body))\b/i],   // All Might's true form (only he owns 'gaunt')
+    ['hero', /\b(?:(?:his |the )?muscle form(?! (?:gives? out|gave out|fades?|faded|collapses?|collapsed|ends?|ended|runs? out|ran out|fails?|failed|is gone|vanishes|vanished))|bulks? up|bulked up|buffs? up|buffed up|swells? (?:back )?(?:in)?to (?:his )?(?:muscle|hero|full|mighty) form)\b/i],   // ...and back to the muscle form
     ['vigilante', /\b(?:skull[- ]?mask|pulls? (?:up |on )?(?:his|her|the) (?:hood|mask)|vigilante (?:gear|outfit|clothes|suit|costume)|masked up|mask on|(?:matching|black[- ]and[- ]purple) (?:outfit|gear|costume|suit)|(?:outfit|gear|costume|suit) (?:that )?match(?:es|ing) (?:his|Sean['’]s|Boom['’]s)|star armband)\b/i],
     ['gown', /\b(?:hospital gown|paper gown|patient gown|(?:in|into|wearing) (?:a|the|his|her) gown|gowned)\b/i],
     ['sleep', /\b(?:pajamas|pyjamas|pjs|nightgown|nightshirt|sleep(?:wear| clothes| shirt| pants)|(?:changed|changes|dressed) for bed|(?:boxers|shorts) and (?:a |an )?(?:t-shirt|tee|tank)|bed clothes)\b/i],
@@ -92,7 +96,7 @@ export function scanCues(chat, upto) {
                 // turtleneck... is a real turtleneck)
                 const sentStart = Math.max(0, ...SENT_BREAKS.map(b => { const i = para.lastIndexOf(b, at); return i < 0 ? 0 : i + b.length; }));
                 const before = para.slice(Math.max(sentStart, at - 40), at);
-                if (OFF_WORD.test(before)) continue;
+                if (OFF_WORD.test(before.replace(/\bAll Might\b/gi, ''))) continue;   // "All Might" is a name, not a hypothetical "might" (2026-11-02)
                 // whose cue: the nearest name before it in the paragraph, else the paragraph's only subject,
                 // else the subject carried from the previous paragraph
                 let who = null;
@@ -128,7 +132,7 @@ export function placeDefault(key, place) {
     return 'hero';
 }
 
-// a pin is a string (sticky: VN-FX's drawer / 👥 panel) or { look, at } from the player: it holds from reply `at` until the
+// a pin is a string (a LOCK: VN-FX's drawer / 👥 panel, the player's 🔒) or { look, at } from the player: it holds from reply `at` until the
 // story next dresses that character (a cue on a later reply), then the detector takes over again
 export function pinOf(key, settings) {
     const s = settings || {};

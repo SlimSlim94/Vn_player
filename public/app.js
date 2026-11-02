@@ -181,7 +181,7 @@ function actPoseFor(key, idx, pages = S.pages, meta = S.meta) {
 }
 function spriteFor(key, idx = S.page, pages = S.pages, meta = S.meta) {   // one character's picture for a page
     if (!hasSet(key)) return null;
-    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = /^(classic|hero2|kayama|ember)(?:_dmg\d)?$/.test(look || '') ? `${look.replace(/_dmg\d$/, '')}_act` : look === 'casual' && INDEX()[`${key}@casual_act`] ? 'casual_act' : 'act';   // casual_act: Sean's 2026-11-01 casual action set; anyone else in casual keeps the old fallback
+    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = /^(classic|hero2|kayama|ember)(?:_dmg\d)?$/.test(look || '') ? `${look.replace(/_dmg\d$/, '')}_act` : look === 'casual' && INDEX()[`${key}@casual_act`] ? 'casual_act' : look === 'gaunt' ? 'gaunt_act' : 'act';   // gaunt_act does not exist: gaunt All Might never swaps into his muscle-form poses   // casual_act: Sean's 2026-11-01 casual action set; anyone else in casual keeps the old fallback
     if (act && INDEX()[`${key}@${actLook}`]?.emos?.[act]) { const e = INDEX()[`${key}@${actLook}`]; const stem = e.emos[act]; return { key, look: actLook, stem, src: bigUrl(key, actLook, stem), eyes: e.eyes?.[stem] || [], est: !!e.est?.[stem] }; }
     const entry = entryOf(key, look); const stem = stemOf(entry, exprAt(key, idx, pages, meta)); if (!stem) return null;
     const used = entry === INDEX()[key] ? null : look;
