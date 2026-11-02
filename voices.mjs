@@ -82,7 +82,8 @@ export function keyOfName(name) {
 const POOL_FILE = path.join(HERE, 'cast-pool.json'), ASSIGNED_FILE = path.join(HERE, 'pool-assigned.json');
 const FEMALE_WORDS = /\b(?:she|her|woman|girl|lady|mother|mom|mum|nurse|queen|princess|miss|mrs|ms|madam|madame|aunt|grandma|granny|sister|daughter|wife|waitress|actress)\b/i;
 let poolData = null, assigned = null;
-function poolClips(gender) { if (!poolData) { try { poolData = JSON.parse(fs.readFileSync(POOL_FILE, 'utf8')); } catch { poolData = {}; } } return (poolData[gender] || []).filter((f) => fs.existsSync(path.join(process.env.VNP_REFS || 'D:/AI/Chatterbox-TTS-Server/reference_audio', f))); }
+function pool() { if (!poolData) { try { poolData = JSON.parse(fs.readFileSync(POOL_FILE, 'utf8')); } catch { poolData = {}; } } return poolData; }
+function poolClips(gender) { return (pool()[gender] || []).filter((f) => fs.existsSync(path.join(process.env.VNP_REFS || 'D:/AI/Chatterbox-TTS-Server/reference_audio', f))); }
 function assignedMap() { if (!assigned) { try { assigned = JSON.parse(fs.readFileSync(ASSIGNED_FILE, 'utf8')); } catch { assigned = {}; } } return assigned; }
 /** The pool clip for an unassigned speaker (assigning one on first sight), or '' when the pool is empty. */
 export function poolVoice(name, gender) {
@@ -100,12 +101,13 @@ export function voiceFor(name) {
     const names = key ? [key, ...(c.roster[key] || [])].map((n) => String(n).toLowerCase()) : [l];   // every name that means this character, so "Mina" finds the Ashido voice or direction and vice versa
     const canon = c.aliases?.[l] || Object.keys(c.voices).find((k) => names.includes(k.toLowerCase())) || Object.keys(c.directions).find((k) => names.includes(k.toLowerCase())) || Object.keys(c.voices).find((k) => l.split(/\s+/).includes(k.toLowerCase())) || raw;
     const find = (o) => o[canon] || o[raw] || o[Object.keys(o).find((k) => k.toLowerCase() === canon.toLowerCase()) || ''];
-    let ref = find(c.voices);
+    let ref = find(c.voices), note = '';
     if (!ref) {   // no cast voice: a generic voice from the pool (remembered per speaker), the old defaults when the pool is empty
         const female = genderOf(raw, { key, canon }) === 'female';
         ref = poolVoice(canon, female ? 'female' : 'male') || (female ? c.voices.Narrator : c.male);
+        note = pool().notes?.[String(ref).replace(/^ref:/, '')] || '';   // a pool clip's own note (cast-pool.json "notes"): the deep generic men keep their depth and accent
     }
-    return { ref: String(ref).replace(/^ref:/, ''), instruction: find(c.directions) || c.any, canon, key };
+    return { ref: String(ref).replace(/^ref:/, ''), instruction: `${find(c.directions) || c.any}${note ? ' ' + note : ''}`, canon, key };
 }
 /** 'female' | 'male' for a story name: the VN-FX female roster, then words like she/woman/nurse in the name, else male.
  *  Shared by the voice pool and the sprite pool (sprite-pool.mjs) so a walk-on gets a matching voice and look. */

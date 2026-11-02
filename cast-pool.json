@@ -3,10 +3,11 @@
   "male": [
     "cast_obito.wav",
     "generic_m1.wav",
-    "generic_m4.wav",
+    "generic_m5.wav",
     "generic_m3.wav",
     "mha_shoto.wav",
-    "cast_reki.wav"
+    "cast_reki.wav",
+    "generic_m6.wav"
   ],
   "female": [
     "cast_hinata.wav",
@@ -22,5 +23,10 @@
     "cast_mereoleona.wav",
     "cast_yang.wav",
     "Gianna.wav"
-  ]
+  ],
+  "_male_note": "2026-11-01: generic_m4 (accent model: weak 'England') swapped for generic_m5 (Breeze design 'baritone40', 91 Hz, US) and generic_m6 ('bass50', 79 Hz, US); user: generic men with an accent -> deeper, no accent. generic_m2 (Australian) stays out.",
+  "notes": {
+    "generic_m5.wav": "A deep, low voice, General American accent.",
+    "generic_m6.wav": "A deep bass voice, General American accent."
+  }
 }
