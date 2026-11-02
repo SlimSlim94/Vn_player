@@ -103,6 +103,7 @@ const ROSTER = {
     vladking: ['Vlad King', '#c03030', ['vlad king', 'vladking', 'vlad', 'kan']], recoverygirl: ['Recovery Girl', '#f0b0c8', ['recovery girl', 'recoverygirl', 'chiyo', 'shuzenji']],
     mori: ['Mori', '#d8c3a5', ['mori', 'dr. mori', 'dr mori', 'doctor mori', 'counsellor', 'counselor']],
     nezu: ['Nezu', '#f4f4f4', ['nezu', 'principal', 'principal nezu']], tsukauchi: ['Tsukauchi', '#5a6a88', ['tsukauchi', 'naomasa', 'detective tsukauchi']],
+    hatake: ['General Hatake', '#c9a24a', ['hatake', 'general hatake', 'gen. hatake']],
     jeanist: ['Best Jeanist', '#5b7fb5', ['best jeanist', 'jeanist', 'tsunagu', 'hakamata', 'tsunagu hakamata']], edgeshot: ['Edgeshot', '#9aa3b5', ['edgeshot', 'kamihara', 'shinya kamihara']],
     lumen: ['Lumen', '#ffe27a', ['lumen']], ferryman: ['Ferryman', '#8aa0b8', ['ferryman', 'the ferryman']],
 };
