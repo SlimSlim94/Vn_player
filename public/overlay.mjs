@@ -10,7 +10,7 @@
 //   5. Remade & Multi-Frame Animated Pixel Portrait Cut-In Cards (.port) with pixel-art emote badges
 const now = () => performance.now() / 1000, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const SPARKS = { sean: 1, juri: .65 };
-const isRed = (c) => c?.key === 'sean' && /sean_kayama/.test(c.src || '');   // Sean's redesigned costume: red-orange lightning (2026-11-01)
+const isRed = (c) => c?.key === 'sean' && /sean_(kayama|casual)/.test(c.src || '');   // + the 2026-11-01 casual set   // Sean's redesigned costume: red-orange lightning (2026-11-01)
 const AURA = new Set(['mirko', 'momo', 'midnight']);
 const LABELS = { sean: 'SEAN // RAIJIN', mirko: 'MIRKO // RUMI USAGIYAMA', momo: 'MOMO YAOYOROZU // CREATI', midnight: 'MIDNIGHT // NEMURI KAYAMA', juri: 'JURI // LITTLE ECHO' };
 const SUBS = { romance: '💘 HEARTBEAT CLIMAX // DOKI-DOKI', dualgaze: '⚡ LOCKED GAZE // UNSPOKEN TENSION', awakening: '🔥 PLUS ULTRA // OVERCLOCK AWAKENING', drama: '⚡ DRAMATIC TURNING POINT' };

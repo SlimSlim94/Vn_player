@@ -187,7 +187,7 @@ export function createRig(frame, castEl) {
             const piv = (sp) => sp.eyes.length ? (sp.eyes[0][1] + (sp.eyes[1] || sp.eyes[0])[1]) / 2 + .085 : .3;
             gl.uniform1f(P.U.pivot, lerp(piv(A), piv(B), mixT)); gl.uniform1f(P.U.tilt, sw * 18);
             gl.uniform1f(P.U.glow, (GLOW_BASE[c.key] || 0) * (1 + c.glowK * 1.1) + (c.glowK > .05 && !GLOW_BASE[c.key] ? c.glowK * .45 : 0));
-            const GC = c.key === 'sean' && /sean_kayama/.test(c.cur?.src || '') ? RED_GLOW : GLOW_RGB[c.key] || GLOW_RGB.sean; gl.uniform3f(P.U.glowC, GC[0], GC[1], GC[2]);
+            const GC = c.key === 'sean' && /sean_(kayama|casual)/.test(c.cur?.src || '') ? RED_GLOW : GLOW_RGB[c.key] || GLOW_RGB.sean; gl.uniform3f(P.U.glowC, GC[0], GC[1], GC[2]);
             gl.uniform1f(P.U.bright, c.lit); gl.uniform1f(P.U.desat, (1 - Math.min(1, c.lit)) * .9); gl.uniform1f(P.U.flash, c.flash); gl.uniform1f(P.U.alpha, alpha);
             gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
