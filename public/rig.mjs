@@ -103,12 +103,12 @@ export function createRig(frame, castEl) {
     function texOf(url) {   // null = loading, false = missing (a flat depth map stands in for a missing _d)
         if (TEX.has(url)) return TEX.get(url) || null;
         TEX.set(url, null); const im = new Image(); im.decoding = 'async';
-        im.onload = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !/_d\.webp$/.test(url)); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); TEX.set(url, t); };
+        im.onload = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !/_d\.webp(\?|$)/.test(url)); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); TEX.set(url, t); };
         im.onerror = () => TEX.set(url, false);
         im.src = url; return null;
     }
     function flat() { if (FLAT) return FLAT; FLAT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, FLAT); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([115, 115, 115, 255])); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return FLAT; }
-    const depthOf = (src) => src.replace(/\.webp$/, '_d.webp');
+    const depthOf = (src) => src.replace(/\.webp(?=\?|$)/, '_d.webp');
 
     // per-character state: the sheet now, the sheet before (for the cross-fade), timers for blink, hop, glow surges
     const CH = new Map();

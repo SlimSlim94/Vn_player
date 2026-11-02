@@ -91,6 +91,9 @@ function assets() {
     let bg = {};
     try { bg = JSON.parse(fs.readFileSync(`${DATA}/settings.json`, 'utf8')).extension_settings?.vn_scene_backgrounds || {}; } catch { /* no map */ }
     let big = {}; try { big = JSON.parse(fs.readFileSync(`${VNFX}/pixel/big/index.json`, 'utf8')); } catch { /* no big sets */ }
+    // a version per set (big-build rewrites every sheet of a set): a rebuilt set gets new URLs, so the phone's caches can't pair an old
+    // sheet with the new eye points (2026-11-01: Sean's v2 turtleneck art showed for a day with the v3 eye glow off his face)
+    for (const [k, e] of Object.entries(big)) { const stem = Object.values(e?.emos || {})[0]; try { if (stem) e.v = Math.round(fs.statSync(`${VNFX}/pixel/big/${k.replace('@', '_')}/${stem}.webp`).mtimeMs / 1000).toString(36); } catch { /* no sheet */ } }
     const portraits = {};   // the pixel-art cut-in cards: key -> { types, eyes, strips }
     for (const root of [`${VNFX}/pixel/portrait`, path.join(HERE, 'public', 'pixel', 'portrait')]) {
         try {

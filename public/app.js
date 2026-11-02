@@ -149,7 +149,7 @@ function lookOf(key) {
 }
 const entryOf = (key, look) => (look && INDEX()[`${key}@${look}`]) || INDEX()[key];
 const stemOf = (entry, emo) => { const e = entry?.emos || {}; return e[emo] || e.neutral || Object.values(e)[0] || null; };
-const bigUrl = (key, look, stem) => { const dir = INDEX()[key]?.dir || key; return `/st/big/${look ? `${dir}_${look}` : dir}/${encodeURIComponent(stem)}.webp`; };   // dir: a pooled 'npc:<name>' entry points at its generic folder
+const bigUrl = (key, look, stem) => { const dir = INDEX()[key]?.dir || key; const v = INDEX()[look ? `${key}@${look}` : key]?.v; return `/st/big/${look ? `${dir}_${look}` : dir}/${encodeURIComponent(stem)}.webp${v ? `?v=${v}` : ''}`; };   // dir: a pooled 'npc:<name>' entry points at its generic folder; v: the set's build (server.js)
 const MOOD_EXPR = { anger: 'anger', menace: 'anger', fire: 'excitement', love: 'love', blush: 'embarrassment', tear: 'sadness', gloom: 'sadness', laugh: 'amusement',
     shock: 'surprise', smug: 'pride', warm: 'caring', proud: 'pride', cryjoy: 'gratitude', awe: 'admiration', sweat: 'nervousness', fear: 'fear', dread: 'fear',
     sigh: 'disappointment', think: 'curiosity', tense: 'annoyance', joy: 'joy', sad: 'sadness', confused: 'confusion' };
