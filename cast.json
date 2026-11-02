@@ -31,6 +31,7 @@
   "Sakuma": "ref:Robert.wav",
   "Tsukauchi": "ref:tsukauchi_fish.wav",
   "Ferryman": "ref:cast_kakashi.wav",
+  "Juri": "ref:juri_ref.wav",
   "Mori": "ref:mori_ref.wav",
   "Best Jeanist": "ref:jeanist_ref.wav",
   "Edgeshot": "ref:edgeshot_ref.wav",
@@ -513,7 +514,7 @@
  },
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
-  "version": "1.139.4",
-  "at": "2026-11-02T02:11:09.968Z"
+  "version": "1.139.5",
+  "at": "2026-11-02T03:34:03.603Z"
  }
 }

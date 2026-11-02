@@ -21,6 +21,42 @@ export const PROVIDER = String(PROVIDER_FILE || process.env.VNP_TTS || 'breeze')
 // Argon took over the writing; tools/ab-breeze-vivid.mjs: pitch movement +12% on charged lines and +29% on calm ones, same
 // loudness, no general shouting). Narration keeps the plain direction.
 const LIVELY = 'Expressive and animated, with natural rises and falls.';
+// Heated lines (2026-11-01, user: "Everyone is too neutral and soft spoken even on intense scenes or arguments"; picked C on
+// /samples/breeze/heat/ from tools/ab-breeze-heat*.mjs): Argon's tone notes are as heated as Opus's, but the standing direction
+// came first and 34 of 52 lean calm (Bakugo and Mirko only got loud on "!" lines, ~3% of lines for any writer). On a line whose
+// tone (or a "!" without a soft tone) is heated, the line's own voice words lead, a heat sentence follows, and the direction keeps
+// only who the character is (its calm gates dropped). Calm lines and narration are unchanged.
+const SHOUT = /\b(shout|yell|scream|roar|bark|bellow|howl|explod|bursting|at the top of)/i;
+const HEATED = /\b(heated|furious|enrag|rage|raging|angry|anger|snarl|growl|hiss|fierce|feroc|savage|fiery|urgent|commanding|sharp|harsh|exasperat|outrage|livid|seething|vicious|rapid|intense|fired|hot\b|frantic|panic)/i;
+const RAW = /\b(desperate|sobbing|sob\b|cracking|breaking|broken|choked|pleading|begging|raw|anguish|tearful|trembling)/i;
+const HEAT = {
+    shout: 'Shouting: a loud, raised, forceful voice that carries across a room, with strain and heat in it, even if the character is usually calm or quiet.',
+    heated: 'Heated and intense: a raised voice with force and urgency, clearly louder and sharper than calm speech, even if the character is usually calm.',
+    raw: 'Raw and emotional: the voice strains and cracks with real feeling, never flat or composed.',
+};
+const CALM_GATE = /\b(calm|quiet|quietly|soft|softly|low|unhurried|measured|steady|stays steady|even|understated|controlled|reserved|smooth|gentle|murmur|whisper|normal volume|not loud|rarely rises|rarely raises|never raises|never theatrical|only on lines|exclamation mark|low when angry|flat and clipped)\b/i;
+export function heatOf(tone, text) {
+    if (SHOUT.test(tone)) return 'shout';
+    if (HEATED.test(tone)) return 'heated';
+    if (RAW.test(tone)) return 'raw';
+    if (/!/.test(plain(text)) && !/\b(quiet|soft|whisper|low|calm|gentle|hushed|murmur)/i.test(tone)) return 'heated';
+    return null;
+}
+// the voice words of a tone note, without the stage directions Argon folds in ("barking, stepping up to the corner of the desk"):
+// a phrase keeps its first word when that is a voice word ("sharp over comms" -> "sharp", "snarling over comms" -> "snarling")
+const VOCAL_ING = /^(snarl|cough|laugh|growl|hiss|shout|yell|scream|sob|whisper|bark|pant|gasp|chok|crack|break|plead|beg|mutter|murmur|grunt|roar|bellow|sigh|wheez|stammer|stutter|rasp|spit)/i;
+const voiceWords = (tone) => String(tone).split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+    if (!(x.split(/\s+/).length >= 3 && /\b(the|his|her|their|a|to|at|across|toward|towards|into|over|from|with|on|through)\b/i.test(x))) return x;
+    const w = x.split(/\s+/)[0]; return /ing$/i.test(w) && !VOCAL_ING.test(w) ? '' : w;
+}).filter(Boolean).slice(0, 4).join(', ');
+const heatDirection = (d) => { const keep = String(d).split(/(?<=[.;])\s+|,\s+/).map((x) => x.replace(/[.;]$/, '').trim()).filter((x) => x && !CALM_GATE.test(x)); return keep.length ? keep.join(', ') + '.' : ''; };
+/** The Breeze instruction for one page: heated speech gets the heat form, everything else the direction (+ tone) as before. */
+export function breezeInstruction(v, page) {
+    const tone = toneOf(page.text); const say = page.kind === 'say';
+    const heat = say ? heatOf(tone, page.text) : null;
+    if (heat) return `This line: ${voiceWords(tone) || heat}. ${HEAT[heat]} ${heatDirection(v.instruction)} ${LIVELY}`.replace(/\s+/g, ' ').trim();
+    return ((tone ? `${v.instruction} This line, whatever the usual manner: ${tone}.` : v.instruction) + (say ? ` ${LIVELY}` : '')).trim();
+}
 const MAX_FILES = 700;
 fs.mkdirSync(DIR, { recursive: true });
 let cast = null; const castPath = path.join(HERE, 'cast.json');
@@ -230,8 +266,7 @@ function renderWhole(page, key) {
         }
         let r = null;
         {
-            const tone = toneOf(page.text); const lively = page.kind === 'say' ? ` ${LIVELY}` : '';
-            r = await fetch(`${BREEZE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: v.ref, instruction: ((tone ? `${v.instruction} This line, whatever the usual manner: ${tone}.` : v.instruction) + lively).trim(), language: 'en', output_format: 'wav' }), signal: AbortSignal.timeout(180000) });
+            r = await fetch(`${BREEZE}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice_mode: 'clone', reference_audio_filename: v.ref, instruction: breezeInstruction(v, page), language: 'en', output_format: 'wav' }), signal: AbortSignal.timeout(180000) });
             if (!r.ok) throw new Error('tts ' + r.status);
         }
         const buf = level(Buffer.from(await r.arrayBuffer())); const f = path.join(DIR, `${hash(key)}.${extOf(r.headers.get('content-type') || '')}`);
