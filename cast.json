@@ -52,7 +52,7 @@
   "Recovery Girl": "Tiny elderly school nurse and healer, seventies. Warm, creaky granny voice, high and thin with age; brisk, bossy and fond, scolding like a grandmother, a chuckle under the sternness. Unhurried.",
   "Narrator": "Calm, low, controlled anime narrator. Measured and quietly ominous, never theatrical.",
   "Sean": "Cool, guarded young anime hero. Low, clipped and controlled, intensity under the calm; rarely raises his voice.",
-  "Midnight": "Calm, warm older woman, quietly confident and protective. Smooth, low and unhurried, with gentle dry humor. Understated.",
+  "Midnight": "Calm, warm American woman in her thirties, quietly confident and protective. Smooth, low and unhurried, with a gentle sense of humor. Relaxed and natural.",
   "Mirko": "Mirko, a pro hero in her late twenties with casual street-brawler talk: loose, clipped, half-sentences, blunt and cocky with a laugh in it. A firm, everyday speaking voice at normal volume, irritated means flat and clipped, not loud; she raises it to a real yell only on lines with an exclamation mark. When she is proud of you she says it quick and gruff so it does not get sappy.",
   "Momo": "Young American woman with a clear, warm, slightly husky voice that stays steady. Smart, sweet and earnest, kind and sure of herself, polite in a natural way, not breathy; quick and stammering only when flustered. General American accent.",
   "Juri": "Bright, shy little boy. Eager and sweet.",
@@ -521,7 +521,7 @@
  },
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
-  "version": "1.139.8",
-  "at": "2026-11-02T05:24:17.936Z"
+  "version": "1.140.1",
+  "at": "2026-11-02T13:22:12.398Z"
  }
 }
