@@ -1737,12 +1737,22 @@ function applyRead(redraw = false) {
     for (const b of document.querySelectorAll('#opt-font [data-font]')) { b.classList.toggle('on', b.dataset.font === READ.font); b.setAttribute('aria-pressed', String(b.dataset.font === READ.font)); }
     for (const k of ['space', 'bionic', 'tint', 'reveal']) $(`#opt-read-${k}`).setAttribute('aria-pressed', String(!!READ[k]));
     try { localStorage.setItem('vnp_read', JSON.stringify(READ)); } catch { /* ignore */ }
+    const rp = $('#rp-line');
+    if (rp) { const sample = '“You don’t get to vanish after a line like that.”'; rp.innerHTML = READ.bionic ? bionic(sample) : sample; }
     if (!redraw) return;
     const p = S.pages?.[S.page], m = S.messages?.[S.cur];
     if (p?.kind !== 'callout') { const tw = twWrap(inline(p ? p.text : (m?.mes || '')), { bionic: READ.bionic }); $('#sub-line').innerHTML = tw.html; S.twEnd = Date.now() + (READ.reveal ? tw.ms : 0); }
     if (!$('#script').hidden && S.mode !== 'stream') renderScript();
 }
 $('#opt-font').onclick = (e) => { const b = e.target.closest('[data-font]'); if (!b) return; READ.font = b.dataset.font; applyRead(true); };
+$('#menu-jumps')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-jump]'); if (!b) return;
+    $('#menu-jumps').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    const sheet = $('#sheet-menu');
+    if (b.dataset.jump === 'top') { sheet.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const target = $(b.dataset.jump);
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 for (const k of ['space', 'bionic', 'tint', 'reveal']) $(`#opt-read-${k}`).onclick = () => { READ[k] = !READ[k]; applyRead(true); };
 applyRead();
 $('#btn-hud').onclick = () => { renderHud(); openSheet('#sheet-hud'); };

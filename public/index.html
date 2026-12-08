@@ -135,6 +135,13 @@
 
 <section id="sheet-menu" class="sheet" hidden aria-label="Menu">
   <div class="head"><b>Player</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <nav id="menu-jumps" aria-label="Jump to section">
+    <button type="button" class="txt-btn on" data-jump="top">Play</button>
+    <button type="button" class="txt-btn" data-jump="#menu-reading">Reading</button>
+    <button type="button" class="txt-btn" data-jump="#menu-reply">Reply</button>
+    <button type="button" class="txt-btn" data-jump="#menu-cast">Cast</button>
+    <button type="button" class="txt-btn" data-jump="#menu-writer">Writer</button>
+  </nav>
   <!-- the icon toggles carry their row's words as their name (2026-11-10); app.js keeps aria-pressed in step -->
   <div class="row"><span>Voices</span><button id="opt-voice" class="toggle" aria-pressed="true" aria-label="Voices"><svg aria-hidden="true"><use href="#i-voice"/></svg></button></div>
   <div class="row"><span>Auto play</span><button id="opt-auto" class="toggle" aria-pressed="false" aria-label="Auto play"><svg aria-hidden="true"><use href="#i-play"/></svg></button></div>
@@ -143,7 +150,11 @@
   <div class="row"><span>Living sprites (WebGL)</span><button id="opt-rig" class="toggle" aria-pressed="true" aria-label="Living sprites"><svg aria-hidden="true"><use href="#i-image"/></svg></button></div>
   <div class="row"><span>Sound effects</span><button id="opt-sfx" class="toggle" aria-pressed="true" aria-label="Sound effects"><svg aria-hidden="true"><use href="#i-note"/></svg></button></div>
   <div class="row"><span>Effects volume</span><input id="opt-sfx-vol" type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Effects volume"></div>
-  <h3>Reading</h3>
+  <h3 id="menu-reading">Reading</h3>
+  <div id="read-preview" aria-label="Live reading preview">
+    <div class="rp-who">SEAN</div>
+    <p id="rp-line" class="rp-line">“You don’t get to vanish after a line like that.”</p>
+  </div>
   <div class="row"><span>Size</span><div class="seg" role="group" aria-label="Text size"><button data-size="s" aria-label="Small text">A</button><button data-size="m" class="on" aria-label="Medium text">A</button><button data-size="l" aria-label="Large text">A</button><button data-size="xl" aria-label="Extra large text">A</button></div></div>
   <div id="opt-font" role="group" aria-label="Typeface">
     <button type="button" data-font="cinema" class="on"><b>Aa</b><span>Paperback</span><small>The player's own face, a Japanese paperback's Mincho</small></button>
@@ -162,7 +173,7 @@
   <div class="row"><span>Notify when the voices are ready</span><button id="opt-notify-voices" class="toggle" aria-pressed="false" aria-label="Notify when the voices are ready"><svg aria-hidden="true"><use href="#i-voice"/></svg></button></div>
   <div class="row"><button id="opt-notify-test" class="wide">Send a test notification</button></div>
   <p class="quiet" id="notify-note"></p>
-  <h3>Reply</h3>
+  <h3 id="menu-reply">Reply</h3>
   <div class="row"><button id="opt-continue" class="wide">Continue the last reply</button></div>
   <div class="row"><button id="opt-edit-last" class="wide">Edit the last reply</button></div>
   <div class="row"><button id="opt-phone" class="wide">HeroNet</button></div>
@@ -171,10 +182,10 @@
   <div id="redo-list" role="group" aria-label="Speakers to re-voice"></div>
   <div class="row"><button id="opt-redo" class="wide" disabled>Redo voices</button></div>
   <p class="quiet" id="redo-note"></p>
-  <h3>Cast</h3>
+  <h3 id="menu-cast">Cast</h3>
   <p class="quiet">Mute a character so the writer doesn't voice them; Speak makes them answer next.</p>
   <div id="cast-list"></div>
-  <h3>Story</h3>
+  <h3 id="menu-story">Story</h3>
   <div class="row"><span>Which run</span><div class="seg" id="opt-run" role="group" aria-label="Which story"></div></div>
   <p class="quiet" id="run-note"></p>
   <div class="row" id="row-falcon" hidden><span>Play as White Falcon (until Sean is back)</span><button id="opt-falcon" class="switch" aria-pressed="false" aria-label="Play as White Falcon"></button></div>

@@ -43,7 +43,7 @@ function buildDock() {
     nav.addEventListener('click', (e) => {
         if (e.target.closest('#dock-tab')) { toggle(); return; }
         const b = e.target.closest('[data-tool]'); if (!b) return; const t = TOOLS.find((x) => x.id === b.dataset.tool);
-        wake();
+        setDock(false);
         if (t.id === 'hud') { $('#btn-hud').click(); syncActiveDock('#sheet-hud'); return; }
         if (t.id === 'phone') { $('#opt-phone').click(); syncActiveDock('#sheet-phone'); return; }
         if (!$(t.sheet)) return;

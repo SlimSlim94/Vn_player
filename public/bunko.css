@@ -1024,3 +1024,68 @@ input[type="range"] { accent-color: var(--vermilion); background: transparent; b
   #bar-top { padding-left: 10px; padding-right: 10px; column-gap: 8px; }
   #topbtns button { min-width: 35px; width: 35px; height: 36px; }
 }
+
+/* ---- argon-ui: sticky sheet headers, menu section jumps, live reading preview & responsive dock ---- */
+.sheet .head {
+  position: sticky;
+  top: -14px;
+  z-index: 8;
+  margin: -14px -20px 14px;
+  padding: 16px 20px 12px;
+  background: var(--ink);
+  border-bottom: 1px solid var(--seam);
+}
+.sheet .head::before { top: 6px; }
+#menu-jumps {
+  position: sticky;
+  top: 52px;
+  z-index: 7;
+  display: flex;
+  gap: 2px;
+  margin: -14px -20px 14px;
+  padding: 0 16px;
+  background: var(--ink);
+  border-bottom: 1px solid var(--seam);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#menu-jumps::-webkit-scrollbar { display: none; }
+#menu-jumps button {
+  flex: none;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 0;
+  font: 700 11px/1 var(--caps);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--mute);
+  white-space: nowrap;
+}
+#menu-jumps button.on { color: var(--accent-text); box-shadow: inset 0 -2px 0 var(--vermilion); }
+#sheet-menu h3 { scroll-margin-top: 108px; }
+#read-preview {
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  background: var(--well);
+  border-left: 2px solid var(--vermilion);
+  border-radius: 2px;
+}
+#read-preview .rp-who {
+  font: 700 11px/1 var(--caps);
+  letter-spacing: .24em;
+  color: var(--accent-text);
+  margin-bottom: 6px;
+}
+#read-preview .rp-line {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: var(--sub-size);
+  line-height: 1.5;
+  color: var(--paper);
+}
+:root[data-space="airy"] #read-preview .rp-line { line-height: 1.78; letter-spacing: .01em; word-spacing: .06em; }
+:root[data-font="dyslexic"] #read-preview .rp-line { font-size: calc(var(--sub-size) * 0.9); }
+@media (max-width: 390px) {
+  #dock { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 8px 8px; row-gap: 4px; }
+  #dock .dock-btn { height: 54px; }
+}
