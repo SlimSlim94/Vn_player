@@ -13,3 +13,18 @@ speaker-hints.json
 cast-dev.json
 
 tts-provider.txt
+
+# backups made by patch scripts (moved out of public/ so the static server cannot serve them, 2026-11-10)
+_bak/
+*.bak
+# design review screenshots (hundreds of MB)
+.impeccable/review/
+# Fish Audio spend this month (moved out of voices/, 2026-11-10)
+fish-usage.json
+# voice and art audition samples (tens of MB of mp3s and one-off image-job scripts; kept on disk, not in git)
+public/samples/
+# per-run copies of cast-dev.json (ignored above for the same reason)
+cast-dev.run*.json
+# runtime state written by the server
+nanogpt-pick.json
+deep-scene.json
