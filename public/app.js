@@ -510,7 +510,7 @@ function renderScene() {   // the plate for this page: the reply's <scene> cuts 
         S.scene.src = src;
     }
     if (file && file !== S.scene.file) {
-        if (S.scene.file) S.lastStage = null;   // a cut empties the stage until the page names someone
+        if (S.scene.file) { S.lastStage = null; S.ov?.sceneWipe?.(titleCase(sc.slug)); }   // a cut empties the stage and sweeps the Night Bunko ink curtain
         S.scene.file = file;
     }
     S.scene.label = label || S.scene.label;
@@ -556,6 +556,7 @@ function playFx(cue) {
     const add = (cls, c) => { const d = document.createElement('div'); d.className = cls; if (c) d.style.setProperty('--c', c); fx.appendChild(d); setTimeout(() => d.remove(), 2000); };
     const red = (seanR4() || /^(kayama|casual)/.test(lookOf('sean') || '')) && (cue.type === 'lightning' || cue.type === 'awakening');   // his lightning is red-orange in the new costume
     if (e.ring) ult.ring(red ? '#ff5a1f' : e.ring); if (e.pops) ult.pops(red ? '#ff5a1f' : e.ring || '#ffffff', e.pops); if (e.heavy) ult.shake(true);
+    if (['impact', 'explosion', 'lightning', 'anger'].includes(cue.type)) S.ov?.inkSlash?.(red ? '#ff5a1f' : (e.ring || '#c8322a'));
     if (e.flash) add('flash'); if (e.lines) add('lines'); if (e.sparks) add('sparks'); if (e.color || cue.color) add('vig', cue.color || e.color);
     if (cue.text) { const t = document.createElement('div'); t.className = 'text'; t.textContent = cue.text; if (cue.color) t.style.setProperty('--c', cue.color); fx.appendChild(t); setTimeout(() => t.remove(), 2000); }
     for (const k of ['shake', 'zoom', 'wobble']) if (e[k]) { frame.classList.remove(k); void frame.offsetWidth; frame.classList.add(k); setTimeout(() => frame.classList.remove(k), k === 'wobble' ? 1300 : 600); }
@@ -631,10 +632,10 @@ async function speak(page) {
     let url; try { url = await fetchAudio(page); } catch { if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 1500 + plain(page.text).length * 45); return; }
     if (my !== S.playKey) return;
     const a = S.mix ? mixAudio() : new Audio(); a.src = url; S.audio = a;
-    $('#sub').classList.add('voicing'); S.rig?.talking(true);
-    const done = async () => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); if (page.react?.length && my === S.playKey) await playReact(page, my); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
+    $('#sub').classList.add('voicing'); S.rig?.talking(true); S.ov?.setTalking?.(true);
+    const done = async () => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); S.ov?.setTalking?.(false); if (page.react?.length && my === S.playKey) await playReact(page, my); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
     a.onended = done; a.onerror = done;
-    Promise.resolve(a.play()).catch(() => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); });
+    Promise.resolve(a.play()).catch(() => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); S.ov?.setTalking?.(false); });
 }
 let mixCtx = null;
 function mixContext() {
@@ -661,7 +662,7 @@ function mixAudio() {   // a drop-in for the <audio> calls below: src, play, pau
     };
     return a;
 }
-function stopAudio() { S.playKey++; $('#sub')?.classList.remove('voicing'); S.rig?.talking(false); if (S.audio) { S.audio.pause(); S.audio = null; } hideReact(); }
+function stopAudio() { S.playKey++; $('#sub')?.classList.remove('voicing'); S.rig?.talking(false); S.ov?.setTalking?.(false); if (S.audio) { S.audio.pause(); S.audio = null; } hideReact(); }
 // ---------- reaction beats (2026-11-08) ----------
 // A line that lands in a crowded scene gets the room's answer inside the same beat: the writer's <react> block (page.react) shows
 // as rows above the line once the line has been spoken, one voice at a time in the writer's order (they overlapped until 2026-11-09).
@@ -908,6 +909,8 @@ function renderPage() {
     $('#pageno').textContent = S.pages.length ? `Beat ${S.page + 1} / ${S.pages.length}` : '';
     $('#scrub-fill').style.width = S.pages.length > 1 ? `${(100 * (S.page + 1)) / S.pages.length}%` : (S.pages.length ? '100%' : '0');
     renderCast(); renderChoices(); renderMindBanner(); renderSeedMark(); renderReactMark();
+    S.ov?.setDelivery?.(beat.delivery, p?.kind === 'say' ? keyOf(p.who) : null);
+    if (S.mode === 'play' && ((S.meta?.moments || []).some((mm) => mm.at === S.page) || (S.meta?.seeds || []).some((sd) => sd.at === S.page) || (S.meta?.fx || []).some((fx) => fx.at === S.page))) S.ov?.pageSpark?.('#c8322a');
     document.querySelectorAll('#script-text p.cur').forEach((el) => el.classList.remove('cur'));
     const cur = document.querySelector(`#script-text p[data-page="${S.page}"]`); if (cur) cur.classList.add('cur');
     if (S.mode === 'play') { fxForPage(); stageBeats(); speak(p); }
@@ -943,7 +946,7 @@ function stageBeats() {
         if (onStage.includes(u.who)) S.ov.surge?.(u.who, 1.6);
     } else if (fight && once('hit')) {
         const c = (ROSTER[keyOf(fight.who)] || [])[1] || '#ffffff'; const heavy = /^(win|ko|finish|defeat|knockout)/.test(fight.outcome || '');
-        const go = () => { ult.pops(c, heavy ? 8 : 5); ult.ring(c, heavy ? 2 : 1); ult.shake(heavy); };   // fxForPage plays the fight sound
+        const go = () => { ult.pops(c, heavy ? 8 : 5); ult.ring(c, heavy ? 2 : 1); ult.shake(heavy); S.ov?.inkSlash?.(c); };   // fxForPage plays the fight sound
         const d = ult.hit({ heavy, color: c }); if (d) setTimeout(go, d); else go();
     }
     let cut = null;

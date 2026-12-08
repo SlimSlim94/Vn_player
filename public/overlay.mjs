@@ -182,6 +182,9 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
     };
 
     let cutin = null, duo = null, quake = 0, cast = [];
+    // argon-ui Night Bunko Cinema VFX state (all logged in ARGON-UI-CHANGES.md)
+    let wipe = null, slash = null, delivery = 'normal', deliveryWho = null, deliveryK = 0, talkingOn = false, talkK = 0;
+    const sealSparks = [];
     let moodfx = null; // { mode: 'romance'|'fluster'|'dread'|'tension'|'epiphany', who, t0, until, level, particles: [], subType }
     const envState = { where: '', time: 'day', weather: null, biome: 'indoor_sun', motes: [], pm: [], splashes: [], stormNext: 0, stormFlash: 0 };
     // Reduced motion (audit, Tier 4): the decorative layers (biome motes and light shafts, weather, sparks, auras, floating hearts,
@@ -315,9 +318,59 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
             if (o.lvl >= 3) quake = Math.max(quake, .45);
             setTimeout(() => { wrap.classList.remove('in'); wrap.classList.add('out'); setTimeout(() => wrap.remove(), 380); }, o.ms || 2400);
         },
+        // argon-ui VFX #1: theatrical Night Bunko ink-curtain wipe on <scene bg> cuts
+        sceneWipe(label = '') {
+            if (still) return;
+            wipe = { t0: now(), d: 0.56, label: String(label || '').toUpperCase().slice(0, 44) };
+        },
+        // argon-ui VFX #2: sumi-ink & vermilion impact slash on hits, explosions, lightning, anger
+        inkSlash(color = '#c8322a') {
+            if (still) return;
+            const ang = (Math.random() > 0.5 ? -1 : 1) * (0.34 + Math.random() * 0.24);
+            const drops = Array.from({ length: 14 }, () => ({
+                u: Math.random(),
+                side: Math.random() > 0.5 ? 1 : -1,
+                spd: 60 + Math.random() * 140,
+                rad: 1.5 + Math.random() * 3.5,
+                vermilion: Math.random() < 0.42,
+            }));
+            slash = { t0: now(), d: 0.34, ang, color, drops };
+        },
+        // argon-ui VFX #3: delivery-reactive framing (whisper/thought spotlight, shout pressure)
+        setDelivery(mode = 'normal', who = null) {
+            delivery = mode || 'normal';
+            deliveryWho = who || null;
+        },
+        // argon-ui VFX #4: subtle warm breathing halo behind active voiced speaker
+        setTalking(isOn) { talkingOn = !!isOn; },
+        // argon-ui VFX #5: vermilion & paper seal dust rising from #sub hairline on special beats
+        pageSpark(color = '#c8322a') {
+            if (still) return;
+            const subEl = document.getElementById('sub');
+            if (!subEl) return;
+            const fr = frame.getBoundingClientRect(), sr = subEl.getBoundingClientRect();
+            const r = cv.width / Math.max(1, frame.clientWidth);
+            const yBase = (sr.top - fr.top - 18) * r;
+            const x0 = Math.max(16 * r, (sr.left - fr.left) * r);
+            const x1 = Math.min(cv.width - 16 * r, (sr.right - fr.left) * r);
+            const t = now();
+            for (let i = 0; i < 10; i++) {
+                sealSparks.push({
+                    x: x0 + Math.random() * Math.max(20, x1 - x0),
+                    y: yBase + (Math.random() - 0.5) * 6 * r,
+                    vx: (Math.random() - 0.5) * 18 * r,
+                    vy: -(24 + Math.random() * 38) * r,
+                    sz: (1.8 + Math.random() * 2.2) * r,
+                    t0: t,
+                    d: 0.72 + Math.random() * 0.42,
+                    c: i % 3 === 0 ? '#f2ead8' : color,
+                });
+            }
+            if (sealSparks.length > 40) sealSparks.splice(0, sealSparks.length - 40);
+        },
     };
     // every call above may give the canvas something to draw: wake the loop after it (a no-op while it runs)
-    for (const k of ['update', 'setScene', 'surge', 'awaken', 'duo', 'emote', 'moodScene', 'cutin', 'portrait']) { const f = ov[k]; ov[k] = (...a) => { const r = f(...a); kick(); return r; }; }
+    for (const k of ['update', 'setScene', 'surge', 'awaken', 'duo', 'emote', 'moodScene', 'cutin', 'portrait', 'sceneWipe', 'inkSlash', 'setDelivery', 'setTalking', 'pageSpark']) { const f = ov[k]; ov[k] = (...a) => { const r = f(...a); kick(); return r; }; }
 
     function size() {
         const dpr = Math.min(2, devicePixelRatio || 1), w = frame.clientWidth, h = frame.clientHeight;
@@ -1024,11 +1077,145 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
         ox.restore(); ox.restore();
     }
 
+    // ---- argon-ui Night Bunko Cinema VFX renderers ----
+    function drawVoiceBreath(t, dt, W, H, boxes) {
+        talkK = lerp(talkK, talkingOn ? 1 : 0, Math.min(1, dt * 6));
+        if (talkK < 0.02 || still) return;
+        let spBox = null;
+        for (const [, box] of boxes) if (box.a.classList.contains('speaking') && !box.a.classList.contains('backdrop')) { spBox = box; break; }
+        if (!spBox) return;
+        const pulse = 0.78 + 0.22 * Math.sin(t * 4.2);
+        const cx = spBox.x0 + spBox.s * 0.5, cy = spBox.y0 + spBox.s * 0.32, rad = spBox.s * 0.44;
+        ox.save();
+        ox.globalCompositeOperation = 'lighter';
+        const g = ox.createRadialGradient(cx, cy, rad * 0.08, cx, cy, rad);
+        g.addColorStop(0, `rgba(242, 234, 216, ${(0.085 * talkK * pulse).toFixed(3)})`);
+        g.addColorStop(0.55, `rgba(200, 50, 42, ${(0.045 * talkK * pulse).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(7, 7, 11, 0)');
+        ox.fillStyle = g;
+        ox.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+        ox.restore();
+    }
+
+    function drawDeliveryFraming(t, dt, W, H, boxes) {
+        const want = (delivery === 'whisper' || delivery === 'thought' || delivery === 'shout') ? 1 : 0;
+        deliveryK = lerp(deliveryK, want, Math.min(1, dt * 5));
+        if (deliveryK < 0.02) return;
+        if (delivery === 'whisper' || delivery === 'thought') {
+            let fx = W * 0.5, fy = H * 0.36;
+            const b = (deliveryWho && boxes.get(deliveryWho)) || [...boxes.values()].find((x) => x.a.classList.contains('speaking'));
+            if (b) { fx = b.x0 + b.s * 0.5; fy = b.y0 + b.s * 0.28; }
+            const r0 = Math.min(W, H) * 0.24, r1 = Math.max(W, H) * 0.82;
+            ox.save();
+            const g = ox.createRadialGradient(fx, fy, r0, fx, fy, r1);
+            g.addColorStop(0, 'rgba(7, 7, 11, 0)');
+            g.addColorStop(1, `rgba(7, 7, 11, ${(0.42 * deliveryK).toFixed(3)})`);
+            ox.fillStyle = g;
+            ox.fillRect(0, 0, W, H);
+            ox.restore();
+        } else if (delivery === 'shout' && !still) {
+            const pulse = 0.65 + 0.35 * Math.sin(t * 14);
+            ox.save();
+            ox.strokeStyle = `rgba(200, 50, 42, ${(0.26 * deliveryK * pulse).toFixed(3)})`;
+            ox.lineWidth = Math.max(1.5, W * 0.0025);
+            const n = 14, cx = W * 0.5, cy = H * 0.42, rIn = Math.max(W, H) * 0.44, rOut = Math.max(W, H) * 0.72;
+            ox.beginPath();
+            for (let i = 0; i < n; i++) {
+                const a = (i / n) * Math.PI * 2 + Math.sin(t * 3 + i) * 0.03;
+                ox.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+                ox.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+            }
+            ox.stroke();
+            ox.restore();
+        }
+    }
+
+    function drawSealSparks(t, dt) {
+        if (!sealSparks.length) return;
+        ox.save();
+        for (let i = sealSparks.length - 1; i >= 0; i--) {
+            const sp = sealSparks[i];
+            const age = t - sp.t0;
+            if (age >= sp.d) { sealSparks.splice(i, 1); continue; }
+            const k = 1 - age / sp.d;
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+            sp.vy *= 0.96;
+            ox.globalAlpha = k * 0.88;
+            ox.fillStyle = sp.c;
+            ox.fillRect(sp.x - sp.sz * 0.5, sp.y - sp.sz * 0.5, sp.sz, sp.sz);
+        }
+        ox.restore();
+    }
+
+    function drawInkSlash(t, W, H) {
+        if (!slash) return;
+        const age = t - slash.t0;
+        if (age >= slash.d) { slash = null; return; }
+        const p = clamp(age / slash.d, 0, 1);
+        const fade = p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75;
+        const len = Math.hypot(W, H) * 0.86;
+        const cx = W * 0.5, cy = H * 0.42;
+        ox.save();
+        ox.translate(cx, cy);
+        ox.rotate(slash.ang);
+        const head = lerp(-len * 0.52, len * 0.52, Math.min(1, p * 2.2));
+        const tail = lerp(-len * 0.52, len * 0.45, Math.max(0, (p - 0.14) * 1.35));
+        // outer sumi-ink brush stroke
+        ox.strokeStyle = `rgba(7, 7, 11, ${(0.88 * fade).toFixed(3)})`;
+        ox.lineWidth = Math.max(8, W * 0.022) * (1 - p * 0.45);
+        ox.lineCap = 'round';
+        ox.beginPath(); ox.moveTo(tail, 0); ox.lineTo(head, 0); ox.stroke();
+        // inner vermilion / accent core flash
+        ox.strokeStyle = slash.color || '#c8322a';
+        ox.globalAlpha = fade * 0.92;
+        ox.lineWidth = Math.max(2.5, W * 0.0075) * (1 - p * 0.35);
+        ox.beginPath(); ox.moveTo(tail, 0); ox.lineTo(head, 0); ox.stroke();
+        // flying droplets
+        for (const d of slash.drops) {
+            const px = lerp(-len * 0.38, len * 0.38, d.u);
+            const py = d.side * d.spd * p * 0.65;
+            ox.fillStyle = d.vermilion ? (slash.color || '#c8322a') : '#07070b';
+            ox.globalAlpha = fade * 0.85;
+            ox.beginPath(); ox.arc(px, py, d.rad * (1 - p * 0.4), 0, 6.283); ox.fill();
+        }
+        ox.restore();
+    }
+
+    function drawSceneWipe(t, W, H) {
+        if (!wipe) return;
+        const age = t - wipe.t0;
+        if (age >= wipe.d) { wipe = null; return; }
+        const p = clamp(age / wipe.d, 0, 1);
+        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        const bandW = W * 0.36;
+        const x = lerp(-bandW, W + bandW * 0.25, ease);
+        const alpha = p < 0.18 ? p / 0.18 : p > 0.72 ? (1 - p) / 0.28 : 1;
+        ox.save();
+        const g = ox.createLinearGradient(x - bandW, 0, x, 0);
+        g.addColorStop(0, 'rgba(7, 7, 11, 0)');
+        g.addColorStop(0.55, `rgba(7, 7, 11, ${(0.88 * alpha).toFixed(3)})`);
+        g.addColorStop(1, `rgba(7, 7, 11, ${(0.96 * alpha).toFixed(3)})`);
+        ox.fillStyle = g;
+        ox.fillRect(x - bandW, 0, bandW, H);
+        // razor vermilion leading hairline
+        ox.fillStyle = `rgba(200, 50, 42, ${(0.92 * alpha).toFixed(3)})`;
+        ox.fillRect(x - 2, 0, 2.5, H);
+        if (wipe.label && alpha > 0.15) {
+            ox.font = `700 ${Math.max(11, Math.round(H * 0.015))}px "BIZ UDPGothic", sans-serif`;
+            ox.letterSpacing = '0.24em';
+            ox.fillStyle = `rgba(242, 234, 216, ${(0.82 * alpha).toFixed(3)})`;
+            ox.textAlign = 'right';
+            ox.fillText(wipe.label, x - 14, H * 0.16);
+        }
+        ox.restore();
+    }
+
     let frameN = 0, lastT = now();
     function kick() { if (running) return; running = true; lastT = now(); raf = requestAnimationFrame(loop); }
     function park() { cancelAnimationFrame(raf); running = false; ox.clearRect(0, 0, cv.width, cv.height); }
     // with reduced motion the canvas only carries story moments; once they have all run out there is nothing left to draw
-    const live = (t) => cutin || moodfx || duo || [...CH.values()].some((c) => c.emote && t < c.emote.until);
+    const live = (t) => cutin || moodfx || duo || wipe || slash || sealSparks.length || deliveryK > 0.02 || [...CH.values()].some((c) => c.emote && t < c.emote.until);
     function loop() {
         raf = requestAnimationFrame(loop);   // asked first, so a throw in one draw does not end the loop for good
         if (!on || document.hidden || !frame.clientWidth) { park(); return; }
@@ -1048,8 +1235,8 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
             boxes.set(c.key, { x0, y0, s, alpha, a });
         }
 
-        // 1. Living Scene-Biome Atmosphere (decorative: off with reduced motion)
-        if (!still) drawSceneBiome(t, dt, W, H, boxes);
+        // 1. Living Scene-Biome Atmosphere + Night Bunko Voice Breath (decorative: off with reduced motion)
+        if (!still) { drawSceneBiome(t, dt, W, H, boxes); drawVoiceBreath(t, dt, W, H, boxes); }
 
         // 2. Per-character auras, sparks & overhead pixel emotes (reduced motion keeps only the emote badge)
         for (const [k, box] of boxes) {
@@ -1075,6 +1262,10 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
 
         // 4. Interactive Dialogue-Deck Weather Physics (rain, snow and storm flashes: off with reduced motion)
         if (!still) drawWeatherOnStage(t, dt, W, H, r);
+
+        // 4b. Night Bunko Delivery Framing, Seal Sparks, Ink Slash & Scene Wipe
+        drawDeliveryFraming(t, dt, W, H, boxes);
+        if (!still) { drawSealSparks(t, dt); drawInkSlash(t, W, H); drawSceneWipe(t, W, H); }
 
         // 5. Eye-stripe story cut-in
         drawStoryCutin(t);
