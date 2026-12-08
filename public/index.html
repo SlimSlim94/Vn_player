@@ -66,6 +66,15 @@
   <div id="sub"><div id="sub-who"></div><div id="sub-line"></div><div id="choices" hidden></div></div>
   <div id="eyecatch" hidden><div id="ec-title"></div><div class="rule"></div><div id="ec-sub"></div><div id="ec-start-wrap" hidden><p id="ec-voices"></p><button type="button" id="ec-start"><svg><use href="#i-play"/></svg><span>Start scene</span></button><p class="quiet">Then tap the stage for each beat. Long-press ▷ for autoplay.</p></div></div>
   <section id="script" hidden aria-label="The whole reply">
+    <div id="gen-bar" hidden role="status" aria-live="polite">
+      <div class="gen-track"><i id="gen-fill"></i></div>
+      <div class="gen-row">
+        <span class="gen-seal" aria-hidden="true"></span>
+        <span id="gen-label">Writing</span>
+        <span id="gen-meta"></span>
+        <button type="button" id="gen-stop" class="txt-btn">Stop</button>
+      </div>
+    </div>
     <div id="script-text"></div>
     <div id="script-choices" hidden></div>
     <div id="script-foot"><button id="btn-resume"><svg><use href="#i-play"/></svg><span>Play from the top</span></button></div>

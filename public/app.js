@@ -703,6 +703,29 @@ async function playReact(page, my) {
 }
 
 // ---------- modes & rendering ----------
+function updateGenBar() {
+    const bar = $('#gen-bar'); if (!bar) return;
+    const active = S.mode === 'stream' || S.mode === 'wait';
+    bar.hidden = !active;
+    if (!active) { clearInterval(S.genTimer); S.genTimer = null; return; }
+    const sec = S.genStart ? Math.max(0, Math.floor((Date.now() - S.genStart) / 1000)) : 0;
+    const stopBtn = $('#gen-stop'); if (stopBtn) stopBtn.hidden = S.mode !== 'stream';
+    if (S.mode === 'stream') {
+        bar.classList.add('indet');
+        $('#gen-label').textContent = S.genWords ? 'Writing' : 'Waiting for writer';
+        $('#gen-meta').textContent = S.genWords
+            ? `${S.genWords}w · ${S.genBeats} beat${S.genBeats === 1 ? '' : 's'} · ${sec}s`
+            : `${sec}s`;
+    } else {
+        const v = S.voicesProg; const total = v?.total || voicePages(S.pages || []).length || 0;
+        const done = Math.max(readyCount(), v?.done || 0);
+        const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+        bar.classList.toggle('indet', !total);
+        $('#gen-fill').style.width = `${pct}%`;
+        $('#gen-label').textContent = total ? `Voicing ${done} / ${total}` : 'Preparing scene';
+        $('#gen-meta').textContent = sec ? `${sec}s` : '';
+    }
+}
 function setMode(mode) {
     S.mode = mode;
     $('#script').hidden = mode === 'play';
@@ -710,6 +733,7 @@ function setMode(mode) {
     $('#btn-read').setAttribute('aria-pressed', String(mode === 'read'));
     $('#btn-resume').hidden = mode !== 'read';
     if (mode !== 'play') { stopAudio(); clearTimeout(S.autoTimer); sfx.weather(null); }
+    updateGenBar();
 }
 function show(i, page = 0, { push = true } = {}) {
     const m = S.messages[i]; if (!m) return;
@@ -1059,7 +1083,13 @@ function renderScript(partial = null) {   // the whole reply as an illustrated g
     }
     $('#script-text').innerHTML = html;
     if (partial === null) { const cur = document.querySelector(`#script-text p[data-page="${S.page}"]`); if (cur) cur.classList.add('cur'); }
-    if (partial !== null) { prefetchStream(pages); const el = $('#script'); if (el.scrollHeight - el.scrollTop - el.clientHeight < 160 || Date.now() - S.lastTouch > 4000) el.scrollTop = el.scrollHeight; }
+    if (partial !== null) {
+        S.genBeats = pages.length;
+        S.genWords = pages.reduce((n, pg) => n + (plain(pg.text || '').trim().split(/\s+/).filter(Boolean).length), 0);
+        updateGenBar();
+        prefetchStream(pages);
+        const el = $('#script'); if (el.scrollHeight - el.scrollTop - el.clientHeight < 160 || Date.now() - S.lastTouch > 4000) el.scrollTop = el.scrollHeight;
+    }
 }
 function renderHud() {
     const f = S.meta?.hudFields || {}; const dl = $('#hud-list'); dl.innerHTML = '';
@@ -1273,8 +1303,8 @@ function listen() {
             case 'ngpick': S.ngpick = ev.pick || null; renderNgNow(); break;
             case 'generation':
                 if (ev.state === 'started' && ['normal', 'swipe', 'regenerate', 'continue'].includes(ev.kind)) hideAlert();
-                if (ev.state === 'started') { S.generating = true; S.swiping = 0; hideConfirm(); handoffDone = false; S.streamFetched.clear(); setBusy(true); setMode('stream'); $('#script-text').innerHTML = '<p><span class="cursor"></span></p>'; status('writing'); clearAttach(); }
-                if (ev.state === 'ended' || ev.state === 'stopped') { S.generating = false; setBusy(false); if (S.mode === 'stream') { status(''); setMode('play'); refresh({ tail: true }); } }
+                if (ev.state === 'started') { S.generating = true; S.swiping = 0; S.genStart = Date.now(); S.genWords = 0; S.genBeats = 0; hideConfirm(); handoffDone = false; S.streamFetched.clear(); setBusy(true); setMode('stream'); clearInterval(S.genTimer); S.genTimer = setInterval(updateGenBar, 1000); updateGenBar(); $('#script-text').innerHTML = '<p><span class="cursor"></span></p>'; status('writing'); clearAttach(); }
+                if (ev.state === 'ended' || ev.state === 'stopped') { S.generating = false; setBusy(false); clearInterval(S.genTimer); S.genTimer = null; if (S.mode === 'stream') { status(''); setMode('play'); refresh({ tail: true }); } }
                 break;
             case 'stream': if (S.mode === 'stream') renderScript(ev.text); break;
             case 'message':
@@ -1285,7 +1315,7 @@ function listen() {
                     await refresh({});   // ST re-rendered an older message (it does after a delete): the story did not move, stay where you are
                 } else if (ev.state === 'rendered' || ev.state === 'swiped') {
                     // wait mode BEFORE the page is shown: in play mode show() would fire page one's effects and voice under the START card
-                    S.generating = false; S.swiping = 0; setBusy(false); hideConfirm(); hideAlert(); setMode('wait');
+                    S.generating = false; S.swiping = 0; setBusy(false); hideConfirm(); hideAlert(); navigator.vibrate?.(15); setMode('wait');
                     await refresh({ goto: Number(ev.id), push: true, tail: true });
                     handoffDone = false; setMode('wait'); renderScript(); prefetchAll(S.pages); pruneVoiceCache(); onReady();
                 }
@@ -1294,7 +1324,7 @@ function listen() {
                 break;
             case 'chat': if (ev.state === 'changed') refresh({ goto: 'last' }); break;
             case 'cast': document.dispatchEvent(new CustomEvent('vnp:cast', { detail: ev })); break;   // the dock's Cast sheet: a development note was proposed or applied
-            case 'voices': S.voicesProg = { i: ev.i, state: ev.state, done: ev.done || 0, failed: ev.failed || 0, total: ev.total || 0, at: Date.now() }; renderVoicesChip(); if (ev.state === 'progress' && S.mode === 'wait') status(`voices ${Math.max(readyCount(), ev.done)} / ${ev.total}`); if (ev.state === 'ready' && S.mode === 'wait') { prefetchAll(S.pages); onReady(); } break;
+            case 'voices': S.voicesProg = { i: ev.i, state: ev.state, done: ev.done || 0, failed: ev.failed || 0, total: ev.total || 0, at: Date.now() }; renderVoicesChip(); if (S.mode === 'wait') { updateGenBar(); if (ev.state === 'progress') status(`voices ${Math.max(readyCount(), ev.done)} / ${ev.total}`); } if (ev.state === 'ready' && S.mode === 'wait') { prefetchAll(S.pages); onReady(); } break;
             default: break;
         }
     };
@@ -1378,6 +1408,7 @@ $('#script').addEventListener('click', (e) => {
 function useChoice(text) { const inp = $('#input'); inp.value = text; inp.dispatchEvent(new Event('input')); inp.focus(); }
 ['touchstart', 'scroll', 'wheel'].forEach((ev) => $('#script').addEventListener(ev, () => { S.lastTouch = Date.now(); }, { passive: true }));
 $('#btn-resume').onclick = () => { setMode('play'); show(S.cur, 0); };
+$('#gen-stop')?.addEventListener('click', () => { $('#btn-stop')?.click(); });
 // a take is swiped like a different cut: a horizontal swipe on the frame or the script; vertical stays with scrolling
 for (const el of [$('#frame'), $('#script')]) {
     let t0 = null;

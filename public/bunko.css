@@ -919,3 +919,36 @@ input[type="range"] { accent-color: var(--vermilion); background: transparent; b
   .actor { transition: opacity .15s ease; }
   .actor.enter[data-side] { transform: translateX(-50%); }
 }
+
+/* ---- argon-ui: live generation & voice-render header (#gen-bar) inside #script ---- */
+#gen-bar {
+  position: sticky;
+  top: -16px;
+  z-index: 6;
+  margin: -16px -20px 14px;
+  padding: 0 20px 10px;
+  background: var(--ink);
+  border-bottom: 1px solid var(--seam);
+}
+#gen-bar[hidden] { display: none; }
+#gen-bar .gen-track { position: relative; height: 2px; margin: 0 -20px 10px; background: rgba(242, 234, 216, 0.12); overflow: hidden; }
+#gen-fill { display: block; height: 100%; width: 0; background: var(--vermilion); transition: width .28s ease; }
+#gen-bar.indet #gen-fill { width: 34%; position: absolute; left: -34%; animation: genSlide 1.35s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes genSlide { 0% { left: -34%; } 100% { left: 100%; } }
+#gen-bar .gen-row { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+#gen-bar .gen-seal {
+  flex: none; width: 11px; height: 11px; border-radius: 2px; background: var(--vermilion);
+  box-shadow: inset 0 0 0 2px var(--vermilion), inset 0 0 0 3px var(--ink);
+  transform: rotate(-6deg); animation: seal-breathe 1.15s ease-in-out infinite;
+}
+#gen-label { font: 700 11.5px/1 var(--caps); letter-spacing: .2em; text-transform: uppercase; color: var(--paper); white-space: nowrap; }
+#gen-meta { margin-left: auto; font: 700 11px/1 var(--caps); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#gen-stop {
+  flex: none; height: 30px; padding: 0 11px; border: 1px solid var(--vermilion); border-radius: 2px;
+  color: var(--accent-text); font: 700 11px/1 var(--caps); letter-spacing: .16em; text-transform: uppercase;
+}
+#gen-stop[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #gen-bar.indet #gen-fill { animation: none; left: 0; width: 100%; opacity: .55; }
+  #gen-bar .gen-seal { animation: none; }
+}
