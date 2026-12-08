@@ -905,3 +905,17 @@ input[type="range"] { accent-color: var(--vermilion); background: transparent; b
 #ng-list .ng-row.on { box-shadow: inset 2px 0 0 var(--vermilion); }
 .ng-row.on .ng-name { color: var(--accent-text); }
 @media (hover: hover) { #ng-list .ng-row:hover { background: rgba(242, 234, 216, 0.04); } }
+
+/* ---- argon-ui: dynamic sprite staging, directional entrances & 2-cast depth separation ---- */
+.actor { transition: left .48s cubic-bezier(.22, 1, .36, 1), transform .42s cubic-bezier(.22, 1, .36, 1), opacity .34s ease, filter .32s ease; }
+.actor.enter[data-side="left"] { opacity: 0; transform: translateX(calc(-50% - 18px)) translateY(10px) scale(0.97); }
+.actor.enter[data-side="right"] { opacity: 0; transform: translateX(calc(-50% + 18px)) translateY(10px) scale(0.97); }
+.actor.enter[data-side="center"] { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.97); }
+#cast[data-n="2"] .actor { transform-origin: 50% calc(var(--top, 200px) + var(--fy, 0.2) * var(--sw, 300px)); }
+#cast[data-n="2"] .actor.dimmed { transform: translateX(-50%) translateY(6px) scale(0.94); filter: saturate(0.7) brightness(0.56) contrast(0.96); }
+#frame.rig #cast[data-n="2"] .actor.dimmed { filter: none; }
+.actor.speaking { transform: translateX(-50%) translateY(-4px) scale(1.03); }
+@media (prefers-reduced-motion: reduce) {
+  .actor { transition: opacity .15s ease; }
+  .actor.enter[data-side] { transform: translateX(-50%); }
+}

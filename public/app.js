@@ -374,7 +374,10 @@ function stageCast(idx = S.page, pages = S.pages, meta = S.meta) {
     const order = S.stageOrder || [];
     list = [...list].sort((a, b) => (a === 'sean' ? -1 : b === 'sean' ? 1 : ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99)));
     if (hist) hist[idx] = list; if (live) { S.lastStage = list; S.stageOrder = [...new Set([...order, ...list])]; }
-    let xs = SLOTS[list.length] || [50]; if (mm && list.length === 2) xs = [38, 62];   // a moment between two: they close the distance
+    let xs = SLOTS[list.length] || [50];
+    if (mm && list.length === 2) xs = [38, 62];   // a moment between two: they close the distance
+    else if (list.length === 2 && speaker) { const si = list.indexOf(speaker); xs = si === 0 ? [32, 75] : si === 1 ? [25, 68] : [28, 72]; }
+    else if (list.length === 3) { const si = speaker ? list.indexOf(speaker) : -1; xs = si === 0 ? [28, 56, 82] : si === 2 ? [18, 44, 72] : [18, 50, 82]; }
     return list.map((k, i) => ({ key: k, name: ROSTER[k][0], speaking: k === speaker, x: xs[i], sprite: spriteFor(k, idx, pages, meta) })).filter((c) => c.sprite);
 }
 function seedStage(i) {   // who stood on the stage when the previous reply ended
@@ -436,7 +439,8 @@ function renderCast() {
     for (const a of [...el.children]) if (!want.some((w) => w.key === a.dataset.key)) { a.classList.add('leave'); setTimeout(() => a.remove(), 420); }
     want.forEach((w) => {
         let a = [...el.children].find((x) => x.dataset.key === w.key && !x.classList.contains('leave'));
-        if (!a) { a = document.createElement('div'); a.className = 'actor enter'; a.dataset.key = w.key; a.dataset.name = w.name; a.style.setProperty('--x', `${w.x}%`); a.innerHTML = '<div class="sprite"></div>'; el.appendChild(a); requestAnimationFrame(() => requestAnimationFrame(() => a.classList.remove('enter'))); }
+        if (!a) { a = document.createElement('div'); a.className = 'actor enter'; a.dataset.key = w.key; a.dataset.name = w.name; a.dataset.side = w.x < 45 ? 'left' : w.x > 55 ? 'right' : 'center'; a.style.setProperty('--x', `${w.x}%`); a.innerHTML = '<div class="sprite"></div>'; el.appendChild(a); requestAnimationFrame(() => requestAnimationFrame(() => a.classList.remove('enter'))); }
+        a.dataset.side = w.x < 45 ? 'left' : w.x > 55 ? 'right' : 'center';
         a.style.setProperty('--x', `${w.x}%`); a.style.setProperty('--actor-c', (ROSTER[w.key] || ROSTER[w.color] || ['', '#e8e0d0'])[1]);
         const holder = a.querySelector('.sprite'); setFace(holder, w.sprite.src); setEyes(holder, w);
         a.dataset.look = w.sprite.look || 'hero'; a.classList.toggle('hurt', damageOf(w.key) > 0);
@@ -451,7 +455,12 @@ function renderCast() {
     // below it, and the sheet is zoomed so a character fills the frame (lower body behind the deck, as a VN stages it)
     const ZOOM = 1.1;   // 2026-11-09, user: "just a bit more zoomed in": the sheets 10% larger; the eye line stays put, so the eyes (rig glow) land the same
     const fw = $('#frame').clientWidth, fh = $('#frame').clientHeight; const z = ({ 1: 1.14, 2: .94, 3: .8 }[want.length] || .8) * ZOOM;
-    const sw = Math.round(Math.min(fw * z, fh * 1.08)); const eyeAt = fh * (want.length === 1 ? .40 : .42);
+    const sw = Math.round(Math.min(fw * z, fh * 1.08));
+    // Safe-zone framing (argon-ui): keep faces centered in the clear plate window between #mind-bar and #sub
+    const mb = $('#mind-bar'); const mindH = (mb && !mb.hidden && !mb.classList.contains('stowed') && mb.classList.contains('collapsed')) ? mb.offsetHeight : 0;
+    const subH = $('#sub')?.offsetHeight || 130;
+    const safeTop = mindH + 8, safeBot = Math.max(safeTop + 140, fh - Math.min(fh * 0.44, Math.max(subH + 18, 120)));
+    const eyeAt = Math.round(Math.max(fh * 0.31, Math.min(fh * 0.42, safeTop + (safeBot - safeTop) * (want.length === 1 ? 0.44 : 0.46))));
     for (const w of want) { const a = [...el.children].find((x) => x.dataset.key === w.key); if (!a) continue;
         if (BACKDROP.has(w.key)) { const swi = Math.round(Math.max(fh * 1.08, fw * 1.15)); a.classList.add('backdrop'); a.style.setProperty('--cut-a', '2'); a.style.setProperty('--cut-b', '3'); a.style.setProperty('--x', '50%'); a.style.setProperty('--sw', `${swi}px`); a.style.setProperty('--fy', '0.12'); a.style.setProperty('--top', `${Math.round(-swi * .04)}px`); a.style.setProperty('--head', '0'); continue; }
         const f = faceOf(w.sprite);

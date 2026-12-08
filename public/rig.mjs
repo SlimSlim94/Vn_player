@@ -173,7 +173,7 @@ export function createRig(frame, castEl) {
             c.talk = lerp(c.talk, speakingNow ? .45 : 0, speakingNow ? .3 : .2);
             if (t > c.blinkAt) { c.blinkT0 = t; c.blinkAt = t + 2.2 + Math.random() * 4; }
             const be = t - (c.blinkT0 ?? -9); c.blink = be < .06 ? be / .06 : be < .16 ? 1 - (be - .06) / .1 : 0;
-            const lit = !anySpeaking ? .9 : speaking ? 1 : dimmed ? (actors.length >= 3 ? .44 : .66) : .85;   // E: a crowd steps back further
+            const lit = !anySpeaking ? .9 : speaking ? 1.04 : dimmed ? (actors.length >= 3 ? .44 : .60) : .85;   // E: a crowd steps back further
             c.lit = lerp(c.lit, lit, .08);   // (this assignment used to sit inside the comment above, so speaker lighting never ran)
             const sc = 1 + (c.lit - .7) * .06 + c.hop * .015;
             const s = hr.width * r * sc, cx = (hr.left - fr.left + hr.width / 2) * r, top = (hr.bottom - fr.top) * r - s - c.hop * 8 * r, pad = .08;
