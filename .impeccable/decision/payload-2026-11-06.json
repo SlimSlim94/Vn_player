@@ -1,0 +1,123 @@
+{
+  "title": "Choose the visual world for the VN Player overhaul",
+  "question": "The roll assigned the Night Bunko (a light novel's colour-insert page, printed in the dark). Keep it, take an alternate, or re-roll.",
+  "options": [
+    {
+      "id": "assigned",
+      "kind": "assigned",
+      "label": "Night Bunko",
+      "kicker": "THE ROLL",
+      "lineage": "Japanese bunko light novels: the kuchi-e colour insert, Mincho body text, ruby, the obi band, the ribbon bookmark",
+      "thesis": "Each reply is a page of the light novel the anime was adapted from: the colour insert at full bleed, the voiced line set beneath it as print with the speaker as ruby, and every tool printed on the obi band. It refuses the VN textbox-with-nametag and the chat bubble.",
+      "palette": ["#07070b", "#f2ead8", "#c8322a", "#8c8577"],
+      "materials": ["ink on a black page (paper-white becomes the ink)", "vermilion seal", "obi band", "silk ribbon bookmark", "full-bleed kuchi-e plate"],
+      "viewport": "390x844. A one-line running head (day, place) in small gothic caps at the top; the plate full-bleed below it with the sprites at full presence and nothing printed over its upper two thirds; the line region in the lower third: speaker as vermilion ruby caps, the line in paper-white Mincho, a vermilion seal that pulses while the voice plays; the ribbon bookmark hangs down the right edge as the scrubber; the obi band at the bottom carries transport as printed marks and the input as a slip, with the tools folded into its end flap.",
+      "risk": "A paper world at night can drift into e-reader dark mode, and Mincho Latin can read dated; it holds only if the plate stays full-bleed and cinematic and the type is set with real care.",
+      "raised": [
+        { "from": "challenger-ikebana", "raise": "Active emptiness: the plate's upper two thirds stay empty of chrome; the running head is the only ink there." },
+        { "from": "challenger-miura", "raise": "One pull: the eleven tools fold into one obi flap; a single tug deploys the rail over the obi, never over the plate." },
+        { "from": "challenger-minihompy", "raise": "Honest counters: voices n/m, take 2/2 and beat 1/24 are small printed marks, never pills." },
+        { "from": "challenger-comic", "raise": "Lettering carries delivery: shout, whisper and thought live in the type's weight and set, not in frames around a box." },
+        { "from": "challenger-googie", "raise": "One line carries the eye: the ribbon runs from the running head through the line to the obi." }
+      ]
+    },
+    {
+      "id": "model-pick",
+      "kind": "pick",
+      "label": "Insert Song",
+      "kicker": "IMPECCABLE’S PICK",
+      "lineage": "anime insert-song and ending sequences: full-bleed art, the lyric lighting word by word",
+      "thesis": "The voiced line is the insert song's lyric: full-bleed art, one lower-third line that lights word by word with the voice, and nothing else on screen until a tap.",
+      "palette": ["#06070a", "#ffffff", "#ffd166", "#8aa0b8"],
+      "materials": ["full-bleed art", "lit lyric", "lower-third", "hairline rules"],
+      "viewport": "390x844. The art fills the screen; one lyric line in the lower third lights with the voice; a hairline lower-third carries day and place; controls appear on tap and fade.",
+      "risk": "The most familiar destination: it is the incumbent subtitle cinema with a lit line, and most runs in this category land near it."
+    },
+    {
+      "id": "challenger-bench",
+      "kind": "challenger",
+      "catalogId": "operate-a-cutting-bench-select-rail",
+      "label": "Cutting Bench",
+      "verdict": "competitive",
+      "lineage": "a film cutting bench flattened into a sheet: the perforated select rail, punched frames, the folded flag, trims on pins",
+      "thesis": "The reply is a work print on the rail: each beat a punched frame, the beat you stopped at flagged, and rejected takes hanging on pins below the rail where they stay reachable.",
+      "palette": ["#000000", "#f26b1d", "#ffffff"],
+      "materials": ["film grain on true black", "flag orange", "punched windows", "perforated rail"],
+      "viewport": "390x844. The plate in a punched white window on a grain-orange field; the rail crosses at a fixed height with the beat scrubbing on perforation pitch; takes hang on pins beneath.",
+      "case": "Fuses cleanly for judging takes (trims on pins) and scrubbing beats (frame pitch); loses audience identification: an editor's bench, not the reader's book, and orange over a third of the screen fights the art.",
+      "risk": "Reads as a tool costume when the rail is not strict, and the orange field competes with every plate."
+    },
+    {
+      "id": "challenger-ikebana",
+      "kind": "challenger",
+      "catalogId": "growth-metamorphosis-branching-ikebana-ma-arrangement",
+      "label": "Ikebana Alcove",
+      "verdict": "declined",
+      "lineage": "a tokonoma alcove with one arrangement and charged emptiness",
+      "palette": ["#e9e3d6", "#5a4a3a", "#2f5aa8"],
+      "materials": ["plaster", "pine", "bronze"],
+      "case": "Loses both axes: a pale alcove is not the anime player's world, and stems and seasons do not carry a voiced reply.",
+      "kept": "Active emptiness: the plate's upper two thirds stay clear of chrome."
+    },
+    {
+      "id": "challenger-miura",
+      "kind": "challenger",
+      "catalogId": "paper-folds-pleats-deployable-miura-orbit-sheet",
+      "label": "Miura Fold",
+      "verdict": "declined",
+      "lineage": "a Miura-fold sheet deploying from a hand-sized packet",
+      "palette": ["#ffffff", "#d4af37", "#9aa3ad"],
+      "materials": ["matte sheet", "gold foil", "scored creases"],
+      "case": "Loses both axes: aerospace crease grids mean nothing to this reader and hide the art.",
+      "kept": "One pull deploys the whole tool field: the dock folds into one flap."
+    },
+    {
+      "id": "challenger-minihompy",
+      "kind": "challenger",
+      "catalogId": "cyworld-minihompy-room",
+      "label": "Minihompy Room",
+      "verdict": "declined",
+      "lineage": "a decoratable isometric room with honest counters",
+      "palette": ["#f6d8e0", "#c7e4f2", "#5a5a66"],
+      "materials": ["pastel tiles", "stickers"],
+      "case": "Loses both axes: a pastel room is the wrong register for a dark adult drama and cannot hold a full-bleed stage.",
+      "kept": "Honest counters as small printed marks."
+    },
+    {
+      "id": "challenger-comic",
+      "kind": "challenger",
+      "catalogId": "pop-culture-shelf-benday-comic-page",
+      "label": "Ben-Day Comic",
+      "verdict": "declined",
+      "lineage": "a silver-age comic page on pulp",
+      "palette": ["#f1e2b6", "#d7262e", "#1f5fbf"],
+      "materials": ["ben-day dots", "pulp", "burst lettering"],
+      "case": "Loses both axes: American comics are a cousin, not the home, and bubbles are the chat-app look you ruled out.",
+      "kept": "Lettering carries delivery: shout, whisper and thought live in the type."
+    },
+    {
+      "id": "challenger-googie",
+      "kind": "challenger",
+      "catalogId": "design-canon-googie-starburst-diner",
+      "label": "Googie Diner",
+      "verdict": "declined",
+      "lineage": "a roadside diner under a starburst sign",
+      "palette": ["#2ec4b6", "#ff6f61", "#c0c0c0"],
+      "materials": ["laminate", "chrome", "neon"],
+      "case": "Loses both axes: turquoise laminate and neon starbursts belong to another continent and another century.",
+      "kept": "One swooping line carries the eye through the page."
+    }
+  ],
+  "reroll": { "registers": ["safer", "bolder"] },
+  "buildPath": { "value": "code", "toggle": false },
+  "canon": true,
+  "canonCard": {
+    "kind": "canon",
+    "label": "The prestige VN textbox",
+    "thesis": "What the category ships: a bottom textbox with a nametag over a full-bleed stage, executed at Type-Moon grade.",
+    "palette": ["#0b0b10", "#ffffff", "#7fb7ff"],
+    "materials": ["translucent textbox", "nametag", "stage"],
+    "viewport": "390x844. Stage full-bleed; a translucent textbox in the lower quarter with the speaker nametag at its top-left corner; controls on a bottom bar.",
+    "risk": "Familiar by design; its quality lives entirely in the execution."
+  }
+}

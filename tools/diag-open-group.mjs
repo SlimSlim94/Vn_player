@@ -1,0 +1,30 @@
+// Read-only diagnostic (2026-11-08): open ST like the engine does, with every save blocked, open a group and report what
+// happens (console errors, whether the chat loads). Usage: node tools/diag-open-group.mjs <groupId>
+import fs from 'node:fs';
+import YAML from 'yaml';
+import { chromium } from 'playwright';
+const ST = 'C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging';
+const gid = process.argv[2];
+const cfg = YAML.parse(fs.readFileSync(`${ST}/config.yaml`, 'utf8'));
+const creds = cfg.basicAuthMode ? { username: String(cfg.basicAuthUser.username), password: String(cfg.basicAuthUser.password) } : undefined;
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const context = await browser.newContext({ httpCredentials: creds, viewport: { width: 1280, height: 900 } });
+await context.addInitScript(() => { try { localStorage.setItem('vnfx_engine', '1'); } catch { } });
+const page = await context.newPage();
+await page.route(/\/api\/(?:chats\/(?:group\/)?save|settings\/save|worldinfo\/edit|groups\/edit|characters\/edit)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+const log = [];
+page.on('pageerror', (e) => log.push('PAGEERROR ' + e.message.slice(0, 300)));
+page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) log.push(m.type().toUpperCase() + ' ' + m.text().slice(0, 300)); });
+await page.goto('http://127.0.0.1:8000/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await page.waitForSelector('#rm_print_characters_block .character_select, #rm_print_characters_block .group_select', { state: 'attached', timeout: 90000 });
+await page.waitForTimeout(3000);
+const info = await page.evaluate((id) => { const c = SillyTavern.getContext(); const g = c.groups?.find((x) => x.id === id); return { groups: c.groups?.length, found: !!g, name: g?.name, members: g?.members, chars: c.characters?.length, inList: !!document.querySelector(`.group_select[grid="${id}"]`), activeGroup: c.groupId, chatId: c.chatId }; }, gid);
+console.log('before', JSON.stringify(info));
+const clicked = await page.evaluate((id) => { const el = document.querySelector(`.group_select[grid="${id}"]`); if (!el) return false; el.click(); return true; }, gid);
+console.log('clicked', clicked);
+if (!clicked) await page.evaluate(async (n) => { await SillyTavern.getContext().executeSlashCommandsWithOptions(`/go ${n}`); }, info.name);
+await page.waitForTimeout(12000);
+const after = await page.evaluate(() => { const c = SillyTavern.getContext(); return { groupId: c.groupId, chatId: c.chatId, mes: document.querySelectorAll('#chat .mes').length, persona: c.name1, lore: c.chatMetadata?.world_info, run: c.chatMetadata?.vnfx_run?.run, profile: c.extensionSettings?.connectionManager?.profiles?.find((p) => p.id === c.extensionSettings.connectionManager.selectedProfile)?.name, popup: document.querySelector('.popup:not([style*="none"]) .popup-content')?.textContent?.slice(0, 300) || null }; });
+console.log('after', JSON.stringify(after));
+console.log(log.slice(0, 40).join('\n'));
+await browser.close();

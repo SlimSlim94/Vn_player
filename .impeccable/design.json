@@ -1,490 +1,592 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-25T00:00:00Z",
-  "title": "Design System: VN Player",
+  "generatedAt": "2026-11-06T00:00:00Z",
+  "title": "Design System: VN Player (\"Night Bunko\")",
+  "source": {
+    "world": "Night Bunko",
+    "branch": "ui-bunko",
+    "stylesheet": "public/bunko.css",
+    "supersedes": [
+      "Blu-ray Eyecatch (main)",
+      "Nocturne Cinema (ui-revamp)"
+    ]
+  },
   "extensions": {
     "colorMeta": {
-      "bar-black": {
+      "ink": {
         "role": "neutral",
-        "displayName": "Bar Black",
-        "canonical": "#000000",
-        "cssVar": "--bar",
-        "tonalRamp": [
-          "#000000",
-          "#06070a",
-          "#0c0f14",
-          "#14181f",
-          "#2a3140",
-          "#3a4352",
-          "#8a94a3",
-          "#c9d1d9"
-        ]
-      },
-      "frame-ink": {
-        "role": "neutral",
-        "displayName": "Frame Ink",
-        "canonical": "#06070a",
+        "displayName": "Ink",
+        "canonical": "#07070b",
         "cssVar": "--ink",
         "tonalRamp": [
-          "oklch(10% 0.01 260)",
-          "oklch(18% 0.012 260)",
-          "oklch(28% 0.014 260)",
-          "oklch(40% 0.014 260)",
-          "oklch(52% 0.014 260)",
-          "oklch(66% 0.012 260)",
-          "oklch(80% 0.01 260)",
-          "oklch(94% 0.006 260)"
+          "oklch(15% 0.012 285)",
+          "oklch(25% 0.012 285)",
+          "oklch(35% 0.012 285)",
+          "oklch(48% 0.012 285)",
+          "oklch(60% 0.012 285)",
+          "oklch(72% 0.012 285)",
+          "oklch(84% 0.012 285)",
+          "oklch(95% 0.012 285)"
         ]
       },
       "well": {
         "role": "neutral",
         "displayName": "Well",
-        "canonical": "#0c0f14",
+        "canonical": "#121016",
+        "cssVar": "--well",
         "tonalRamp": [
-          "oklch(12% 0.012 255)",
-          "oklch(20% 0.014 255)",
-          "oklch(30% 0.016 255)",
-          "oklch(42% 0.016 255)",
-          "oklch(54% 0.016 255)",
-          "oklch(68% 0.014 255)",
-          "oklch(82% 0.01 255)",
-          "oklch(95% 0.006 255)"
+          "oklch(15% 0.014 300)",
+          "oklch(25% 0.014 300)",
+          "oklch(35% 0.014 300)",
+          "oklch(48% 0.014 300)",
+          "oklch(60% 0.014 300)",
+          "oklch(72% 0.014 300)",
+          "oklch(84% 0.014 300)",
+          "oklch(95% 0.014 300)"
+        ]
+      },
+      "well-hi": {
+        "role": "neutral",
+        "displayName": "Well Hi",
+        "canonical": "#1a171d",
+        "cssVar": "--well-hi",
+        "tonalRamp": [
+          "oklch(15% 0.012 300)",
+          "oklch(25% 0.012 300)",
+          "oklch(35% 0.012 300)",
+          "oklch(48% 0.012 300)",
+          "oklch(60% 0.012 300)",
+          "oklch(72% 0.012 300)",
+          "oklch(84% 0.012 300)",
+          "oklch(95% 0.012 300)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#f2ead8",
+        "cssVar": "--paper",
+        "tonalRamp": [
+          "oklch(15% 0.03 85)",
+          "oklch(25% 0.03 85)",
+          "oklch(35% 0.03 85)",
+          "oklch(48% 0.03 85)",
+          "oklch(60% 0.03 85)",
+          "oklch(72% 0.03 85)",
+          "oklch(84% 0.03 85)",
+          "oklch(95% 0.03 85)"
+        ]
+      },
+      "paper-lit": {
+        "role": "neutral",
+        "displayName": "Paper Lit",
+        "canonical": "#fbf6ea",
+        "tonalRamp": [
+          "oklch(15% 0.02 85)",
+          "oklch(25% 0.02 85)",
+          "oklch(35% 0.02 85)",
+          "oklch(48% 0.02 85)",
+          "oklch(60% 0.02 85)",
+          "oklch(72% 0.02 85)",
+          "oklch(84% 0.02 85)",
+          "oklch(95% 0.02 85)"
+        ]
+      },
+      "fg2": {
+        "role": "neutral",
+        "displayName": "Paper Second",
+        "canonical": "#d6cdb8",
+        "cssVar": "--fg2",
+        "tonalRamp": [
+          "oklch(15% 0.035 85)",
+          "oklch(25% 0.035 85)",
+          "oklch(35% 0.035 85)",
+          "oklch(48% 0.035 85)",
+          "oklch(60% 0.035 85)",
+          "oklch(72% 0.035 85)",
+          "oklch(84% 0.035 85)",
+          "oklch(95% 0.035 85)"
+        ]
+      },
+      "mute": {
+        "role": "neutral",
+        "displayName": "Printed Grey",
+        "canonical": "#8c8577",
+        "cssVar": "--mute",
+        "tonalRamp": [
+          "oklch(15% 0.025 80)",
+          "oklch(25% 0.025 80)",
+          "oklch(35% 0.025 80)",
+          "oklch(48% 0.025 80)",
+          "oklch(60% 0.025 80)",
+          "oklch(72% 0.025 80)",
+          "oklch(84% 0.025 80)",
+          "oklch(95% 0.025 80)"
         ]
       },
       "seam": {
         "role": "neutral",
         "displayName": "Seam",
-        "canonical": "#2a3140",
+        "canonical": "rgba(242, 234, 216, 0.12)",
         "cssVar": "--seam",
         "tonalRamp": [
-          "oklch(15% 0.02 262)",
-          "oklch(24% 0.025 262)",
-          "oklch(33% 0.028 262)",
-          "oklch(44% 0.028 262)",
-          "oklch(56% 0.026 262)",
-          "oklch(68% 0.022 262)",
-          "oklch(82% 0.014 262)",
-          "oklch(95% 0.006 262)"
+          "rgba(242, 234, 216, 0.04)",
+          "rgba(242, 234, 216, 0.08)",
+          "rgba(242, 234, 216, 0.12)",
+          "rgba(242, 234, 216, 0.22)",
+          "rgba(242, 234, 216, 0.35)",
+          "rgba(242, 234, 216, 0.5)",
+          "rgba(242, 234, 216, 0.75)",
+          "rgba(242, 234, 216, 1)"
         ]
       },
       "line": {
         "role": "neutral",
         "displayName": "Line",
-        "canonical": "#3a4352",
+        "canonical": "rgba(242, 234, 216, 0.22)",
         "cssVar": "--line",
         "tonalRamp": [
-          "oklch(15% 0.02 262)",
-          "oklch(25% 0.024 262)",
-          "oklch(36% 0.028 262)",
-          "oklch(46% 0.028 262)",
-          "oklch(58% 0.026 262)",
-          "oklch(70% 0.02 262)",
-          "oklch(83% 0.014 262)",
-          "oklch(95% 0.006 262)"
+          "rgba(242, 234, 216, 0.06)",
+          "rgba(242, 234, 216, 0.1)",
+          "rgba(242, 234, 216, 0.14)",
+          "rgba(242, 234, 216, 0.22)",
+          "rgba(242, 234, 216, 0.35)",
+          "rgba(242, 234, 216, 0.5)",
+          "rgba(242, 234, 216, 0.75)",
+          "rgba(242, 234, 216, 1)"
         ]
       },
-      "mute": {
-        "role": "neutral",
-        "displayName": "Mute",
-        "canonical": "#8a94a3",
-        "cssVar": "--mute",
-        "tonalRamp": [
-          "oklch(15% 0.014 255)",
-          "oklch(26% 0.018 255)",
-          "oklch(38% 0.022 255)",
-          "oklch(50% 0.024 255)",
-          "oklch(64% 0.024 255)",
-          "oklch(74% 0.02 255)",
-          "oklch(86% 0.012 255)",
-          "oklch(95% 0.006 255)"
-        ]
-      },
-      "subtitle-grey": {
-        "role": "neutral",
-        "displayName": "Subtitle Grey",
-        "canonical": "#c9d1d9",
-        "cssVar": "--fg2",
-        "tonalRamp": [
-          "oklch(15% 0.01 240)",
-          "oklch(28% 0.012 240)",
-          "oklch(42% 0.014 240)",
-          "oklch(56% 0.014 240)",
-          "oklch(70% 0.012 240)",
-          "oklch(85% 0.01 240)",
-          "oklch(92% 0.006 240)",
-          "oklch(97% 0.003 240)"
-        ]
-      },
-      "subtitle-white": {
-        "role": "neutral",
-        "displayName": "Subtitle White",
-        "canonical": "#ffffff",
-        "cssVar": "--fg",
-        "tonalRamp": [
-          "#000000",
-          "#06070a",
-          "#2a3140",
-          "#3a4352",
-          "#8a94a3",
-          "#c9d1d9",
-          "#f2f4f7",
-          "#ffffff"
-        ]
-      },
-      "disc-blue": {
+      "vermilion": {
         "role": "primary",
-        "displayName": "Disc Blue",
-        "canonical": "#7fb7ff",
-        "cssVar": "--accent",
+        "displayName": "Vermilion Seal",
+        "canonical": "#c8322a",
+        "cssVar": "--vermilion",
         "tonalRamp": [
-          "oklch(18% 0.06 255)",
-          "oklch(30% 0.09 255)",
-          "oklch(42% 0.12 255)",
-          "oklch(54% 0.14 255)",
-          "oklch(65% 0.14 255)",
-          "oklch(76% 0.12 255)",
-          "oklch(86% 0.08 255)",
-          "oklch(95% 0.03 255)"
+          "oklch(15% 0.17 28)",
+          "oklch(25% 0.17 28)",
+          "oklch(35% 0.17 28)",
+          "oklch(48% 0.17 28)",
+          "oklch(60% 0.17 28)",
+          "oklch(72% 0.17 28)",
+          "oklch(84% 0.17 28)",
+          "oklch(95% 0.17 28)"
         ]
       },
-      "disc-ink": {
+      "vermilion-lit": {
         "role": "primary",
-        "displayName": "Disc Ink",
-        "canonical": "#061018",
-        "cssVar": "--accent-ink",
+        "displayName": "Vermilion Lit",
+        "canonical": "#d63d34",
         "tonalRamp": [
-          "oklch(12% 0.03 240)",
-          "oklch(20% 0.04 240)",
-          "oklch(30% 0.05 240)",
-          "oklch(42% 0.06 240)",
-          "oklch(54% 0.07 240)",
-          "oklch(66% 0.08 240)",
-          "oklch(80% 0.06 240)",
-          "oklch(94% 0.02 240)"
+          "oklch(15% 0.17 28)",
+          "oklch(25% 0.17 28)",
+          "oklch(35% 0.17 28)",
+          "oklch(48% 0.17 28)",
+          "oklch(60% 0.17 28)",
+          "oklch(72% 0.17 28)",
+          "oklch(84% 0.17 28)",
+          "oklch(95% 0.17 28)"
+        ]
+      },
+      "slip-ink": {
+        "role": "neutral",
+        "displayName": "Slip Ink",
+        "canonical": "#141216",
+        "tonalRamp": [
+          "oklch(15% 0.01 300)",
+          "oklch(25% 0.01 300)",
+          "oklch(35% 0.01 300)",
+          "oklch(48% 0.01 300)",
+          "oklch(60% 0.01 300)",
+          "oklch(72% 0.01 300)",
+          "oklch(84% 0.01 300)",
+          "oklch(95% 0.01 300)"
+        ]
+      },
+      "slip-placeholder": {
+        "role": "neutral",
+        "displayName": "Slip Placeholder",
+        "canonical": "#5e574c",
+        "tonalRamp": [
+          "oklch(15% 0.025 75)",
+          "oklch(25% 0.025 75)",
+          "oklch(35% 0.025 75)",
+          "oklch(48% 0.025 75)",
+          "oklch(60% 0.025 75)",
+          "oklch(72% 0.025 75)",
+          "oklch(84% 0.025 75)",
+          "oklch(95% 0.025 75)"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Warn Amber",
+        "canonical": "#d9a441",
+        "cssVar": "--warn",
+        "tonalRamp": [
+          "oklch(15% 0.14 80)",
+          "oklch(25% 0.14 80)",
+          "oklch(35% 0.14 80)",
+          "oklch(48% 0.14 80)",
+          "oklch(60% 0.14 80)",
+          "oklch(72% 0.14 80)",
+          "oklch(84% 0.14 80)",
+          "oklch(95% 0.14 80)"
         ]
       }
     },
     "typographyMeta": {
       "display": {
-        "displayName": "Display",
-        "purpose": "The eyecatch scene title only; Barlow Condensed 700 tracked caps, balanced."
+        "displayName": "Display (Mincho 30)",
+        "purpose": "The eyecatch colophon title only (#ec-title)."
       },
       "headline": {
-        "displayName": "Headline",
-        "purpose": "The place name in the top bar; one line, ellipsised."
+        "displayName": "Headline (Mincho 22)",
+        "purpose": "Sheet titles (.sheet .head b)."
       },
-      "title": {
-        "displayName": "Title",
-        "purpose": "Sheet titles (HUD, Story log, Player)."
+      "line": {
+        "displayName": "Line (Mincho 21)",
+        "purpose": "The voiced <say> line in #sub-line; 23px from 900px."
       },
-      "subtitle": {
-        "displayName": "Subtitle",
-        "purpose": "The voiced line over the plate; 21px, narration 19px, clamped to three lines."
+      "line-shout": {
+        "displayName": "Line, shout",
+        "purpose": "#sub[data-delivery=shout] #sub-line.say."
+      },
+      "line-narration": {
+        "displayName": "Line, narration",
+        "purpose": "#sub-line.narration / .action in Paper Second."
+      },
+      "line-whisper": {
+        "displayName": "Line, whisper",
+        "purpose": "#sub[data-delivery=whisper] #sub-line, italic."
       },
       "body": {
-        "displayName": "Body",
-        "purpose": "The reading column in the script overlay (Literata, --read-size 15 / 17 / 19.5px) and log rows at 15px."
+        "displayName": "Body (read mode)",
+        "purpose": "#script-text .sc-line at var(--read-size): 16 / 18 / 20.5px by :root[data-size]."
+      },
+      "body-sheet": {
+        "displayName": "Body, sheet",
+        "purpose": "Sheet rows, HUD entries; log lines at 15.5px, quiet text 15px."
+      },
+      "slip": {
+        "displayName": "Slip",
+        "purpose": "Text typed on the paper input slip (#input, inputs, textareas)."
       },
       "control": {
         "displayName": "Control",
-        "purpose": "The input, sheet rows, confirm text."
+        "purpose": "The html base (--sans); selects at 15px."
+      },
+      "running-head": {
+        "displayName": "Running head",
+        "purpose": "#where; the day beside it at 11px / 0.1em in Printed Grey."
+      },
+      "ruby": {
+        "displayName": "Ruby",
+        "purpose": "#sub-who, the speaker above the line, in vermilion."
       },
       "label": {
-        "displayName": "Label",
-        "purpose": "Every tracked-caps label: day · time, speaker tag, counters, sheet headings, HUD keys, script speaker names."
+        "displayName": "Label (caps floor)",
+        "purpose": "Counters, chips, badges, scrub-row marks, status, obi captions, sheet section headings; never below 11px."
+      },
+      "label-button": {
+        "displayName": "Label, button",
+        "purpose": "#ec-start, #btn-resume, .wide, #alert-retry."
+      },
+      "callout": {
+        "displayName": "Callout",
+        "purpose": "#sub-line.callout for <!-- FX --> tactical lines."
       }
     },
     "shadows": [
       {
+        "name": "sheet-lift",
+        "value": "0 -16px 48px rgba(0, 0, 0, 0.7)",
+        "purpose": "A .sheet rising over the obi."
+      },
+      {
+        "name": "rail-lift",
+        "value": "0 -12px 30px rgba(0, 0, 0, 0.55)",
+        "purpose": "The unfolded tool rail (#dock)."
+      },
+      {
+        "name": "slip-lift",
+        "value": "0 10px 28px rgba(0, 0, 0, 0.6)",
+        "purpose": "The confirm slip; #alert uses 0 10px 30px at the same opacity."
+      },
+      {
+        "name": "seal-lift",
+        "value": "0 4px 12px rgba(0, 0, 0, 0.45)",
+        "purpose": "The send seal; none while disabled."
+      },
+      {
         "name": "sprite-ground",
-        "value": "drop-shadow(0 12px 18px rgba(0,0,0,.55))",
-        "purpose": "Filter on every cast sprite so it sits on the plate."
+        "value": "drop-shadow(0 18px 30px rgba(0, 0, 0, 0.82)) brightness(1.04)",
+        "purpose": "filter on the speaking sprite's image only."
       },
       {
-        "name": "subtitle-halo",
-        "value": "0 1px 2px #000, 0 0 14px rgba(0,0,0,.95), 0 0 2px #000",
-        "purpose": "Text shadow on the subtitle line."
+        "name": "pressed-underline",
+        "value": "inset 0 -2px 0 var(--vermilion)",
+        "purpose": "Any mark in .on / aria-pressed state."
       },
       {
-        "name": "speaker-halo",
-        "value": "0 1px 2px #000, 0 0 10px rgba(0,0,0,.9)",
-        "purpose": "Text shadow on the speaker tag."
+        "name": "knot-ring",
+        "value": "0 0 0 2px var(--ink)",
+        "purpose": "The ribbon's playhead knot cut out of the track."
       },
       {
-        "name": "subtitle-scrim",
-        "value": "linear-gradient(180deg, rgba(6,7,10,0), rgba(6,7,10,.62))",
-        "purpose": "Bottom 34% of the frame behind the subtitle; hidden when the frame dims. Never a box."
+        "name": "seal-stamp",
+        "value": "inset 0 0 0 2px var(--vermilion), inset 0 0 0 3px var(--ink)",
+        "purpose": "The 14px seal square beside the ruby, rotated -6deg."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid var(--vermilion); outline-offset: 3px",
+        "purpose": ":focus-visible everywhere; slips use box-shadow 0 0 0 2px var(--vermilion) on focus."
+      },
+      {
+        "name": "text-ground",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.7)",
+        "purpose": "Text shadow under ruby, badges and the line where they sit over the plate."
       }
     ],
     "motion": [
       {
         "name": "ease",
         "value": "cubic-bezier(.16, 1, .3, 1)",
-        "purpose": "The single exponential ease-out for every transition and animation (--ease)."
+        "purpose": "--ease from style.css; the exponential ease-out every transition uses."
       },
       {
         "name": "plate-crossfade",
-        "value": "800ms",
-        "purpose": "Scene plate opacity swap."
+        "value": "opacity .85s var(--ease)",
+        "purpose": ".plate / .plate.on; the contract named 800 ms, the build ships 850."
       },
       {
-        "name": "subtitle-swap",
-        "value": "120ms",
-        "purpose": "Subtitle opacity out/in between pages; bottom offset moves at 250ms."
+        "name": "line-crossfade",
+        "value": "opacity .12s var(--ease), transform .18s var(--ease)",
+        "purpose": "#sub / #sub.swap between beats (a 4px translate rides along from style.css)."
       },
       {
-        "name": "sprite-mood",
-        "value": "250ms",
-        "purpose": "Sprite opacity and filter; transform at 400ms; cast fade 500ms."
+        "name": "flap-unfold",
+        "value": "opacity .22s var(--ease), transform .24s var(--ease), color .2s var(--ease)",
+        "purpose": "#dock .dock-btn; folded tools sit at translateY(14px) opacity 0 and slide up when the flap is pulled."
       },
       {
-        "name": "eyecatch",
-        "value": "300ms in, 1100ms hold, 300ms out",
-        "purpose": "The black card between replies."
+        "name": "rail-fold-delay",
+        "value": "visibility 0s linear .24s",
+        "purpose": "#dock.idle hides after the tools have dropped."
       },
       {
-        "name": "control",
-        "value": "180ms",
-        "purpose": "Border, colour and background on buttons."
+        "name": "seal-breathe",
+        "value": "seal-breathe 1.15s ease-in-out infinite",
+        "purpose": "#sub.voicing #sub-who::before; rotate(-6deg) scale 1 -> 1.18, opacity .8 -> 1."
       },
       {
-        "name": "sheet",
-        "value": "250ms fade",
-        "purpose": "Sheets fade in; script overlay 300ms; confirm strip 200ms."
+        "name": "word-reveal",
+        "value": "tw-in .16s var(--ease) calc(var(--wi, 0) * 14ms) both",
+        "purpose": ".tw-w word-by-word reveal of the line."
       },
       {
-        "name": "scrubber",
-        "value": "250ms width",
-        "purpose": "The only non-opacity motion in the world."
+        "name": "reaction-fade",
+        "value": "fade .3s var(--ease) both",
+        "purpose": ".actor.speaking .actor-badge appearing as ruby over the head."
       },
       {
-        "name": "cursor-blink",
-        "value": "1s steps(2) infinite",
-        "purpose": "The 8px blue streaming cursor."
-      },
-      {
-        "name": "reduced-motion",
-        "value": "0.01ms",
-        "purpose": "prefers-reduced-motion collapses every duration."
+        "name": "mark-hover",
+        "value": "color .2s var(--ease), background-color .2s var(--ease)",
+        "purpose": "Button rest/hover; no transform on :active (transform: none)."
       }
     ],
     "breakpoints": [
       {
-        "name": "narrow",
-        "value": "380px",
-        "purpose": "max-width: transport circles drop to 38px, glyphs to 20px."
-      },
-      {
-        "name": "wide",
+        "name": "desktop",
         "value": "900px",
-        "purpose": "min-width: body centred at max-width 900px on black."
+        "purpose": "Running head on one row; #sub at 8% margins and 23px line; the rail centred at 720px."
       }
     ],
-    "surfaces": [
+    "fonts": [
       {
-        "name": "script-overlay",
-        "value": "rgba(6,7,10,.9) + backdrop-filter: blur(6px)",
-        "purpose": "The reading column over the dimmed frame."
+        "family": "BIZ UDPMincho",
+        "weights": [
+          400
+        ],
+        "file": "public/fonts/BIZUDPMincho-400.woff2",
+        "purpose": "Every line that is read."
       },
       {
-        "name": "sheet",
-        "value": "rgba(0,0,0,.96) + backdrop-filter: blur(10px) + border-top 1px #2a3140",
-        "purpose": "HUD, log and menu sheets over the bars."
+        "family": "BIZ UDPGothic",
+        "weights": [
+          400,
+          700
+        ],
+        "file": "public/fonts/BIZUDPGothic-{400,700}.woff2",
+        "purpose": "Tracked caps marks and the control base."
       },
       {
-        "name": "frame-dim",
-        "value": "plate opacity .18, cast opacity 0, scrim hidden",
-        "purpose": "The frame while streaming or reading."
-      },
-      {
-        "name": "press-tint",
-        "value": "#14181f",
-        "purpose": "button:active background."
-      },
-      {
-        "name": "danger-outline",
-        "value": "#262c36",
-        "purpose": "Regenerate and delete outline at rest; component-level, not a palette token."
+        "family": "BIZ UDPMincho (quote marks)",
+        "weights": [
+          400
+        ],
+        "file": "public/fonts/Literata-400.woff2",
+        "unicodeRange": "U+0022, U+0027, U+2018-201F",
+        "purpose": "Literata glyphs scoped into the Mincho family so a straight quote is not drawn as a JIS closing mark."
       }
     ],
-    "provenance": {
-      "icons": "public/icon-192.png and public/icon-512.png: authored for the world in the letterboxed-frame motif (black bars, light-grey frame outline, a #7fb7ff hairline rule on #06070a); drawn with Pillow from a written description on 2026-10-25; the prompt is embedded in each PNG's tEXt chunk under the key impeccable:prompt. Not generated, not placeholders.",
-      "fonts": "Source Sans 3 (400, 400i, 600), Barlow Condensed (500, 600, 700), Literata (400, 400i, 600): self-hosted WOFF2 in public/fonts/, font-display: swap."
-    },
-    "contractDeviations": [
-      "The take counter lives in the scrub row above the scrubber, paired with the page counter, instead of the top bar named in the contract's FIRST VIEWPORT; the top bar's right side holds four icon controls (read, HUD, log, menu) once the menu sheet was required by the confirmed features.",
-      "The speaker tag is Barlow Condensed tracked caps (13px, 0.2em), not Source Sans 3 small caps.",
-      "On three-sprite pages the subtitle block is lifted above the painted heads (renderCast() raises #sub only when the measured sprite top is under 40% of the frame), so its top third rides above the contract's lower-30% band; bottom-anchored otherwise. Reviewer disposition: ship."
+    "knownGaps": [
+      "The play mark in read mode (.sc-play, '▶ #n') and the arrow / fold marks in the open note ('→', '▴' / '▾') are still unicode glyphs, not SVG masks; recorded as a defect the build carries, not as a rule.",
+      "Ruby over the first words of the line and a richer dog-ear were ceiling notes not taken.",
+      "No shipping rasters were produced by this build; there is no provenance to embed.",
+      "Roster colours survive in CSS only on the ribbon ticks; the speaking sprite's shadow and script avatar frames are neutral in bunko.css (the WebGL rig's rim light is outside the stylesheet)."
     ]
   },
   "components": [
     {
-      "name": "Round Control",
+      "name": "Printed Mark",
       "kind": "button",
-      "refersTo": "button-round",
-      "description": "The outline circle every icon control uses; turns Disc Blue when pressed on (aria-pressed) and tints on press.",
-      "html": "<button class=\"ds-btn-round\" aria-label=\"Next line\"><svg viewBox=\"0 0 24 24\"><path d=\"M9 5l7 7-7 7\"/></svg></button> <button class=\"ds-btn-round\" aria-pressed=\"true\" aria-label=\"Auto play\"><svg viewBox=\"0 0 24 24\"><path d=\"M7 5v14M17 5v14\"/></svg></button>",
-      "css": ".ds-btn-round { font: 16px/1.4 var(--sans, 'Source Sans 3', system-ui, sans-serif); color: var(--fg2, #c9d1d9); background: transparent; border: 1.5px solid var(--line, #3a4352); border-radius: 50%; width: 44px; height: 44px; padding: 0; display: inline-grid; place-items: center; cursor: pointer; transition: border-color .18s cubic-bezier(.16,1,.3,1), color .18s cubic-bezier(.16,1,.3,1), background-color .18s cubic-bezier(.16,1,.3,1); } .ds-btn-round svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; } .ds-btn-round:active { background: #14181f; } .ds-btn-round[aria-pressed=\"true\"] { border-color: var(--accent, #7fb7ff); color: var(--accent, #7fb7ff); } .ds-btn-round:focus-visible { outline: 2px solid var(--accent, #7fb7ff); outline-offset: 2px; } .ds-btn-round:disabled { opacity: .35; }"
+      "refersTo": "button-mark",
+      "description": "The bare 44px control: transparent, Paper Second glyph, vermilion underline when on.",
+      "html": "<button class=\"ds-mark\" aria-label=\"Next\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 6l6 6-6 6\"/></svg></button> <button class=\"ds-mark ds-on\" aria-pressed=\"true\" aria-label=\"Auto\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 5v14l11-7z\"/></svg></button>",
+      "css": ".ds-mark { width: 44px; height: 44px; border: 0; border-radius: 4px; background: transparent; color: #d6cdb8; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: color .2s cubic-bezier(.16,1,.3,1), background-color .2s cubic-bezier(.16,1,.3,1); } .ds-mark svg { width: 20px; height: 20px; } .ds-mark:hover { color: #f2ead8; background: rgba(242, 234, 216, 0.06); } .ds-mark:active { background: rgba(242, 234, 216, 0.1); } .ds-mark:focus-visible { outline: 2px solid #c8322a; outline-offset: 3px; } .ds-mark.ds-on, .ds-mark[aria-pressed=\"true\"] { color: #c8322a; background: transparent; box-shadow: inset 0 -2px 0 #c8322a; } .ds-mark:disabled { opacity: .3; }"
     },
     {
-      "name": "Send",
+      "name": "Send Seal",
       "kind": "button",
-      "refersTo": "button-send",
-      "description": "The only filled control on screen: Disc Blue circle with a Disc Ink up-arrow.",
-      "html": "<button class=\"ds-btn-send\" aria-label=\"Send\"><svg viewBox=\"0 0 24 24\"><path d=\"M12 19V5M5 12l7-7 7 7\"/></svg></button>",
-      "css": ".ds-btn-send { background: var(--accent, #7fb7ff); border: 1.5px solid var(--accent, #7fb7ff); color: var(--accent-ink, #061018); border-radius: 50%; width: 44px; height: 44px; padding: 0; display: inline-grid; place-items: center; cursor: pointer; transition: opacity .18s cubic-bezier(.16,1,.3,1); } .ds-btn-send svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; } .ds-btn-send:active { opacity: .85; } .ds-btn-send:focus-visible { outline: 2px solid var(--accent, #7fb7ff); outline-offset: 2px; } .ds-btn-send:disabled { opacity: .35; }"
+      "refersTo": "button-send-seal",
+      "description": "The only filled vermilion control: a 44px round seal at the end of the input slip.",
+      "html": "<button class=\"ds-seal\" aria-label=\"Send\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-seal { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #c8322a; color: #f2ead8; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color .2s cubic-bezier(.16,1,.3,1); } .ds-seal svg { width: 20px; height: 20px; } .ds-seal:hover { background: #d63d34; } .ds-seal:focus-visible { outline: 2px solid #c8322a; outline-offset: 3px; } .ds-seal:disabled { opacity: .3; box-shadow: none; }"
     },
     {
-      "name": "Danger Control",
+      "name": "Outlined Action",
       "kind": "button",
-      "refersTo": "button-danger",
-      "description": "Regenerate and delete: a quieter outline and Mute glyph at rest, white on press or focus; isolated at the ends of the transport row.",
-      "html": "<button class=\"ds-btn-danger\" aria-label=\"Delete the last exchange\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/></svg></button>",
-      "css": ".ds-btn-danger { background: transparent; border: 1.5px solid #262c36; color: var(--mute, #8a94a3); border-radius: 50%; width: 42px; height: 42px; padding: 0; display: inline-grid; place-items: center; cursor: pointer; transition: border-color .18s cubic-bezier(.16,1,.3,1), color .18s cubic-bezier(.16,1,.3,1); } .ds-btn-danger svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; } .ds-btn-danger:active, .ds-btn-danger:focus-visible { border-color: var(--fg2, #c9d1d9); color: var(--fg, #fff); } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent, #7fb7ff); outline-offset: 2px; }"
+      "refersTo": "button-outline",
+      "description": "Start scene / resume / retry: vermilion hairline, vermilion tracked caps, 3px corners.",
+      "html": "<button class=\"ds-outline\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M8 5v14l11-7z\"/></svg>Start scene</button>",
+      "css": ".ds-outline { height: 48px; padding: 0 24px 0 18px; border: 1px solid #c8322a; border-radius: 3px; background: transparent; color: #c8322a; font: 700 12px/1 'BIZ UDPGothic', 'Barlow Condensed', sans-serif; letter-spacing: .22em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; transition: color .2s cubic-bezier(.16,1,.3,1), border-color .2s cubic-bezier(.16,1,.3,1); } .ds-outline svg { width: 16px; height: 16px; } .ds-outline:hover { background: rgba(242, 234, 216, 0.06); } .ds-outline:focus-visible { outline: 2px solid #c8322a; outline-offset: 3px; }"
     },
     {
-      "name": "Resume Pill",
-      "kind": "button",
-      "refersTo": "button-resume",
-      "description": "Play from the top: the blue-outlined caps pill pinned under the script overlay.",
-      "html": "<button class=\"ds-btn-resume\"><svg viewBox=\"0 0 24 24\"><path d=\"M7 4.5v15l12-7.5z\"/></svg><span>Play from the top</span></button>",
-      "css": ".ds-btn-resume { display: inline-flex; align-items: center; gap: 8px; height: 42px; border-radius: 21px; padding: 0 18px 0 12px; background: rgba(6,7,10,.9); color: var(--accent, #7fb7ff); border: 1.5px solid var(--accent, #7fb7ff); font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 14px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; transition: background-color .18s cubic-bezier(.16,1,.3,1); } .ds-btn-resume svg { width: 18px; height: 18px; fill: currentColor; stroke: none; } .ds-btn-resume:active { background: #14181f; } .ds-btn-resume:focus-visible { outline: 2px solid var(--accent, #7fb7ff); outline-offset: 2px; }"
-    },
-    {
-      "name": "Recall Chip",
+      "name": "Printed Chip",
       "kind": "chip",
-      "refersTo": "chip-recall",
-      "description": "Appears in the top bar when memories were recalled this turn; Seam outline, blue caps.",
-      "html": "<button class=\"ds-chip\">3 recalled</button>",
-      "css": ".ds-chip { height: 28px; border-radius: 14px; padding: 0 10px; background: transparent; border: 1.5px solid var(--seam, #2a3140); color: var(--accent, #7fb7ff); font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; transition: border-color .18s cubic-bezier(.16,1,.3,1); } .ds-chip:hover, .ds-chip:active { border-color: var(--accent, #7fb7ff); } .ds-chip:focus-visible { outline: 2px solid var(--accent, #7fb7ff); outline-offset: 2px; }"
+      "refersTo": "chip",
+      "description": "A counter mark on the scrub row (TAKE 2 / 2, VOICES 10 / 24): vermilion caps in a vermilion hairline, 2px corners.",
+      "html": "<span class=\"ds-chip\">Take 2 / 2</span> <span class=\"ds-chip ds-ready\">Voices ready</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border: 1px solid rgba(200, 50, 42, 0.55); border-radius: 2px; background: transparent; color: #c8322a; font: 700 11px/1 'BIZ UDPGothic', 'Barlow Condensed', sans-serif; letter-spacing: .14em; text-transform: uppercase; } .ds-chip.ds-ready { color: #f2ead8; border-color: rgba(242, 234, 216, 0.22); }"
     },
     {
-      "name": "Your Line",
+      "name": "Paper Slip",
       "kind": "input",
-      "refersTo": "input-line",
-      "description": "The auto-growing pill textarea at the bottom bar; border turns Disc Blue on focus, no glow.",
-      "html": "<div class=\"ds-row-input\"><textarea class=\"ds-input\" rows=\"1\" placeholder=\"Sean does, says…\" aria-label=\"Your line\"></textarea><button class=\"ds-btn-send\" aria-label=\"Send\"><svg viewBox=\"0 0 24 24\"><path d=\"M12 19V5M5 12l7-7 7 7\"/></svg></button></div>",
-      "css": ".ds-row-input { display: flex; gap: 10px; align-items: flex-end; background: #000; padding: 10px 16px 12px; } .ds-input { flex: 1; min-height: 44px; max-height: 120px; resize: none; font: 16px/1.4 var(--sans, 'Source Sans 3', system-ui, sans-serif); color: var(--fg, #fff); caret-color: var(--accent, #7fb7ff); background: #0c0f14; border: 1px solid var(--line, #3a4352); border-radius: 22px; padding: 11px 16px; } .ds-input::placeholder { color: var(--mute, #8a94a3); } .ds-input:focus { outline: none; border-color: var(--accent, #7fb7ff); } .ds-btn-send { background: var(--accent, #7fb7ff); border: 1.5px solid var(--accent, #7fb7ff); color: var(--accent-ink, #061018); border-radius: 50%; width: 44px; height: 44px; padding: 0; display: inline-grid; place-items: center; flex-shrink: 0; cursor: pointer; } .ds-btn-send svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }"
+      "refersTo": "input-slip",
+      "description": "The input as a paper slip: paper fill, slip-ink Mincho text, vermilion caret, 3px corners, vermilion ring on focus.",
+      "html": "<textarea class=\"ds-slip\" rows=\"1\" placeholder=\"Write Sean's next move\"></textarea>",
+      "css": ".ds-slip { width: 100%; min-height: 44px; max-height: 120px; padding: 11px 14px; border: 0; border-radius: 3px; background: #f2ead8; color: #141216; caret-color: #c8322a; font: 16.5px/1.45 'BIZ UDPMincho', Literata, Georgia, serif; resize: none; } .ds-slip::placeholder { color: #5e574c; } .ds-slip:focus { outline: none; background: #fbf6ea; box-shadow: 0 0 0 2px #c8322a; }"
     },
     {
-      "name": "Top Bar",
+      "name": "Running Head",
       "kind": "nav",
-      "refersTo": "bar",
-      "description": "Day · time in blue tracked caps, the place in white condensed beneath, four 40px round icon controls on the right.",
-      "html": "<header class=\"ds-bar-top\"><div class=\"ds-row-a\"><span class=\"ds-day\">Day 18 · 08:52, morning</span><div class=\"ds-topbtns\"><button aria-label=\"Read\" aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\"><path d=\"M3 5.5A2.5 2.5 0 0 1 5.5 3H11v16H5.5A2.5 2.5 0 0 0 3 21zM13 3h5.5A2.5 2.5 0 0 1 21 5.5V21a2.5 2.5 0 0 0-2.5-2H13z\"/></svg></button><button aria-label=\"HUD\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 5h16v14H4z\"/><path d=\"M7 9h10M7 12.5h7M7 16h5\"/></svg></button><button aria-label=\"Story log\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 6h16M4 12h16M4 18h10\"/></svg></button><button aria-label=\"Menu\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 7h16M4 12h16M4 17h16\"/><path d=\"M9 5v4M15 10v4M7 15v4\"/></svg></button></div></div><b class=\"ds-where\">U.A. — Ground Beta, starting plaza at the gate</b></header>",
-      "css": ".ds-bar-top { padding: 10px 16px 12px; background: #000; color: #fff; font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); } .ds-row-a { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .ds-day { min-width: 0; color: var(--accent, #7fb7ff); font-size: 14px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-where { display: block; color: #fff; font-size: 21px; font-weight: 600; letter-spacing: .03em; margin-top: 6px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-topbtns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; } .ds-topbtns button { font: inherit; color: var(--fg2, #c9d1d9); background: transparent; border: 1.5px solid var(--line, #3a4352); border-radius: 50%; width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; cursor: pointer; transition: border-color .18s cubic-bezier(.16,1,.3,1), color .18s cubic-bezier(.16,1,.3,1); } .ds-topbtns button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; } .ds-topbtns button:active { background: #14181f; } .ds-topbtns button[aria-pressed=\"true\"] { border-color: var(--accent, #7fb7ff); color: var(--accent, #7fb7ff); } .ds-topbtns button:focus-visible { outline: 2px solid var(--accent, #7fb7ff); outline-offset: 2px; }"
+      "refersTo": "button-running-head",
+      "description": "One tracked gothic line: vermilion dot, day in grey, the place in paper caps, small marks at the right.",
+      "html": "<header class=\"ds-head\"><span class=\"ds-day\">Day 91 · Thu 14:22</span><span class=\"ds-where\">Condemned parking deck</span><span class=\"ds-btns\"><button class=\"ds-hb\" aria-label=\"Read\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M6 4h12v16H6z M9 8h6M9 12h6\"/></svg></button><button class=\"ds-hb ds-on\" aria-pressed=\"true\" aria-label=\"HUD\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><rect x=\"4\" y=\"5\" width=\"16\" height=\"14\" rx=\"1\"/><path d=\"M4 10h16M10 10v9\"/></svg></button></span></header>",
+      "css": ".ds-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'day btns' 'where where'; align-items: center; column-gap: 12px; padding: 6px 14px 7px; background: #07070b; border-bottom: 1px solid rgba(242, 234, 216, 0.12); font-family: 'BIZ UDPGothic', 'Barlow Condensed', sans-serif; text-transform: uppercase; } .ds-day { grid-area: day; display: inline-flex; align-items: center; gap: 8px; color: #8c8577; font-size: 11px; font-weight: 700; letter-spacing: .1em; } .ds-day::before { content: ''; width: 5px; height: 5px; background: #c8322a; } .ds-where { grid-area: where; margin-top: 2px; color: #f2ead8; font-size: 12.5px; font-weight: 700; letter-spacing: .14em; line-height: 1.2; } .ds-btns { grid-area: btns; display: flex; } .ds-hb { width: 36px; height: 34px; border: 0; background: transparent; color: #8c8577; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; } .ds-hb svg { width: 18px; height: 18px; } .ds-hb:hover, .ds-hb.ds-on { color: #c8322a; } .ds-hb:focus-visible { outline: 2px solid #c8322a; outline-offset: 3px; } @media (min-width: 900px) { .ds-head { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'day where btns'; } .ds-where { margin: 0; } }"
     },
     {
-      "name": "Scrub Row",
-      "kind": "nav",
-      "refersTo": "bar",
-      "description": "Page counter left, take counter right, over the 3px Seam track with a Disc Blue fill.",
-      "html": "<div class=\"ds-scrubwrap\"><div class=\"ds-scrub-row\"><span>1 / 34</span><span>Take 3 / 3</span></div><div class=\"ds-scrub\" role=\"progressbar\" aria-label=\"Position in the reply\"><i style=\"width:12%\"></i></div></div>",
-      "css": ".ds-scrubwrap { background: #000; padding: 10px 16px; } .ds-scrub-row { display: flex; justify-content: space-between; font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute, #8a94a3); margin: 0 2px 6px; } .ds-scrub { height: 3px; background: var(--seam, #2a3140); border-radius: 2px; overflow: hidden; margin: 2px 2px 0; } .ds-scrub i { display: block; height: 100%; background: var(--accent, #7fb7ff); transition: width .25s cubic-bezier(.16,1,.3,1); }"
-    },
-    {
-      "name": "Eyecatch",
-      "kind": "card",
-      "refersTo": "eyecatch",
-      "description": "The black card between replies: scene title in condensed caps, a 56px blue hairline, a take or part label.",
-      "html": "<div class=\"ds-eyecatch\"><div class=\"ds-ec-title\">Heights Alliance 2C</div><div class=\"ds-ec-rule\"></div><div class=\"ds-ec-sub\">Take 2</div></div>",
-      "css": ".ds-eyecatch { background: #000; display: grid; place-content: center; text-align: center; padding: 24px; min-height: 240px; animation: ds-fade .3s cubic-bezier(.16,1,.3,1); } .ds-ec-title { font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 30px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #fff; line-height: 1.1; text-wrap: balance; } .ds-ec-rule { width: 56px; height: 1px; background: var(--accent, #7fb7ff); margin: 16px auto; } .ds-ec-sub { font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: var(--accent, #7fb7ff); } @keyframes ds-fade { from { opacity: 0; } to { opacity: 1; } }"
-    },
-    {
-      "name": "Subtitle",
+      "name": "Line Block",
       "kind": "custom",
-      "refersTo": "bar",
-      "description": "The voiced line over the plate: blue caps speaker tag, white 21px line, halo shadows, gradient scrim, never a box.",
-      "html": "<div class=\"ds-frame\"><div class=\"ds-sub\"><div class=\"ds-sub-who\">Mirko</div><div class=\"ds-sub-line\">Sean takes her hand. The smile arrives slowly, small and completely unguarded.</div></div></div>",
-      "css": ".ds-frame { position: relative; overflow: hidden; background: linear-gradient(160deg, #2b3a55, #06070a); min-height: 260px; } .ds-frame::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: linear-gradient(180deg, rgba(6,7,10,0), rgba(6,7,10,.62)); pointer-events: none; } .ds-sub { position: absolute; left: 6%; right: 6%; bottom: 6%; text-align: center; z-index: 1; } .ds-sub-who { font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 13px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--accent, #7fb7ff); text-shadow: 0 1px 2px #000, 0 0 10px rgba(0,0,0,.9); margin-bottom: 6px; } .ds-sub-line { font-family: var(--sans, 'Source Sans 3', system-ui, sans-serif); font-size: 21px; line-height: 1.35; color: #fff; text-shadow: 0 1px 2px #000, 0 0 14px rgba(0,0,0,.95), 0 0 2px #000; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }"
+      "refersTo": "line",
+      "description": "The voiced line as print: seal stamp, vermilion ruby, grey delivery marks, the Mincho line in paper, the dog-ear.",
+      "html": "<div class=\"ds-line ds-voicing\"><div class=\"ds-line-head\"><span class=\"ds-ruby\">Momo</span><span class=\"ds-badge\">Tender</span><span class=\"ds-badge\">Lv.2</span></div><p class=\"ds-line-text\">“You could have told me the deck was condemned before we climbed it.”</p></div>",
+      "css": ".ds-line { position: relative; padding: 0 0 18px; background: #07070b; color: #f2ead8; } .ds-line-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .ds-ruby { display: inline-flex; align-items: center; gap: 9px; font: 700 11.5px/1.2 'BIZ UDPGothic', 'Barlow Condensed', sans-serif; letter-spacing: .24em; text-transform: uppercase; color: #c8322a; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); } .ds-ruby::before { content: ''; width: 14px; height: 14px; border-radius: 2px; background: #c8322a; box-shadow: inset 0 0 0 2px #c8322a, inset 0 0 0 3px #07070b; transform: rotate(-6deg); opacity: .8; } .ds-voicing .ds-ruby::before { opacity: 1; animation: ds-seal-breathe 1.15s ease-in-out infinite; } @keyframes ds-seal-breathe { 0%, 100% { transform: rotate(-6deg) scale(1); opacity: .8; } 50% { transform: rotate(-6deg) scale(1.18); opacity: 1; } } .ds-badge { font: 700 11px/1.2 'BIZ UDPGothic', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #8c8577; } .ds-badge + .ds-badge::before { content: '·'; margin-right: 10px; } .ds-line-text { margin: 0; font: 400 21px/1.5 'BIZ UDPMincho', Literata, Georgia, serif; color: #f2ead8; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); } .ds-line::after { content: ''; position: absolute; right: 0; bottom: 2px; width: 0; height: 0; border-left: 11px solid transparent; border-bottom: 11px solid #8c8577; opacity: .75; }"
     },
     {
-      "name": "Sheet",
+      "name": "Ribbon Scrubber",
+      "kind": "custom",
+      "refersTo": "status-mark",
+      "description": "A 2px ribbon with vermilion fill, a knot playhead ringed in ink, roster-coloured dot ticks and paper fx ticks.",
+      "html": "<div class=\"ds-scrub-row\"><span>1 / 24</span><span class=\"ds-chip\">Take 2 / 2</span></div><div class=\"ds-scrub\"><i class=\"ds-fill\" style=\"width: 38%\"></i><b class=\"ds-tick\" style=\"left: 12%; --tc: #fb7185\"></b><b class=\"ds-tick\" style=\"left: 52%; --tc: #a78bfa\"></b><b class=\"ds-tick ds-fx\" style=\"left: 70%\"></b></div>",
+      "css": ".ds-scrub-row { display: flex; align-items: center; gap: 10px; min-height: 24px; margin-bottom: 6px; font: 700 11px/1 'BIZ UDPGothic', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #8c8577; } .ds-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border: 1px solid rgba(200, 50, 42, 0.55); border-radius: 2px; color: #c8322a; letter-spacing: .14em; } .ds-scrub { position: relative; height: 2px; margin-bottom: 10px; background: rgba(242, 234, 216, 0.14); } .ds-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #c8322a; } .ds-fill::after { content: ''; position: absolute; right: -5px; top: 50%; width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%; background: #c8322a; box-shadow: 0 0 0 2px #07070b; } .ds-tick { position: absolute; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; background: var(--tc, rgba(242, 234, 216, 0.5)); opacity: .9; } .ds-tick.ds-fx { height: 6px; margin-top: -3px; background: #f2ead8; }"
+    },
+    {
+      "name": "Obi Flap and Tool Rail",
+      "kind": "nav",
+      "refersTo": "obi-tool",
+      "description": "The flap tab at the obi's right end and the six-column rail it unfolds: ink, vermilion top rule, masked SVG tools over 11px captions.",
+      "html": "<button class=\"ds-flap\" aria-label=\"Show the add-ons\">⋯</button><nav class=\"ds-rail\"><button class=\"ds-tool ds-on\" style=\"--ico: url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3a6 6 0 0 0-3 11.2V17h6v-2.8A6 6 0 0 0 12 3z'/><path d='M10 20h4'/></svg>&quot;)\" data-cap=\"Muse\"></button><button class=\"ds-tool\" style=\"--ico: url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='8'/><path d='M12 8v4l3 2'/></svg>&quot;)\" data-cap=\"Clock\"><i class=\"ds-count\">3</i></button><button class=\"ds-tool\" style=\"--ico: url(&quot;data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'><circle cx='9' cy='12' r='4.5'/><circle cx='15' cy='12' r='4.5'/></svg>&quot;)\" data-cap=\"Bonds\"></button></nav>",
+      "css": ".ds-flap { width: 44px; height: 26px; padding: 0; border: 1px solid #c8322a; border-radius: 2px; background: #07070b; color: #c8322a; font: 700 15px/1 'BIZ UDPGothic', sans-serif; cursor: pointer; margin-bottom: 8px; } .ds-flap:focus-visible { outline: 2px solid #c8322a; outline-offset: 3px; } .ds-rail { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 10px 10px 6px; background: #07070b; border-top: 1px solid #c8322a; box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.55); } .ds-tool { position: relative; height: 52px; padding: 4px 0 2px; border: 0; border-radius: 2px; background: transparent; color: #d6cdb8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; transition: color .2s cubic-bezier(.16,1,.3,1), transform .24s cubic-bezier(.16,1,.3,1), opacity .22s cubic-bezier(.16,1,.3,1); } .ds-tool::before { content: ''; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--ico) center / 22px 22px no-repeat; mask: var(--ico) center / 22px 22px no-repeat; } .ds-tool::after { content: attr(data-cap); font: 700 11px/1 'BIZ UDPGothic', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #8c8577; } .ds-tool:hover, .ds-tool.ds-on { color: #c8322a; } .ds-tool.ds-on::after { color: #c8322a; } .ds-tool:focus-visible { outline: 2px solid #c8322a; outline-offset: 3px; } .ds-count { position: absolute; top: 2px; right: 10px; min-width: 16px; height: 16px; border-radius: 2px; background: #c8322a; color: #f2ead8; font: 700 11px/16px 'BIZ UDPGothic', sans-serif; font-style: normal; text-align: center; }"
+    },
+    {
+      "name": "Margin Tab",
+      "kind": "custom",
+      "refersTo": "margin-tab",
+      "description": "The collapsed thought: a 30x112 ink tab at the plate's left edge, vermilion top and right rules, the speaker's name set vertically.",
+      "html": "<div class=\"ds-tab\"><span class=\"ds-tab-tag\">Momo</span></div>",
+      "css": ".ds-tab { position: relative; width: 30px; height: 112px; background: #07070b; border-top: 1px solid #c8322a; border-right: 1px solid #c8322a; border-radius: 0 2px 2px 0; } .ds-tab-tag { position: absolute; left: 8px; top: 12px; writing-mode: vertical-rl; transform: rotate(180deg); font: 700 11px/1 'BIZ UDPGothic', sans-serif; letter-spacing: .24em; text-transform: uppercase; color: #c8322a; }"
+    },
+    {
+      "name": "Black Page Sheet",
       "kind": "card",
       "refersTo": "sheet",
-      "description": "HUD, log and menu rise over the bars at 96% black with a 10px blur; the frame stays behind.",
-      "html": "<section class=\"ds-sheet\"><div class=\"ds-sheet-head\"><b>HUD</b><button aria-label=\"Close\"><svg viewBox=\"0 0 24 24\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg></button></div><dl class=\"ds-hud\"><dt>Where</dt><dd>U.A. — Ground Beta</dd><dt>Arc</dt><dd>Provisional licence</dd></dl><h3 class=\"ds-sheet-h3\">Peek</h3><p class=\"ds-quiet\">She is not going to say it first.</p></section>",
-      "css": ".ds-sheet { background: rgba(0,0,0,.96); backdrop-filter: blur(10px); border-top: 1px solid var(--seam, #2a3140); padding: 12px 20px 20px; color: var(--fg2, #c9d1d9); font: 16px/1.4 var(--sans, 'Source Sans 3', system-ui, sans-serif); } .ds-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .ds-sheet-head b { font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 16px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #fff; } .ds-sheet-head button { background: transparent; border: 1.5px solid var(--line, #3a4352); border-radius: 50%; width: 44px; height: 44px; padding: 0; display: inline-grid; place-items: center; color: var(--fg2, #c9d1d9); cursor: pointer; } .ds-sheet-head button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; } .ds-sheet-head button:focus-visible { outline: 2px solid var(--accent, #7fb7ff); outline-offset: 2px; } .ds-hud { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; } .ds-hud dt { font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute, #8a94a3); padding-top: 2px; } .ds-hud dd { margin: 0; font-size: 15px; line-height: 1.45; } .ds-sheet-h3 { font-family: var(--caps, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 13px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--accent, #7fb7ff); margin: 22px 0 8px; } .ds-quiet { font-size: 15px; line-height: 1.5; margin: 0; }"
-    },
-    {
-      "name": "Reading Size Segment",
-      "kind": "custom",
-      "refersTo": "button-round-on",
-      "description": "Three cells in one pill outline; the selected cell is Disc Blue filled with Disc Ink.",
-      "html": "<div class=\"ds-seg\"><button style=\"font-size:13px\">A</button><button class=\"on\">A</button><button style=\"font-size:19px\">A</button></div>",
-      "css": ".ds-seg { display: inline-flex; border: 1.5px solid var(--line, #3a4352); border-radius: 22px; overflow: hidden; } .ds-seg button { font: 16px/1.4 var(--sans, 'Source Sans 3', system-ui, sans-serif); color: var(--fg2, #c9d1d9); background: transparent; border: 0; width: 44px; height: 44px; padding: 0; cursor: pointer; transition: background-color .18s cubic-bezier(.16,1,.3,1), color .18s cubic-bezier(.16,1,.3,1); } .ds-seg button.on { background: var(--accent, #7fb7ff); color: var(--accent-ink, #061018); } .ds-seg button:focus-visible { outline: 2px solid var(--accent, #7fb7ff); outline-offset: -2px; }"
+      "description": "A sheet as a black page: 0 radius, vermilion top rule, Mincho title, vermilion caps section headings, seam-ruled rows.",
+      "html": "<section class=\"ds-sheet\"><div class=\"ds-sheet-head\"><b>Story log</b><button class=\"ds-mark\" aria-label=\"Close\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg></button></div><h3 class=\"ds-h3\">Episodes</h3><button class=\"ds-row\"><b>Ep 12</b><span>The condemned deck</span></button><button class=\"ds-row\"><b>Ep 11</b><span>Night shift at the agency</span></button><button class=\"ds-wide\">Update scores</button></section>",
+      "css": ".ds-sheet { background: #07070b; color: #f2ead8; border-top: 1px solid #c8322a; border-radius: 0; box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.7); padding: 14px 20px 24px; font-family: 'BIZ UDPGothic', sans-serif; } .ds-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(242, 234, 216, 0.12); } .ds-sheet-head b { font: 400 22px/1.2 'BIZ UDPMincho', Literata, Georgia, serif; letter-spacing: .04em; } .ds-mark { width: 40px; height: 40px; border: 0; border-radius: 4px; background: transparent; color: #d6cdb8; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; } .ds-mark svg { width: 20px; height: 20px; } .ds-mark:hover { color: #f2ead8; } .ds-h3 { margin: 26px 0 10px; font: 700 11px/1.2 'BIZ UDPGothic', sans-serif; letter-spacing: .24em; text-transform: uppercase; color: #c8322a; } .ds-row { width: 100%; display: flex; gap: 14px; align-items: baseline; text-align: left; padding: 12px 0; border: 0; border-bottom: 1px solid rgba(242, 234, 216, 0.12); border-radius: 0; background: transparent; color: #f2ead8; cursor: pointer; } .ds-row b { flex-shrink: 0; font: 700 11px/1.5 'BIZ UDPGothic', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: #c8322a; } .ds-row span { font: 400 15.5px/1.5 'BIZ UDPMincho', Literata, Georgia, serif; } .ds-row:hover span { color: #f2ead8; } .ds-row:focus-visible { outline: 2px solid #c8322a; outline-offset: 3px; } .ds-wide { width: 100%; height: 44px; margin-top: 18px; border: 1px solid rgba(242, 234, 216, 0.22); border-radius: 3px; background: transparent; color: #f2ead8; font: 700 12px/1 'BIZ UDPGothic', sans-serif; letter-spacing: .18em; text-transform: uppercase; cursor: pointer; transition: color .2s, border-color .2s; } .ds-wide:hover { border-color: #c8322a; color: #c8322a; }"
     }
   ],
   "narrative": {
-    "northStar": "The Blu-ray Eyecatch",
-    "overview": "The player is a disc menu for one story. The phone screen is a letterboxed frame: pure black bars above and below, a full-bleed scene plate between them, and the narrator's line laid over the plate as a subtitle. The bars carry only what a broadcast would carry (day and time in tracked condensed caps, the place in white beneath) plus a row of thin round controls. Between replies the frame cuts to black and an eyecatch card names the scene over a hairline blue rule, then the episode resumes. The system refuses the visual-novel textbox-with-nametag and the chat bubble alike: no box ever sits under the line; a soft gradient scrim and a text shadow keep it legible over sprites.\n\nDensity is low and bottom-weighted for one hand in the dark. Every control is an outline circle on black; one cool disc-blue is the only hue the interface owns, used for the speaker tag, the current line, the scrubber fill, pressed states and the single filled control (send). The story's own backgrounds and sprites supply all the colour and all the imagery; the interface adds nothing decorative. Motion is crossfade-only on one exponential ease-out: plates 800 ms, subtitle 120 ms, sprite mood 250 ms, eyecatch 300 ms in and out. Nothing slides.\n\nThe system was chosen as \"Blu-ray Eyecatch\" over the roll's Light-Novel Night Edition (seed 560cab7a6ce2f9f3) and built code-led; the tokens below are what shipped in public/style.css.",
+    "northStar": "The Light Novel, Printed in the Dark",
+    "overview": "Each reply is a page of the bunko light novel the anime was adapted from, read at night. The colour-insert plate runs full-bleed with nothing printed over its upper two thirds; its lower third fades to ink and carries the voiced line as print, with the speaker set as ruby above it and a vermilion seal breathing beside the ruby while the voice reads. Every tool is printed on the obi band at the bottom of the page: the ribbon scrubber, the transport glyphs, the paper input slip with its round send seal, and the end flap that unfolds the tool rail in one pull. The world refuses the VN textbox-with-nametag and the chat bubble alike: the line is type on the page, not a box.\n\nThe material is ink and paper. The page (#07070b) is the only ground; paper (#f2ead8) is the ink the story is printed in; vermilion (#c8322a) is the single stamp colour, spent on the ruby, the seal, the ribbon, the send seal, the rules on sheets and the on-state underline of a pressed mark. Controls are printed marks: no fill, no pill, no circle except the send seal, no glass, no blur, no gradient as a material. Depth is a hairline and a drop of ink shadow under the few things that lift off the page (a sheet, the rail, the send seal). Density is a phone read one-handed: 44px marks, a 21px line with real leading, 11px tracked gothic caps as the floor for every functional label.\n\nMotion is the book's own: plates crossfade (850 ms), lines crossfade (120 ms), the flap's tools slide up out of the obi (240 ms), the seal breathes at 1.15 s while a line is voiced. Nothing else moves.",
     "keyCharacteristics": [
-      "True-black bars framing a near-black (#06070a) frame; the interface is black-on-black with one blue.",
-      "Three self-hosted faces with fixed jobs: Barlow Condensed for tracked caps labels and titles, Source Sans 3 for the subtitle and controls, Literata for the reading column.",
-      "Thin 1.5px outline circles for every control; only send is filled.",
-      "Subtitles are never boxed; legibility comes from a 34% gradient scrim and layered text shadows.",
-      "Crossfades only, exponential ease-out (cubic-bezier(.16, 1, .3, 1)), reduced-motion collapses everything to 0.01 ms.",
-      "Sheets rise over the bars; the frame stays visible behind them at 96% black with a 10px blur."
+      "One ground (ink), one ink (paper), one stamp (vermilion), one grey for printed marks (mute).",
+      "Mincho for every line that is read; Gothic in small tracked caps for every mark that is scanned.",
+      "Controls are printed marks on the page; the send seal is the only filled vermilion control.",
+      "The plate's upper two thirds are never covered; the line sits in its fade, the margin tab hangs at the left edge, the tools unfold over the obi.",
+      "Sheets are black pages with a vermilion top rule and no radius; slips (inputs, confirm) are paper with 3px corners.",
+      "Icons are SVG strokes masked through `--ico`; delivery (shout, whisper, thought) is carried by the lettering, not by a frame."
     ],
     "rules": [
       {
-        "name": "The One Blue Rule",
-        "body": "Disc Blue is the only hue the interface owns. It marks what is live (the speaker, the current line, position, the pressed control) and the single primary action; everything else is a grey on black. A second accent is a violation.",
+        "name": "The One Seal Rule",
+        "body": "Vermilion is the only accent on the page. The character roster colours (`ROSTER` in `app.js`) survive in the stylesheet only on the ribbon's dot ticks (`--tc`), because the ticks carry who speaks where; everywhere else `bunko.css` neutralises them (the speaking sprite's shadow is black ink, script avatar frames are `Line`, the open note's rule and tags are vermilion). Do not reintroduce per-character tinting on a new surface.",
         "section": "colors"
       },
       {
-        "name": "The Black Bars Rule",
-        "body": "Bars are #000000, never a dark grey, so the scene plate reads as the lit thing. Dark greys exist only inside the frame (frame ink, well, press tint).",
+        "name": "The Ink Field Rule",
+        "body": "Translucent ink (`rgba(7,7,11,.8–.94)`) is the only overlay allowed on the plate: no glass, no blur, no tint. Depth over art is achieved by fading the plate into the page (`#frame::after`, lower 46%), not by frosting.",
         "section": "colors"
       },
       {
-        "name": "The Plate Owns Colour Rule",
-        "body": "Backgrounds and sprites are the only colour on screen; the interface never tints, gradients or vignettes except the subtitle scrim, which is transparent-to-frame-ink and never a box.",
-        "section": "colors"
-      },
-      {
-        "name": "The Condensed Caps Rule",
-        "body": "Anything that labels rather than speaks is Barlow Condensed, uppercase, tracked at least 0.14em. Labels never use Source Sans 3 or Literata, and prose never uses Barlow Condensed.",
+        "name": "The Ruby Rule",
+        "body": "Who is speaking is never a nameplate; it is ruby: 11.5px tracked Gothic caps in vermilion set above the Mincho line, with the seal stamp before it. Read mode, the open note and the cut-in's Gothic nameplate follow the same rule.",
         "section": "typography"
       },
       {
-        "name": "The Subtitle Is Not Boxed Rule",
-        "body": "The line sits directly on the plate at 21px with 0 1px 2px #000, 0 0 14px rgba(0,0,0,.95) behind it and the scrim below; it never gets a panel, a bubble or a nametag plate.",
+        "name": "The Lettering Carries Delivery Rule",
+        "body": "Shout, whisper and thought change the line's size, slant and colour only. The line block has no frame, fill, border or shadow in any delivery mode.",
         "section": "typography"
       },
       {
-        "name": "The Frame Stays Rule",
-        "body": "Overlays (script, eyecatch, sheets, confirm) are positioned over the frame or the bars; nothing replaces the frame or pushes the grid. A sheet darkens and blurs what is behind it; the scene is still there.",
-        "section": "layout"
-      },
-      {
-        "name": "The Dim-Not-Cover Rule",
-        "body": "When the reply is streaming or being read, the frame does not go away: the plate drops to 18% opacity, the cast fades out and the script overlay sits on it at 90%. State changes are expressed by dimming and crossfading, never by a modal curtain.",
+        "name": "The No-Glass Rule",
+        "body": "`backdrop-filter` is `none` everywhere `bunko.css` touches. Anything over art is opaque or translucent ink.",
         "section": "elevation"
       },
       {
-        "name": "The No Box-Shadow Rule",
-        "body": "Controls, sheets, the input and the eyecatch cast no box shadow. Depth is black-on-black opacity and blur; the only shadows are the sprites' ground shadow and the text halos that keep the subtitle legible.",
+        "name": "The Ink-Only Shadow Rule",
+        "body": "Shadows are black at 0.45–0.7, soft (28–48px blur), and appear only under a surface that physically lifts off the page (sheet, rail, slip, seal, speaking sprite). No coloured glow, no hard offset.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do keep the bars #000000 and the frame #06070a; the only brighter neutrals are Well (#0c0f14) for fields and the press tint (#14181f).",
-      "Do label in Barlow Condensed uppercase tracked 0.14-0.22em at 12-16px, blue when it names what is live (speaker, day · time, section headings) and Mute when it counts or keys (page, take, HUD keys).",
-      "Do draw every control as a 1.5px Line outline circle or 22px pill that turns Disc Blue when on; fill only the send control.",
-      "Do carry the voiced line as a 21px Source Sans 3 subtitle over the plate with the halo shadows and the bottom scrim.",
-      "Do crossfade on cubic-bezier(.16, 1, .3, 1) at the recorded durations (plates 800 ms, subtitle 120 ms, mood 250 ms, eyecatch and sheets 300 / 250 ms, controls 180 ms) and collapse all of it under prefers-reduced-motion.",
-      "Do keep tap targets at 44px (40px minimum in the top bar) and 4.5:1 text contrast; the reading column stays at or above 15px only by the user's own size choice.",
-      "Do author any new raster in the letterboxed-frame motif (black bars, light-grey frame outline, a Disc Blue hairline rule on #06070a) and embed its written description in the PNG's tEXt chunk, as the two icons do."
+      "Do print controls as transparent marks on the ink page (44px, 4px corners) and show state as a 2px vermilion underline; the send seal is the only filled vermilion control on the stage.",
+      "Do set every line that is read in BIZ UDPMincho 400 with real leading (1.5–1.65) and every mark that is scanned in BIZ UDPGothic 700 tracked caps at 11–12.5px.",
+      "Do keep the plate's upper two thirds clear; new overlays hang from the bottom (line block, margin tab, note, rail) or rise as a sheet.",
+      "Do use the two hairlines (Seam to divide, Line to outline) and vermilion 1px rules for the top of any page that lifts (sheet, rail, tab, note).",
+      "Do ship icons as inline SVG strokes (1.6–1.7px, 24-viewbox) or as `--ico` SVG masks filled by `currentColor`.",
+      "Do keep motion to the four printed moves: plate crossfade 850 ms, line crossfade 120 ms, flap tools 240 ms translate + fade, seal-breathe 1.15 s while voiced."
     ],
     "donts": [
-      "Don't put the line in a textbox, a nametag plate or a chat bubble; the subtitle sits on the plate.",
-      "Don't introduce a second hue, a gradient tint, a vignette or any decorative imagery; the plate and sprites are the only colour.",
-      "Don't add box shadows, borders thicker than 1.5px, or radii other than 0, 2px, 14px, 22px and 50%.",
-      "Don't slide, bounce or scale anything; nothing in this world moves except by opacity (and the scrubber's width).",
-      "Don't replace the frame with a full-screen modal; sheets rise over the bars at 96% black and the scene stays behind them.",
-      "Don't use a system or fallback display face for labels; the three self-hosted families cover every role.",
-      "Don't render icons as glyphs, emoji or raster; icons are inline 24-viewbox SVG strokes at 1.75px."
+      "Don't use `backdrop-filter`, blur, frosted glass or any tinted overlay on the plate; translucent ink (`rgba(7,7,11,.8–.94)`) is the only overlay.",
+      "Don't use gradients as material; the only gradient is the plate's fade to ink.",
+      "Don't draw pills or capsules; radii are 0 / 2px / 3px / 4px, and 50% belongs to the send seal and the ribbon knot alone.",
+      "Don't skew or tilt badges, bands or nameplates; the only rotation is the seal stamp's −6°.",
+      "Don't tint anything by character colour except the ribbon's dot ticks; vermilion is the one seal.",
+      "Don't set functional text below 11px or compensate with faux-bold on the Mincho.",
+      "Don't use emoji or symbol glyphs as tool, transport or state icons; those are SVG. Typographic marks the page prints natively (the `·` separator, the flap's `⋯`, the seal dot) are type, not icons.",
+      "Don't box the line: no frame, fill or shadow on `#sub` in any delivery mode; shout, whisper and thought are carried by the lettering."
     ]
   }
 }

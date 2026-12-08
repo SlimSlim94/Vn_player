@@ -11,6 +11,18 @@
         ],
         "createdAt": "2026-10-26T01:44:22.073Z",
         "reason": "attach-thumb img is hidden until the user attaches an image; src is set at runtime from the picked file (builder decision)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "biz udpmincho",
+        "createdAt": "2026-11-06T18:39:38.572Z",
+        "reason": "Night Bunko world assigned by the direction roll (seed:b5d478854cbcdd73); DESIGN.md is rewritten at finish"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "biz udpgothic",
+        "createdAt": "2026-11-06T18:39:38.654Z",
+        "reason": "same face as Biz Udpgothic, lower-case match from index.html"
       }
     ]
   }
