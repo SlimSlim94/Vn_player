@@ -1373,7 +1373,17 @@ function confirmBar(text, onYes) {
 function hideConfirm() { const c = $('#confirm'); if (c) c.hidden = true; }
 // Android back closes an open sheet instead of leaving the app or turning the page: opening a sheet pushes a history entry, the
 // back button pops it (popstate below), and closing a sheet any other way pops it quietly (audit 2026-11-10)
-function hideSheets() { let was = false; document.querySelectorAll('.sheet').forEach((s) => { if (!s.hidden) was = true; s.hidden = true; }); return was; }
+function ensureScrim() {
+    let sc = $('#sheet-scrim');
+    if (!sc) { sc = document.createElement('div'); sc.id = 'sheet-scrim'; sc.hidden = true; sc.addEventListener('click', closeSheets); document.body.appendChild(sc); }
+    return sc;
+}
+function hideSheets() {
+    let was = false;
+    document.querySelectorAll('.sheet').forEach((s) => { if (!s.hidden) was = true; s.hidden = true; s.style.transform = ''; s.classList.remove('sheet-drag'); });
+    const sc = $('#sheet-scrim'); if (sc) sc.hidden = true;
+    return was;
+}
 function closeSheets() {
     const was = hideSheets();
     if (was && history.state?.sheet) { S.skipPop = true; history.back(); }
@@ -1386,7 +1396,30 @@ async function postJ(p, b) {
 }
 const say = (t, ms = 2400) => { status(t); setTimeout(() => { if ($('#status').textContent === t) status(''); }, ms); };
 const busyMsg = (e) => e === 'busy' ? 'the writer is busy' : e === 'chat changed' || e === 'take changed' ? 'the story changed meanwhile: nothing was done' : e;
-function openSheet(id) { hideSheets(); $(id).hidden = false; if (!history.state?.sheet) history.pushState({ ...(history.state || {}), sheet: id }, ''); document.dispatchEvent(new CustomEvent('vnp:sheet', { detail: id })); }
+function openSheet(id) { hideSheets(); ensureScrim().hidden = false; $(id).hidden = false; if (!history.state?.sheet) history.pushState({ ...(history.state || {}), sheet: id }, ''); document.dispatchEvent(new CustomEvent('vnp:sheet', { detail: id })); }
+// One-handed swipe-down-to-close on any sheet header (argon-ui)
+{
+    let dragSheet = null, y0 = 0, dy = 0;
+    document.addEventListener('touchstart', (e) => {
+        const hd = e.target.closest?.('.sheet .head');
+        if (!hd || e.target.closest('button')) return;
+        dragSheet = hd.closest('.sheet'); y0 = e.touches[0].clientY; dy = 0;
+        dragSheet.classList.add('sheet-drag');
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+        if (!dragSheet) return;
+        dy = Math.max(0, e.touches[0].clientY - y0);
+        if (dy > 4) dragSheet.style.transform = `translateY(${dy}px)`;
+    }, { passive: true });
+    const finishDrag = () => {
+        if (!dragSheet) return;
+        const s = dragSheet; dragSheet = null; s.classList.remove('sheet-drag');
+        if (dy >= 56) { s.style.transform = ''; closeSheets(); }
+        else s.style.transform = '';
+    };
+    document.addEventListener('touchend', finishDrag, { passive: true });
+    document.addEventListener('touchcancel', finishDrag, { passive: true });
+}
 $('#frame').addEventListener('click', (e) => {
     const mp = e.target.closest('[data-mind]');
     if (mp) {
@@ -1410,7 +1443,12 @@ $('#frame').addEventListener('click', (e) => {
             S.twEnd = 0;
             return;
         }
-        nextPage();
+        const fr = $('#frame').getBoundingClientRect();
+        const backZone = (e.clientX - fr.left) < fr.width * 0.22 && !e.target.closest('#sub');
+        const cls = backZone ? 'tap-prev' : 'tap-next';
+        $('#frame').classList.remove('tap-prev', 'tap-next'); void $('#frame').offsetWidth; $('#frame').classList.add(cls);
+        setTimeout(() => $('#frame')?.classList.remove(cls), 200);
+        if (backZone) prevPage(); else nextPage();
     }
 });
 $('#script').addEventListener('click', (e) => {

@@ -991,3 +991,36 @@ input[type="range"] { accent-color: var(--vermilion); background: transparent; b
   color: var(--paper); font: 700 11.5px/1 var(--caps); letter-spacing: .18em; text-transform: uppercase;
 }
 #btn-resume-cur[hidden] { display: none; }
+
+/* ---- argon-ui: sheet backdrop scrim, swipe-down dismiss, top-bar ergonomics & stage tap edge pulse ---- */
+#sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: rgba(7, 7, 11, 0.58);
+  animation: fade .18s ease both;
+}
+#sheet-scrim[hidden] { display: none; }
+.sheet { transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
+.sheet.sheet-drag { transition: none; }
+.sheet .head { position: relative; }
+.sheet .head::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 30px;
+  height: 2px;
+  transform: translateX(-50%);
+  background: var(--line);
+}
+#day { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#topbtns { flex-wrap: nowrap; }
+#topbtns button { min-width: 38px; width: 38px; height: 38px; }
+#topbtns .chip { width: auto; min-width: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#frame.tap-next::after { box-shadow: inset -3px 0 0 rgba(200, 50, 42, 0.55); }
+#frame.tap-prev::after { box-shadow: inset 3px 0 0 rgba(242, 234, 216, 0.45); }
+@media (max-width: 380px) {
+  #bar-top { padding-left: 10px; padding-right: 10px; column-gap: 8px; }
+  #topbtns button { min-width: 35px; width: 35px; height: 36px; }
+}
