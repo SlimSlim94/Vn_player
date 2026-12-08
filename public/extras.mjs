@@ -1,13 +1,73 @@
 // VN Player extras: the VN-FX director tools, driven through the engine's bridge (/api/vnfx → window.vnfxApi in the
 // SillyTavern tab): Plot Muse, Scene Moves, relationship meters + 3D Cast Nexus + codex, the injuries editor, replies and memory on
 // Sean's phone. This module adds its own sheets and menu entries at runtime; app.js stays the player.
+// ---- which story (2026-11-08): Run 2 / Run 3, from the server's runs.json; a switch restarts the player on that run ----
+async function runsRow() {
+    const seg = document.querySelector('#opt-run'); if (!seg || seg.dataset.ready) return; seg.dataset.ready = '1';
+    let R; try { R = await (await fetch('/api/runs')).json(); } catch { seg.closest('.row').hidden = true; return; }
+    const note = document.querySelector('#run-note');
+    seg.innerHTML = Object.entries(R.runs || {}).map(([k, r]) => `<button type="button" data-run="${k}" class="${k === R.active ? 'on' : ''}" aria-pressed="${k === R.active}">${String(r.label || k).replace(/[<&]/g, '')}</button>`).join('');
+    seg.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-run]'); if (!b || b.dataset.run === R.active) return;
+        const c = document.querySelector('#confirm'); document.querySelector('#confirm-text').textContent = `Switch to ${b.textContent}? The player restarts on that story (about 30 seconds).`; c.hidden = false;
+        document.querySelector('#confirm-no').onclick = () => { c.hidden = true; };
+        document.querySelector('#confirm-yes').onclick = async () => {
+            c.hidden = true; if (note) note.textContent = `Switching to ${b.textContent}…`;
+            try { await fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.run }) }); } catch { /* the server exits right after answering */ }
+            const t0 = Date.now(); const wait = async () => { try { const r = await (await fetch('/api/runs', { cache: 'no-store' })).json(); if (r.active === b.dataset.run) { setTimeout(() => location.reload(), 20000); return; } } catch { /* restarting */ } if (Date.now() - t0 < 120000) setTimeout(wait, 2000); };
+            setTimeout(wait, 3000);
+        };
+    });
+}
+// ---- Run 4's "Sean is back" switch (2026-11-25): off = director mode, on = the user plays Sean; a change restarts the player ----
+async function seanRow() {
+    const row = document.querySelector('#row-sean'), sw = document.querySelector('#opt-sean'); if (!row || !sw) return;
+    let R; try { R = await (await fetch('/api/runs', { cache: 'no-store' })).json(); } catch { return; }
+    if (!R.sean) { row.hidden = true; return; }
+    // 2026-11-26: a second switch, "Play as White Falcon"; the two are one three-way mode (director / falcon / sean)
+    const rowF = document.querySelector('#row-falcon'), swF = document.querySelector('#opt-falcon');
+    row.hidden = false; sw.setAttribute('aria-pressed', String(R.sean.on));
+    if (rowF && swF) { rowF.hidden = !R.sean.canFalcon; swF.setAttribute('aria-pressed', String(!!R.sean.falcon)); }
+    if (sw.dataset.ready) return; sw.dataset.ready = '1';
+    const modeOf = (s) => (s.on ? 'sean' : s.falcon ? 'falcon' : 'director');
+    const TEXT = {
+        sean: ['Sean is back? You play Sean again: the writer switches to the Sean presets and your persona becomes Sean. The player restarts (about 30 seconds).', 'Bringing Sean back…'],
+        falcon: ['Play as White Falcon? You write his words and actions; anything in [square brackets] is direction for everything else. Sean stays off the page. The player restarts (about 30 seconds).', 'Becoming White Falcon…'],
+        director: ['Back to directing? You play nobody again and your persona becomes the Director. The player restarts (about 30 seconds).', 'Back to directing…'],
+    };
+    const ask = (mode) => {
+        const note = document.querySelector('#run-note'); const c = document.querySelector('#confirm');
+        document.querySelector('#confirm-text').textContent = TEXT[mode][0];
+        c.hidden = false; document.querySelector('#confirm-no').onclick = () => { c.hidden = true; };
+        document.querySelector('#confirm-yes').onclick = async () => {
+            c.hidden = true; sw.setAttribute('aria-pressed', String(mode === 'sean')); swF?.setAttribute('aria-pressed', String(mode === 'falcon')); if (note) note.textContent = TEXT[mode][1];
+            try { await fetch('/api/sean', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }) }); } catch { /* the server exits right after answering */ }
+            const t0 = Date.now(); const wait = async () => { try { const r = await (await fetch('/api/runs', { cache: 'no-store' })).json(); if (r.sean && modeOf(r.sean) === mode) { setTimeout(() => location.reload(), 20000); return; } } catch { /* restarting */ } if (Date.now() - t0 < 120000) setTimeout(wait, 2000); };
+            setTimeout(wait, 3000);
+        };
+    };
+    sw.addEventListener('click', () => ask(sw.getAttribute('aria-pressed') !== 'true' ? 'sean' : 'director'));
+    swF?.addEventListener('click', () => ask(swF.getAttribute('aria-pressed') !== 'true' ? 'falcon' : 'director'));
+}
+document.addEventListener('click', (e) => { if (e.target.closest('#btn-menu')) { runsRow(); seanRow(); } }, true);
+setTimeout(seanRow, 1600);
+setTimeout(runsRow, 1500);
+
+// ---- the add-ons' shared helpers (2026-11-10): dock.mjs imports these instead of keeping its own drifting copies. esc is not
+// window.vnp.esc on purpose: that one (parse.mjs) leaves quotes alone, and these templates put names inside attributes.
 const $ = (s) => document.querySelector(s);
 const V = () => window.vnp;
-const esc = (t) => String(t ?? '').replace(/\{\{user\}\}/g, () => (window.vnp?.S?.user || 'Sean')).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const api = async (fn, ...args) => { const r = await (await fetch('/api/vnfx', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn, args }) })).json(); if (r.error) throw new Error(r.error); return r.result; };
-const lastReply = () => { const M = V().S.messages; for (let k = M.length - 1; k >= 0; k--) if (!M[k].is_user) return k; return M.length - 1; };
+export const esc = (t) => String(t ?? '').replace(/\{\{user\}\}/g, () => (window.vnp?.S?.user || 'Sean')).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const api = async (fn, ...args) => { const r = await (await fetch('/api/vnfx', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn, args }) })).json(); if (r.error) throw new Error(r.error); return r.result; };
+export const lastReply = () => { const M = V().S.messages; for (let k = M.length - 1; k >= 0; k--) if (!M[k].is_user) return k; return M.length - 1; };
 const list = (v) => Array.isArray(v) ? v.filter(Boolean) : (v ? [v] : []);
-const note = (el, t) => { if (!el) return; el.textContent = t || ''; el.hidden = !t; };
+export const note = (el, t) => { if (!el) return; el.textContent = t || ''; el.hidden = !t; };
+// one tap, one request: a second tap while the first is still out is dropped and the control stays disabled until it lands (audit #25)
+const inflight = new Set();
+export async function once(key, el, fn) {
+    if (inflight.has(key)) return; inflight.add(key); if (el) el.disabled = true;
+    try { return await fn(); } finally { inflight.delete(key); if (el) el.disabled = false; }
+}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -47,11 +107,11 @@ document.body.insertAdjacentHTML('beforeend', `
   </div>
   <div id="rel-main">
     <div class="nx-lenses" role="tablist" aria-label="Relationship view lenses">
-      <button type="button" class="nx-lens on" data-lens="all">✦ Orbit</button>
-      <button type="button" class="nx-lens" data-lens="affection">♥ Affection</button>
-      <button type="button" class="nx-lens" data-lens="trust">◆ Trust</button>
-      <button type="button" class="nx-lens" data-lens="tension">⚡ Tension</button>
-      <button type="button" class="nx-lens" data-lens="list">☰ List</button>
+      <button type="button" role="tab" aria-selected="true" class="nx-lens on" data-lens="all">✦ Orbit</button>
+      <button type="button" role="tab" aria-selected="false" class="nx-lens" data-lens="affection">♥ Affection</button>
+      <button type="button" role="tab" aria-selected="false" class="nx-lens" data-lens="trust">◆ Trust</button>
+      <button type="button" role="tab" aria-selected="false" class="nx-lens" data-lens="tension">⚡ Tension</button>
+      <button type="button" role="tab" aria-selected="false" class="nx-lens" data-lens="list">☰ List</button>
     </div>
     <p class="quiet nx-disclaimer">Visualizes how the cast feels about Sean and each other in the story &amp; scene so far (purely visual — does not steer the writer).</p>
     <p class="quiet ex-note" id="rel-note" hidden></p>
@@ -82,13 +142,15 @@ document.body.insertAdjacentHTML('beforeend', `
 </section>`);
 
 // ---- menu entries ----
-const menu = $('#sheet-menu'); const writerH = [...menu.querySelectorAll('h3')].find((h) => h.textContent.trim() === 'Writer');
-writerH.insertAdjacentHTML('beforebegin', '<h3>Director</h3><div class="row"><button id="opt-muse" class="wide">Plot Muse</button></div><div class="row"><button id="opt-moves" class="wide">Scene Moves</button></div><div class="row"><button id="opt-rel" class="wide">Relationships &amp; codex</button></div>');
+// anchored on the Writer heading's id (index.html), not its words: a renamed heading used to throw here and take every add-on down
+const director = '<h3>Director</h3><div class="row"><button id="opt-muse" class="wide">Plot Muse</button></div><div class="row"><button id="opt-moves" class="wide">Scene Moves</button></div><div class="row"><button id="opt-rel" class="wide">Relationships &amp; codex</button></div>';
+const writerH = $('#menu-writer'); if (writerH) writerH.insertAdjacentHTML('beforebegin', director); else $('#sheet-menu').insertAdjacentHTML('beforeend', director);
 $('#opt-muse').onclick = () => { V().openSheet('#sheet-muse'); };
 $('#opt-moves').onclick = () => { V().openSheet('#sheet-moves'); };
 $('#opt-rel').onclick = () => { V().openSheet('#sheet-rel'); };
 document.querySelectorAll('#sheet-muse [data-close], #sheet-moves [data-close], #sheet-rel [data-close]').forEach((b) => { b.onclick = () => { stopNexus(); V().closeSheets(); }; });
-document.querySelectorAll('.ex-seg').forEach((seg) => seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
+const segPress = (seg, b) => seg.querySelectorAll('button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+document.querySelectorAll('.ex-seg').forEach((seg) => { seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) segPress(seg, b); }); const on = seg.querySelector('button.on'); if (on) segPress(seg, on); });
 const segVal = (id) => $(id).querySelector('button.on')?.dataset.v;
 
 // ---- Plot Muse ----
@@ -101,15 +163,45 @@ function ideaCard(i, pinned) {
       <div class="ex-actions"><button type="button" data-use="${esc(i.title)}">▶ Use Beat</button><button type="button" data-pin="${esc(i.title)}" data-on="${pinned ? 0 : 1}">${pinned ? '★ Unpin' : '☆ Pin'}</button></div></div>`;
 }
 async function renderPinned() { try { const p = await api('musePinned'); $('#muse-pinned').innerHTML = (p || []).map((i) => ideaCard(i, true)).join('') || '<p class="quiet">Nothing pinned yet.</p>'; } catch (e) { $('#muse-pinned').innerHTML = `<p class="quiet">${esc(e.message)}</p>`; } }
+// The brainstorm runs on the server as a job (2026-11-07): it reads the whole story and takes two to three minutes, and the
+// phone's own request died when the screen locked. The sheet polls the job and shows the last result whenever it opens.
+const museStatus = () => fetch('/api/muse/status', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(`the server answered ${r.status}`); return r.json(); });
+const fmtAge = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+let musePoll = 0, museFails = 0;
+const museOpen = () => !$('#sheet-muse').hidden;
+function museShow(st) {
+    const btn = $('#muse-go'); if (!btn) return; museFails = 0;
+    if (st.running) {
+        btn.disabled = true; note($('#muse-note'), `Thinking… ${fmtAge(Date.now() - st.started)}. The muse reads the whole story; two to three minutes is normal. You can leave this sheet and come back.`);
+        clearTimeout(musePoll); if (museOpen()) musePoll = setTimeout(museWatch, 4000); return;   // a closed sheet stops asking; opening it again picks the job back up
+    }
+    btn.disabled = false; clearTimeout(musePoll);
+    if (st.error) { note($('#muse-note'), 'Plot Muse failed: ' + st.error); return; }
+    if (Array.isArray(st.ideas)) { ideas = st.ideas; $('#muse-ideas').innerHTML = ideas.map((i) => ideaCard(i, false)).join('') || '<p class="quiet">The muse came back empty. Try again, or give it a focus.</p>'; note($('#muse-note'), st.finished ? `${ideas.length} ideas, ${fmtAge(Date.now() - st.finished)} ago.` : ''); }
+}
+// One dropped poll (a locked phone, a server restart) used to end the watch with the button stuck disabled (audit #24): now the
+// button comes back at once and the watch retries on a backoff (4, 8, 16, 30 s…) while the sheet is open. The server refuses a
+// second job while one runs, so an early tap on the re-enabled button cannot start a duplicate.
+async function museWatch() {
+    clearTimeout(musePoll);
+    try { museShow(await museStatus()); }
+    catch (e) {
+        museFails++; const btn = $('#muse-go'); if (btn) btn.disabled = false;
+        if (!museOpen() || museFails > 8) { note($('#muse-note'), `Plot Muse: ${e.message}. Close and reopen this sheet to check again.`); return; }
+        const wait = Math.min(30000, 2000 * 2 ** museFails); note($('#muse-note'), `Plot Muse: lost the server (${e.message}); checking again in ${Math.round(wait / 1000)} s…`);
+        musePoll = setTimeout(museWatch, wait);
+    }
+}
 $('#muse-go').onclick = async () => {
-    const btn = $('#muse-go'); btn.disabled = true; note($('#muse-note'), 'Thinking… this can take a minute.');
-    try { ideas = await api('museIdeas', { horizon: segVal('#muse-hz'), count: Number(segVal('#muse-n')), focus: $('#muse-focus').value }); $('#muse-ideas').innerHTML = ideas.map((i) => ideaCard(i, false)).join(''); note($('#muse-note'), ''); }
-    catch (e) { note($('#muse-note'), 'Plot Muse failed: ' + e.message); }
-    btn.disabled = false;
+    const btn = $('#muse-go'); if (btn.disabled) return; btn.disabled = true; note($('#muse-note'), 'Thinking…');
+    try { const r = await fetch('/api/muse/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ horizon: segVal('#muse-hz'), count: Number(segVal('#muse-n')), focus: $('#muse-focus').value }) }); if (!r.ok) throw new Error(`the server answered ${r.status}`); }
+    catch (e) { note($('#muse-note'), 'Plot Muse failed: ' + e.message); btn.disabled = false; return; }
+    museFails = 0; museWatch();
 };
+const museFind = async (title) => { let pinned = []; try { pinned = await api('musePinned'); } catch { /* the fresh ideas still count */ } return [...ideas, ...(pinned || [])].find((x) => x.title === title); };
 $('#sheet-muse').addEventListener('click', async (e) => {
-    const u = e.target.closest('[data-use]'); if (u) { const i = [...ideas, ...(await api('musePinned'))].find((x) => x.title === u.dataset.use); if (i) { V().closeSheets(); V().useChoice(i.first_beat || i.hook || i.premise || i.title); } return; }
-    const p = e.target.closest('[data-pin]'); if (p) { const i = [...ideas, ...(await api('musePinned'))].find((x) => x.title === p.dataset.pin); if (i) { await api('musePin', i, p.dataset.on === '1'); renderPinned(); } }
+    const u = e.target.closest('[data-use]'); if (u) { const i = await museFind(u.dataset.use); if (i) { V().closeSheets(); V().useChoice(i.first_beat || i.hook || i.premise || i.title); } return; }
+    const p = e.target.closest('[data-pin]'); if (p) await once('muse-pin', p, async () => { try { const i = await museFind(p.dataset.pin); if (i) { await api('musePin', i, p.dataset.on === '1'); await renderPinned(); } } catch (err) { note($('#muse-note'), 'Pin failed: ' + err.message); } });
 });
 
 // ---- Scene Moves ----
@@ -117,7 +209,7 @@ let sides = null, plan = null;
 async function loadSides() {
     if (!sides) { try { sides = await api('sides'); } catch (e) { note($('#moves-note'), e.message); return; } }
     const cur = segVal('#moves-side');
-    $('#moves-side').innerHTML = Object.entries(sides).map(([k, s], i) => `<button data-v="${k}" class="${(cur ? k === cur : i === 0) ? 'on' : ''}">${esc(s.label)}</button>`).join('');
+    $('#moves-side').innerHTML = Object.entries(sides).map(([k, s], i) => `<button data-v="${k}" class="${(cur ? k === cur : i === 0) ? 'on' : ''}" aria-pressed="${cur ? k === cur : i === 0}">${esc(s.label)}</button>`).join('');
     renderMoves();
 }
 function renderMoves() {
@@ -138,17 +230,22 @@ $('#moves-plan').onclick = async () => {
     } catch (e) { note($('#moves-note'), 'Scene Moves failed: ' + e.message); }
     btn.disabled = false;
 };
-$('#moves-send').onclick = async () => {
+// A double tap used to arm the move twice and send the line twice (audit #25): the button holds until the send is answered.
+// A failed send puts the typed line back instead of losing it.
+$('#moves-send').onclick = () => once('moves-send', $('#moves-send'), async () => {
     if (!plan) return; const text = $('#moves-text').value.trim(); if (!text) return;
-    await api('armMove', plan, text); V().closeSheets();
+    try { await api('armMove', plan, text); } catch (e) { note($('#moves-note'), 'Scene Moves failed: ' + e.message); return; }
+    V().closeSheets(); plan = null; $('#moves-plan-box').hidden = true;
     const line = $('#input').value.trim();
-    if (line) { $('#input').value = ''; await V().post('/api/send', { text: line }); } else await V().slash('/trigger');
-    plan = null;
-};
-$('#moves-drop').onclick = async () => { await api('disarmMove'); plan = null; $('#moves-plan-box').hidden = true; };
+    try {
+        const r = line ? ($('#input').value = '', await V().post('/api/send', { text: line })) : await V().slash('/trigger');
+        if (r?.ok === false) throw new Error(`the server answered ${r.status}`);   // a fetch Response today; anything else passes
+    } catch (e) { if (line && !$('#input').value.trim()) $('#input').value = line; V().status('send failed: ' + e.message); setTimeout(() => V().status(''), 4000); }
+});
+$('#moves-drop').onclick = () => once('moves-drop', $('#moves-drop'), async () => { try { await api('disarmMove'); plan = null; $('#moves-plan-box').hidden = true; } catch (e) { note($('#moves-note'), 'Drop failed: ' + e.message); } });
 
 // ---- Relationships, 3D Cast Nexus & Codex ----
-const CHAR_COLORS = {
+export const CHAR_COLORS = {
     sean: '#facc15', momo: '#fb7185', mirko: '#fbbf24', midnight: '#c084fc', juri: '#facc15',
     bakugo: '#fb923c', midoriya: '#34d399', shoto: '#38bdf8', allmight: '#facc15', iida: '#38bdf8',
     jiro: '#a78bfa', uraraka: '#f472b6', kirishima: '#f87171', tsuyu: '#4ade80', kaminari: '#fde047',
@@ -156,7 +253,7 @@ const CHAR_COLORS = {
 };
 const idOf = (name) => V()?.keyOf?.(name) || String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const shortOf = (name) => V()?.canon?.(name) || String(name || '').trim();
-const colorFor = (name) => CHAR_COLORS[idOf(name)] || '#7fb7ff';
+export const colorFor = (name) => CHAR_COLORS[idOf(name)] || '#7fb7ff';
 const avaFor = (name, cls) => V()?.avatarHtml?.(shortOf(name), V()?.S?.page || 0, cls) || `<span class="${cls} nx-ava-fallback">${esc(shortOf(name)[0] || '?')}</span>`;
 
 // Extract current turn's inner thoughts & moods from V().S.meta (or latest assistant reply when on a user beat)
@@ -165,8 +262,8 @@ function currentSceneRead() {
     const minds = new Map();
     let f = meta.hudFields || {};
     let peekRaw = meta.peek || '';
-    if (!Object.keys(f).length) {
-        const lr = lastReply().text || '';
+    if (!Object.keys(f).length) {   // on a user beat: read the latest reply's raw text (lastReply() is an index, so `.text` never ran this)
+        const lr = String(V()?.S?.messages?.[lastReply()]?.mes || '');
         const hm = lr.match(/<hud\b[^>]*>([\s\S]*?)<\/hud>/i);
         if (hm) {
             const parsed = {};
@@ -699,7 +796,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stopN
 
 function setLens(lens) {
     NX.lens = lens;
-    document.querySelectorAll('#sheet-rel .nx-lens').forEach((b) => b.classList.toggle('on', b.dataset.lens === lens));
+    document.querySelectorAll('#sheet-rel .nx-lens').forEach((b) => { b.classList.toggle('on', b.dataset.lens === lens); b.setAttribute('aria-selected', String(b.dataset.lens === lens)); });
     const isList = lens === 'list';
     $('#rel-nexus').hidden = isList;
     $('#rel-list-wrap').hidden = !isList;
@@ -816,75 +913,52 @@ async function showCodex(name) {
 }
 
 // ---- Sheet lifecycle hooks (so both #dock and #sheet-menu initialize every Director tool) ----
+// app.js sends detail: <sheet id> on open and detail: null when sheets close (a close button, Android back), so a closed sheet
+// stops the Nexus loop and the muse poll instead of leaving them running behind the stage
 document.addEventListener('vnp:sheet', async (e) => {
     if (e.detail !== '#sheet-rel') stopNexus();
+    if (e.detail !== '#sheet-muse') clearTimeout(musePoll);
+    if (!e.detail) return;
     if (e.detail === '#sheet-rel') await showRelList();
-    if (e.detail === '#sheet-muse') await renderPinned();
+    if (e.detail === '#sheet-muse') { museFails = 0; museWatch(); await renderPinned(); }
     if (e.detail === '#sheet-moves') await loadSides();
     if (e.detail === '#sheet-phone') augmentPhone();
 });
 
-let parts = null;
-const PART_WORDS = [['arm', /\b(?:arm|wrist|hand|elbow|shoulder|finger|knuckle)s?\b/i], ['ribs', /\b(?:rib|ribs|chest|side|torso|stomach|gut)\b/i], ['leg', /\b(?:leg|knee|ankle|foot|feet|thigh|shin|hip)s?\b/i], ['nose', /\bnose\b|nosebleed/i], ['mouth', /\b(?:lip|mouth|jaw|teeth|tooth)\b/i], ['face', /\b(?:eye|cheek|face|brow|forehead|temple|head)\b/i]];
-const partOf = (t) => (PART_WORDS.find(([, re]) => re.test(t)) || ['dust'])[0];
-const sideOf = (t) => /\bleft\b/i.test(t) ? 'left' : /\bright\b/i.test(t) ? 'right' : '';
-async function injuriesPanel() {
-    const sheet = $('#sheet-hud'); sheet.querySelector('#injury-panel')?.remove();
-    try { parts = parts || await api('injuryParts'); } catch { return; }
-    const id = lastReply(); let cur = {}; try { cur = await api('injuries', id) || {}; } catch { /* none */ }
-    const who = ['Sean', ...(V().S.castInfo || []).map((c) => c.name).filter((n) => !/narrator/i.test(n))];
-    let cards = '';
-    for (const [key, byPart] of Object.entries(cur)) {
-        let name = key; try { name = await api('injuryName', key); } catch { /* key */ }
-        for (const [part, x] of Object.entries(byPart)) {
-            cards += `<div class="ex-inj" data-key="${esc(key)}" data-part="${esc(part)}"><b>${esc(name)}</b><span>${esc([x.side, part].filter(Boolean).join(' '))} · level ${x.lvl}</span><em>${esc(parts.desc?.[part]?.[x.lvl] || '')}${x.note && !/^(?:set in the panel|healed)/i.test(x.note) ? ' — ' + esc(x.note) : ''}</em>
-              <div class="ex-actions"><button type="button" data-heal="${Math.max(0, x.lvl - 1)}">Heal a bit</button><button type="button" data-heal="0">Healed</button></div></div>`;
-        }
-    }
-    sheet.insertAdjacentHTML('beforeend', `<div id="injury-panel"><h3>Injuries</h3><p class="quiet">Only what you record here counts; the writer is told this list before every reply until it heals.</p>
-      ${cards || '<p class="quiet">Nobody is hurt.</p>'}
-      <h3>Record an injury</h3>
-      <form id="injury-form"><div class="ex-grid"><select id="inj-who" aria-label="Who">${who.map((n) => `<option>${esc(n)}</option>`).join('')}</select>
-      <div class="seg ex-seg" id="inj-sev"><button type="button" data-lvl="1">light</button><button type="button" data-lvl="2" class="on">real</button><button type="button" data-lvl="3">serious</button></div></div>
-      <input id="inj-note" placeholder="What happened (e.g. twisted his left ankle on the drop)" aria-label="What happened">
-      <div class="row"><button type="submit" class="wide">Record</button></div><p class="quiet ex-note" id="inj-note-out" hidden></p></form></div>`);
-    $('#inj-sev').onclick = (ev) => { const b = ev.target.closest('[data-lvl]'); if (!b) return; $('#inj-sev').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
-    $('#injury-panel').addEventListener('click', async (ev) => {
-        const b = ev.target.closest('[data-heal]'); if (!b) return; const card = b.closest('.ex-inj');
-        try { await api('injuryRecord', [{ key: card.dataset.key, part: card.dataset.part, lvl: Number(b.dataset.heal), note: Number(b.dataset.heal) ? 'healing (player)' : 'healed (player)' }], id); await V().refresh(); await injuriesPanel(); }
-        catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); }
-    });
-    $('#injury-form').onsubmit = async (ev) => {
-        ev.preventDefault(); const text = $('#inj-note').value.trim(); if (!text) { $('#inj-note').focus(); return; }
-        const lvl = Number($('#inj-sev .on')?.dataset.lvl || 2);
-        try { const key = await api('injuryKey', $('#inj-who').value); if (!key) throw new Error('unknown character'); await api('injuryRecord', [{ key, part: partOf(text), lvl, side: sideOf(text), note: text }], id); $('#inj-note').value = ''; await V().refresh(); await injuriesPanel(); }
-        catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); }
-    };
-}
-// the story day: VN-FX's clock outranks the writer's HUD when they disagree, and a tap on the day corrects it
-let clockAt = 0, clockNow = null;
+// the story day: VN-FX's clock outranks the writer's HUD when they disagree, and a tap on the day corrects it.
+// app.js writes the fresh HUD text into #day's data-raw every time it renders the bar; this only reads it. Keeping its own copy
+// of the first text it saw froze the header at the page-load time (audit #12: "Day 4 · 09:25" while the HUD said 15:10).
+let clockAt = 0, clockNow = null, clockReq = null;
+const clockFresh = () => clockReq || (clockReq = api('clock').then((c) => { clockNow = c; clockAt = Date.now(); return c; }).finally(() => { clockReq = null; }));   // one request however many bars render meanwhile
 async function dayBar() {
     const el = $('#day'); if (!el) return;
-    if (Date.now() - clockAt > 8000) { try { clockNow = await api('clock'); clockAt = Date.now(); } catch { return; } }
+    if (Date.now() - clockAt > 8000) { try { await clockFresh(); } catch { return; } }
     if (!clockNow?.today) return;
-    const raw = el.dataset.raw ?? el.textContent; el.dataset.raw = raw;
+    const raw = el.dataset.raw ?? el.textContent.replace(/ → day \d+ next$/, '');   // read after the await: a newer HUD may have landed meanwhile
     const m = raw.match(/\bday\s+(\d+)/i);
-    el.textContent = m && Number(m[1]) !== clockNow.today ? raw.replace(/\bday\s+\d+/i, `Day ${clockNow.today}`) : (!m && raw && raw !== 'The episode' ? `Day ${clockNow.today} · ${raw}` : raw);
-    if (clockNow.pending) el.textContent += ` → day ${clockNow.next} next`;
-    if (!el.dataset.clock) { el.dataset.clock = '1'; el.setAttribute('role', 'button'); el.title = 'Tap to correct the story day'; el.onclick = async () => {
-        const v = prompt(`Story day for the current scene (the writer is told the clock before every reply)`, String(clockNow?.today || 1)); if (v == null) return;
-        const d = Number(v); if (!(d >= 1)) return; try { clockNow = await api('clockSetToday', d); clockAt = Date.now(); delete el.dataset.raw; await V().refresh(); dayBar(); } catch (e) { V().status('clock: ' + e.message); setTimeout(() => V().status(''), 2500); }
-    }; }
+    el.textContent = (m && Number(m[1]) !== clockNow.today ? raw.replace(/\bday\s+\d+/i, `Day ${clockNow.today}`) : (!m && raw && raw !== 'The episode' ? `Day ${clockNow.today} · ${raw}` : raw)) + (clockNow.pending ? ` → day ${clockNow.next} next` : '');
+    if (!el.dataset.clock) { el.dataset.clock = '1'; el.setAttribute('role', 'button'); el.tabIndex = 0; el.title = 'Tap to correct the story day';
+        el.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); el.click(); } };
+        el.onclick = async () => {
+            const v = prompt(`Story day for the current scene (the writer is told the clock before every reply)`, String(clockNow?.today || 1)); if (v == null) return;
+            const d = Number(v); if (!(d >= 1)) return;
+            try { clockNow = await api('clockSetToday', d); clockAt = Date.now(); await V().refresh(); dayBar(); }   // the refresh re-renders the HUD text into data-raw; this redraws from it
+            catch (e) { V().status('clock: ' + e.message); setTimeout(() => V().status(''), 2500); }
+        }; }
 }
 document.addEventListener('vnp:bar', () => { dayBar().catch(() => {}); });
+// the dock's Story clock sheet changed the day: show it now rather than after the 8 s cache runs out
+document.addEventListener('vnp:clock', (e) => { if (e.detail?.today) { clockNow = e.detail; clockAt = Date.now(); } else clockAt = 0; dayBar().catch(() => {}); });
 function augmentPhone() {
     // HeroNet only (2026-11-01): Refresh asks the side model for the latest reply (a public scene: its reaction; otherwise
     // the world's news and politics); Remember and Clear act on the feed on show (app.js keeps #phone-body's data-at)
     const sheet = $('#sheet-phone'); const body = $('#phone-body'); if (body.querySelector('.ex-phone-tools')) return;
     const at = () => Number(body.dataset.at ?? -1);
     body.insertAdjacentHTML('afterbegin', `<div class="ex-phone-tools"><button type="button" id="phone-check">Refresh HeroNet</button>${at() >= 0 ? `<button type="button" id="phone-remember">Remember this feed</button><button type="button" id="phone-clear" class="dk-danger">Clear this feed</button>` : ''}<p class="quiet ex-note" id="phone-note" hidden></p></div>`);
-    const clr = $('#phone-clear'); if (clr) clr.onclick = async () => { try { await api('phoneClear', at()); await V().refresh(); V().closeSheets(); V().status('feed cleared'); setTimeout(() => V().status(''), 2000); } catch (e) { note($('#phone-note'), e.message); } };
-    $('#phone-check').onclick = async () => {
+    // each button holds until its request is answered: a second tap on Refresh asked the side model twice (audit #25)
+    const clr = $('#phone-clear'); if (clr) clr.onclick = () => once('phone-clear', clr, async () => { try { await api('phoneClear', at()); await V().refresh(); V().closeSheets(); V().status('feed cleared'); setTimeout(() => V().status(''), 2000); } catch (e) { note($('#phone-note'), e.message); } });
+    const chk = $('#phone-check'); chk.disabled = inflight.has('phone-check');   // reopened while a refresh is still out
+    chk.onclick = () => once('phone-check', chk, async () => {
         note($('#phone-note'), 'Asking the side model (about half a minute)…');
         try {
             const r = await api('phoneCheck', lastReply());
@@ -893,7 +967,7 @@ function augmentPhone() {
             if (!r?.feed) { note($('#phone-note'), 'HeroNet had nothing new to say.'); return; }
             $('#opt-phone').click();
         } catch (e) { note($('#phone-note'), e.message); }
-    };
-    const rem = $('#phone-remember'); if (rem) rem.onclick = async () => { try { const on = await api('phoneRemember', at(), true); note($('#phone-note'), on ? 'Remembered: the writer will know what was trending.' : 'Not saved.'); } catch (e) { note($('#phone-note'), e.message); } };
+    });
+    const rem = $('#phone-remember'); if (rem) rem.onclick = () => once('phone-remember', rem, async () => { try { const on = await api('phoneRemember', at(), true); note($('#phone-note'), on ? 'Remembered: the writer will know what was trending.' : 'Not saved.'); } catch (e) { note($('#phone-note'), e.message); } });
     sheet.scrollTop = 0;
 }

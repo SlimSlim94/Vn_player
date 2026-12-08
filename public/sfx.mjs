@@ -20,7 +20,8 @@ function out() {   // the context and the bank's master gain (rebuilt if the con
 async function buffer(name) {
     const c = out(); const meta = bank?.clips?.[name]; if (!c || !meta) return null;
     if (buffers.has(name)) return buffers.get(name);
-    const p = (async () => { try { return await c.decodeAudioData(await (await fetch('/sfx/' + meta.file)).arrayBuffer()); } catch { return null; } })();
+    // a failed fetch or decode is forgotten after a minute so the sound can come back (it used to stay silent until a reload)
+    const p = (async () => { try { const r = await fetch('/sfx/' + meta.file); if (!r.ok) throw new Error('sfx ' + r.status); return await c.decodeAudioData(await r.arrayBuffer()); } catch { setTimeout(() => { if (buffers.get(name) === p) buffers.delete(name); }, 60000); return null; } })();
     buffers.set(name, p); return p;
 }
 async function start(name, { gain = 1, loop = false } = {}) {

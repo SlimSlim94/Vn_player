@@ -2,24 +2,10 @@
 // opening its own sheet with real controls (approve, veto, remove, heal, add) instead of static text. The sheets talk to
 // VN-FX through the engine bridge (/api/vnfx), so what you do here is what the writer is told. Design notes: DESIGN.md "check1".
 import { outfitState } from './outfits.mjs';
+import { esc, api, lastReply, note, colorFor as dkColor, once } from './extras.mjs';   // one copy of the add-on helpers and the cast colour table (the two copies had started to differ)
 const $ = (s) => document.querySelector(s);
 const V = () => window.vnp;
-const esc = (t) => String(t ?? '').replace(/\{\{user\}\}/g, () => (window.vnp?.S?.user || 'Sean')).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const api = async (fn, ...args) => { const r = await (await fetch('/api/vnfx', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn, args }) })).json(); if (r.error) throw new Error(r.error); return r.result; };
-const lastReply = () => { const M = V().S.messages; for (let k = M.length - 1; k >= 0; k--) if (!M[k].is_user) return k; return M.length - 1; };
-const note = (el, t) => { if (!el) return; el.hidden = !t; el.textContent = t || ''; };
 const castNames = () => ['Sean', ...(V().S.castInfo || []).map((c) => c.name).filter((n) => !/narrator/i.test(n))];
-
-const DK_COLORS = {
-    sean: '#facc15', momo: '#fb7185', mirko: '#fbbf24', midnight: '#c084fc', juri: '#facc15',
-    bakugo: '#fb923c', midoriya: '#34d399', shoto: '#38bdf8', allmight: '#facc15', iida: '#38bdf8',
-    jiro: '#a78bfa', uraraka: '#f472b6', kirishima: '#f87171', tsuyu: '#4ade80', kaminari: '#fde047',
-    ashido: '#f472b6', aizawa: '#94a3b8', hawks: '#f87171', endeavor: '#fb923c', toga: '#fb7185',
-};
-function dkColor(name) {
-    const k = V()?.keyOf?.(name);
-    return (k && DK_COLORS[k]) || '#7fb7ff';
-}
 function dkAva(name) {
     const cName = V()?.canon?.(name) || String(name || '').trim();
     const html = V()?.avatarHtml?.(cName, V()?.S?.page || 0, 'dk-ava');
@@ -34,7 +20,7 @@ const TOOLS = [
     { id: 'offscreen', icon: '🕵', label: 'Offscreen moves', sheet: '#sheet-offscreen', badge: () => (D.off?.pending || []).filter((m) => !m.seen).length },
     { id: 'moves', icon: '🎭', label: 'Scene Moves', sheet: '#sheet-moves' },
     { id: 'rel', icon: '💞', label: 'Bonds', sheet: '#sheet-rel' },
-    { id: 'injuries', icon: '🩹', label: 'Injuries', sheet: '#sheet-injuries', badge: () => D.injN || 0 },
+    { id: 'injuries', icon: '👗', label: 'Outfits', sheet: '#sheet-injuries' },   // 2026-11-26, user: the injury tab removed, the sheet is the outfit changer only
     { id: 'chronicle', icon: '📜', label: 'Chronicle', sheet: '#sheet-chronicle' },
     { id: 'inner', icon: '💭', label: 'Inner thoughts', sheet: '#sheet-inner', badge: () => (V().S.story?.inner || []).filter((n) => n.used == null).length },
     { id: 'clock', icon: '🕒', label: 'Story clock', sheet: '#sheet-clock' },
@@ -51,10 +37,11 @@ function syncActiveDock(sheetId = '') {
 }
 function buildDock() {
     const nav = document.createElement('nav'); nav.id = 'dock'; nav.setAttribute('aria-label', 'Add-ons');
-    nav.innerHTML = `<button type="button" id="dock-tab" aria-label="Show the add-ons">⋯</button>` + TOOLS.map((t) => `<button type="button" class="dock-btn" data-tool="${t.id}" aria-label="${esc(t.label)}" title="${esc(t.label)}"><span>${t.icon}</span><i class="dock-badge" hidden></i></button>`).join('');
+    nav.innerHTML = `<button type="button" id="dock-tab" aria-label="Tools" title="Tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3.6 17.4a1.6 1.6 0 0 0 2.3 2.3l5.9-5.9a4 4 0 0 0 5.2-5.2l-2.5 2.5-2.3-.6-.6-2.3 2.5-2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>` + TOOLS.map((t) => `<button type="button" class="dock-btn" data-tool="${t.id}" aria-label="${esc(t.label)}" title="${esc(t.label)}"><span>${t.icon}</span><i class="dock-badge" hidden></i></button>`).join('');
     $('#frame').appendChild(nav);
+    const tab = nav.querySelector('#dock-tab'); $('#bar-top').prepend(tab); tab.addEventListener('click', toggle);   // Night Bunko: the flap is the fifth glyph in the running head (it sat on the obi row and caught ribbon scrubs)
     nav.addEventListener('click', (e) => {
-        if (e.target.closest('#dock-tab')) { wake(); return; }
+        if (e.target.closest('#dock-tab')) { toggle(); return; }
         const b = e.target.closest('[data-tool]'); if (!b) return; const t = TOOLS.find((x) => x.id === b.dataset.tool);
         wake();
         if (t.id === 'hud') { $('#btn-hud').click(); syncActiveDock('#sheet-hud'); return; }
@@ -70,21 +57,17 @@ function buildDock() {
         if (t.id === 'cast') renderCast();
     });
     document.addEventListener('vnp:sheet', (e) => { syncActiveDock(e.detail || ''); });
-    wake();
+    nav.classList.add('idle');   // Night Bunko (2026-11-06): the flap starts folded; one pull on the tab unfolds the tools
 }
-function wake() {
+// The rail is a plain toggle (user, 2026-11-06): the ⋯ glyph opens it and closes it, and nothing hides it on a timer
+function setDock(open) {
     const nav = $('#dock'); if (!nav) return;
-    const was = nav.classList.contains('idle');
-    nav.classList.remove('idle');
-    if (was) document.dispatchEvent(new CustomEvent('vnp:dock'));
-    clearTimeout(D.hideT);
-    D.hideT = setTimeout(() => {
-        const anyOpen = [...document.querySelectorAll('.sheet')].some((s) => !s.hidden);
-        if (anyOpen) return;
-        nav.classList.add('idle');
-        document.dispatchEvent(new CustomEvent('vnp:dock'));
-    }, 8000);
+    const was = !nav.classList.contains('idle');
+    nav.classList.toggle('idle', !open); document.body.classList.toggle('dock-open', open);
+    if (was !== open) document.dispatchEvent(new CustomEvent('vnp:dock'));
 }
+function wake() { setDock(true); }
+function toggle() { setDock(!document.body.classList.contains('dock-open')); }
 function badges() {
     for (const t of TOOLS) { const b = $(`#dock [data-tool="${t.id}"] .dock-badge`); if (!b) continue; const n = t.badge ? t.badge() : 0; b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); }
 }
@@ -113,12 +96,15 @@ function buildOffscreen() {
       <div class="ex-reply"><input id="off-actor" placeholder="A particular person (optional)" aria-label="Actor"><button type="button" id="off-go" aria-label="Propose moves" title="Propose moves now">🕵</button></div>
       <p class="quiet ex-note" id="off-note" hidden></p>
       <div id="off-body"></div></section>`);
-    $('#off-go').onclick = async () => { note($('#off-note'), 'Asking the planner… this takes a moment.'); $('#off-go').disabled = true; try { D.off = await api('offscreenPropose', $('#off-actor').value.trim()); note($('#off-note'), ''); await renderOffscreen(); } catch (e) { note($('#off-note'), 'Failed: ' + e.message); } $('#off-go').disabled = false; };
-    $('#sheet-offscreen').addEventListener('click', async (e) => {
-        const all = e.target.closest('[data-off-all]'); if (all) { try { D.off = await api('offscreenAct', '', all.dataset.offAll); } catch (err) { note($('#off-note'), 'Failed: ' + err.message); } await renderOffscreen(); return; }
+    // one offscreen write at a time (audit #25): a double tap on Reroll vetoed and re-asked the planner twice
+    $('#off-go').onclick = () => once('offscreen', $('#off-go'), async () => { note($('#off-note'), 'Asking the planner… this takes a moment.'); try { D.off = await api('offscreenPropose', $('#off-actor').value.trim()); note($('#off-note'), ''); await renderOffscreen(); } catch (e) { note($('#off-note'), 'Failed: ' + e.message); } });
+    $('#sheet-offscreen').addEventListener('click', (e) => {
+        const all = e.target.closest('[data-off-all]'); if (all) { once('offscreen', all, async () => { try { D.off = await api('offscreenAct', '', all.dataset.offAll); } catch (err) { note($('#off-note'), 'Failed: ' + err.message); } await renderOffscreen(); }); return; }
         const b = e.target.closest('[data-off]'); if (!b) return; const id = b.closest('.dk-off')?.dataset.id; if (!id) return;
-        if (b.dataset.off === 'reroll') { const actor = b.closest('.dk-off').querySelector('b').textContent; note($('#off-note'), `Rerolling ${actor}…`); try { await api('offscreenAct', id, 'veto'); D.off = await api('offscreenPropose', actor); note($('#off-note'), ''); } catch (err) { note($('#off-note'), 'Failed: ' + err.message); } await renderOffscreen(); return; }
-        try { D.off = await api('offscreenAct', id, b.dataset.off); } catch (err) { note($('#off-note'), 'Failed: ' + err.message); } await renderOffscreen();
+        once('offscreen', b, async () => {
+            if (b.dataset.off === 'reroll') { const actor = b.closest('.dk-off').querySelector('b').textContent; note($('#off-note'), `Rerolling ${actor}…`); try { await api('offscreenAct', id, 'veto'); D.off = await api('offscreenPropose', actor); note($('#off-note'), ''); } catch (err) { note($('#off-note'), 'Failed: ' + err.message); } await renderOffscreen(); return; }
+            try { D.off = await api('offscreenAct', id, b.dataset.off); } catch (err) { note($('#off-note'), 'Failed: ' + err.message); } await renderOffscreen();
+        });
     });
 }
 
@@ -133,13 +119,13 @@ async function renderChronicle() {
       <h3>Milestones</h3><p class="quiet">Firsts the story reached, by story day. The latest few ride with the writer so it remembers them.</p>
       ${days.length ? days.map((d) => `<div class="dk-day"><i>Day ${d}</i>${byDay.get(d).slice().reverse().map((m) => `<div class="dk-ms" data-id="${esc(m.id)}" style="--dk-c:${dkColor(m.who)}"><b>${esc(m.who)}</b><span>${esc(m.text)}${m.flashback ? ' <em>flashback</em>' : ''}${m.src === 'user' ? ' <em>yours</em>' : ''}</span><button type="button" data-ms-del aria-label="Remove">✕</button></div>`).join('')}</div>`).join('') : '<p class="quiet dk-empty">No milestones recorded yet.</p>'}
       <h3>Add a milestone</h3><form id="ms-form"><div class="ex-grid dk-who-grid"><select id="ms-who" aria-label="Who">${castNames().map((n) => `<option>${esc(n)}</option>`).join('')}<option>Class 1-A</option></select><input id="ms-text" placeholder="first time …" aria-label="Milestone"></div><div class="row"><button type="submit" class="wide ex-cta">★ Record Milestone</button></div></form>`;
-    $('#ms-form').onsubmit = async (e) => { e.preventDefault(); const t = $('#ms-text').value.trim(); if (!t) return; try { await api('milestoneAdd', $('#ms-who').value, t); await V().refresh(); await renderChronicle(); } catch (err) { V().status('milestone: ' + err.message); } };
+    $('#ms-form').onsubmit = (e) => { e.preventDefault(); const t = $('#ms-text').value.trim(); if (!t) return; once('chronicle', $('#ms-form [type=submit]'), async () => { try { await api('milestoneAdd', $('#ms-who').value, t); await V().refresh(); await renderChronicle(); } catch (err) { V().status('milestone: ' + err.message); } }); };
 }
 function buildChronicle() {
     document.body.insertAdjacentHTML('beforeend', `<section id="sheet-chronicle" class="sheet" hidden aria-label="Chronicle"><div class="head"><b>Chronicle</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="chron-body"></div></section>`);
     $('#sheet-chronicle').addEventListener('click', async (e) => {
         const ep = e.target.closest('.dk-ep'); if (ep) { V().closeSheets(); V().setMode('play'); V().show(Number(ep.dataset.i)); return; }
-        const del = e.target.closest('[data-ms-del]'); if (del) { const id = del.closest('.dk-ms').dataset.id; try { await api('milestoneRemove', id); await V().refresh(); await renderChronicle(); } catch (err) { V().status('milestone: ' + err.message); } }
+        const del = e.target.closest('[data-ms-del]'); if (del) { const id = del.closest('.dk-ms').dataset.id; await once('chronicle', del, async () => { try { await api('milestoneRemove', id); await V().refresh(); await renderChronicle(); } catch (err) { V().status('milestone: ' + err.message); } }); }
     });
 }
 
@@ -150,11 +136,11 @@ function renderInner() {
       ${list.length ? `<div class="dk-tools"><button type="button" data-inner-clear="used">Clear used</button><button type="button" class="dk-danger" data-inner-clear="all">Clear all</button></div>` : ''}
       ${list.length ? list.map((n) => `<div class="dk-card dk-inner${n.used == null ? ' live' : ''}" data-id="${esc(n.id)}" style="--dk-c:${dkColor(n.who)}"><div class="dk-head">${dkAva(n.who)}<b>${esc(n.who)}</b><i class="dk-tag${n.used == null ? ' hot' : ''}">${n.used == null ? 'next reply' : 'used in #' + n.used}</i><button type="button" data-inner-del aria-label="Remove">✕</button></div><p>${esc(n.text || n.raw)}</p>${n.raw && n.text && n.raw !== n.text ? `<p class="quiet dk-raw-note"><b>You wrote:</b> ${esc(n.raw)}</p>` : ''}</div>`).join('') : '<p class="quiet dk-empty">No thoughts queued for the next reply.</p>'}
       <form id="inner-form"><div class="ex-grid dk-who-grid"><select id="inner-who" aria-label="Who">${castNames().filter((n) => n !== 'Sean').map((n) => `<option>${esc(n)}</option>`).join('')}</select><input id="inner-text" placeholder="what they're quietly thinking…" aria-label="Thought"></div><div class="row"><button type="submit" class="wide ex-cta">💭 Queue Inner Thought</button></div></form>`;
-    $('#inner-form').onsubmit = async (e) => { e.preventDefault(); const t = $('#inner-text').value.trim(); if (!t) return; await V().slash(`/think ${$('#inner-who').value}: ${t}`); setTimeout(async () => { await V().refresh(); renderInner(); badges(); }, 2500); $('#inner-text').value = ''; V().status('thought queued'); setTimeout(() => V().status(''), 2000); };
+    $('#inner-form').onsubmit = (e) => { e.preventDefault(); const t = $('#inner-text').value.trim(); if (!t) return; once('inner', $('#inner-form [type=submit]'), async () => { await V().slash(`/think ${$('#inner-who').value}: ${t}`); setTimeout(async () => { await V().refresh(); renderInner(); badges(); }, 2500); $('#inner-text').value = ''; V().status('thought queued'); setTimeout(() => V().status(''), 2000); }); };
 }
 function buildInner() {
     document.body.insertAdjacentHTML('beforeend', `<section id="sheet-inner" class="sheet" hidden aria-label="Inner thoughts"><div class="head"><b>Inner thoughts</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="inner-body"></div></section>`);
-    $('#sheet-inner').addEventListener('click', async (e) => { const c = e.target.closest('[data-inner-clear]'); if (c) { try { await api('innerClear', c.dataset.innerClear === 'used'); await V().refresh(); renderInner(); badges(); } catch (err) { V().status('thoughts: ' + err.message); } return; } const d = e.target.closest('[data-inner-del]'); if (!d) return; try { await api('innerRemove', d.closest('.dk-inner').dataset.id); await V().refresh(); renderInner(); badges(); } catch (err) { V().status('thought: ' + err.message); } });
+    $('#sheet-inner').addEventListener('click', (e) => { const c = e.target.closest('[data-inner-clear]'); if (c) { once('inner', c, async () => { try { await api('innerClear', c.dataset.innerClear === 'used'); await V().refresh(); renderInner(); badges(); } catch (err) { V().status('thoughts: ' + err.message); } }); return; } const d = e.target.closest('[data-inner-del]'); if (!d) return; once('inner', d, async () => { try { await api('innerRemove', d.closest('.dk-inner').dataset.id); await V().refresh(); renderInner(); badges(); } catch (err) { V().status('thought: ' + err.message); } }); });
 }
 
 // ---- 🕒 Story clock: which day the scene is on, and the day the next scene starts ----
@@ -169,9 +155,13 @@ async function renderClock() {
 }
 function buildClock() {
     document.body.insertAdjacentHTML('beforeend', `<section id="sheet-clock" class="sheet" hidden aria-label="Story clock"><div class="head"><b>Story clock</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="clock-body"></div></section>`);
-    $('#sheet-clock').addEventListener('click', async (e) => {
-        const b = e.target.closest('[data-clock]'); if (!b) return; const c = await api('clock'); const d = Number(b.dataset.d);
-        try { if (b.dataset.clock === 'today') await api('clockSetToday', Math.max(1, c.today + d)); else await api('clockSetNext', Math.max(1, c.next + d)); await V().refresh(); await renderClock(); } catch (err) { V().status('clock: ' + err.message); }
+    // one step at a time: two quick taps both read the same day before either wrote. The new clock goes to the header (extras.mjs
+    // dayBar) at once through vnp:clock, instead of after its 8 s cache.
+    $('#sheet-clock').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-clock]'); if (!b) return; const d = Number(b.dataset.d);
+        once('clock', b, async () => {
+            try { const c = await api('clock'); const now = b.dataset.clock === 'today' ? await api('clockSetToday', Math.max(1, c.today + d)) : await api('clockSetNext', Math.max(1, c.next + d)); document.dispatchEvent(new CustomEvent('vnp:clock', { detail: now })); await V().refresh(); await renderClock(); } catch (err) { V().status('clock: ' + err.message); }
+        });
     });
 }
 
@@ -181,48 +171,52 @@ const PART_WORDS = [['arm', /\b(?:arm|wrist|hand|elbow|shoulder|finger|knuckle)s
 const partOf = (t) => (PART_WORDS.find(([, re]) => re.test(t)) || ['dust'])[0];
 const sideOf = (t) => /\bleft\b/i.test(t) ? 'left' : /\bright\b/i.test(t) ? 'right' : '';
 async function renderInjuries() {
-    const body = $('#inj-body'); try { parts = parts || await api('injuryParts'); } catch (e) { body.innerHTML = `<p class="quiet">${esc(e.message)}</p>`; return; }
+    const body = $('#inj-body'); try { parts = parts || await api('injuryParts'); } catch { /* the outfit changer works without the injury data */ }
     const id = lastReply(); let cur = {}; try { cur = await api('injuries', id) || {}; } catch { /* none */ }
     let cards = '', n = 0;
     for (const [key, byPart] of Object.entries(cur)) { let name = key; try { name = await api('injuryName', key); } catch { /* key */ }
         for (const [part, x] of Object.entries(byPart)) { n++; cards += `<div class="dk-card dk-inj" data-key="${esc(key)}" data-part="${esc(part)}" style="--dk-c:${dkColor(name)}"><div class="dk-head">${dkAva(name)}<b>${esc(name)}</b><i class="dk-tag${x.lvl >= 3 ? ' hot' : ''}">${esc([x.side, part].filter(Boolean).join(' '))} · ${['', 'light', 'real', 'serious'][x.lvl] || x.lvl}</i></div><p>${esc(parts.desc?.[part]?.[x.lvl] || '')}${x.note && !/^(?:set in the panel|heal)/i.test(x.note) ? ` — ${esc(x.note)}` : ''}</p><div class="ex-actions"><button type="button" data-heal="${Math.max(0, x.lvl - 1)}">🩹 Heal a bit</button><button type="button" data-heal="0" class="dk-danger">✔ Healed</button></div></div>`; } }
     D.injN = n; badges();
-    body.innerHTML = `<p class="quiet">Only what you record here counts; the writer is told this list before every reply until it heals.</p>${cards ? `<div class="dk-tools"><button type="button" class="dk-danger" data-heal-all>✔ Heal everyone</button></div>` : ''}${cards || '<p class="quiet dk-empty ok">✔ All clear — nobody is currently hurt.</p>'}
-      <h3>Record an injury</h3><form id="injury-form"><div class="ex-grid dk-inj-grid"><select id="inj-who" aria-label="Who">${castNames().map((x) => `<option>${esc(x)}</option>`).join('')}</select>
-      <div class="seg ex-seg" id="inj-sev"><button type="button" data-lvl="1">light</button><button type="button" data-lvl="2" class="on">real</button><button type="button" data-lvl="3">serious</button></div></div>
-      <input id="inj-note" placeholder="What happened (e.g. twisted his left ankle on the drop)" aria-label="What happened"><div class="row"><button type="submit" class="wide ex-cta">🩹 Record Injury</button></div><p class="quiet ex-note" id="inj-note-out" hidden></p></form>
-      <h3>Wardrobe</h3><p class="quiet">What everyone wears on stage. Auto follows the story; a pick holds from this reply until the story next dresses them; 🔒 keeps it until you unlock it.</p><div id="wardrobe">${wardrobeHtml()}</div>`;
-    $('#wardrobe').onchange = async (ev) => { const sel = ev.target.closest('select[data-outfit]'); if (!sel) return; sel.disabled = true;
+    body.innerHTML = `<p class="quiet">What everyone wears on stage. Auto follows the story; a pick holds from this reply until the story next dresses them; 🔒 keeps it until you unlock it.</p><div id="wardrobe">${wardrobeHtml()}</div>`;
+    // Outfit writes go one at a time and hold the whole wardrobe while they run (audit #25): a 🔒 tapped while a pick was still in
+    // flight read the card's old look and locked that, so pick and lock raced. Every write ends with the cards redrawn from the
+    // story, success or not, so a failed pick never leaves a select showing a look that isn't on.
+    const wear = (write, done) => once('wardrobe', null, async () => {
+        const box = $('#wardrobe'); box.querySelectorAll('select, button').forEach((x) => { x.disabled = true; }); box.setAttribute('aria-busy', 'true');
+        try { await write(); await V().refresh(); V().show(V().S.cur, V().S.page, { push: false }); V().status(done); setTimeout(() => V().status(''), 2000); }
+        catch (err) { V().status('outfit: ' + err.message); }
+        finally { const w = $('#wardrobe'); if (w) { w.innerHTML = wardrobeHtml(); w.removeAttribute('aria-busy'); } }
+    });
+    $('#wardrobe').onchange = (ev) => { const sel = ev.target.closest('select[data-outfit]'); if (!sel) return;
         const locked = sel.closest('.dk-wear')?.dataset.locked === '1';   // a new pick on a locked card stays locked
-        try { await api('outfitPin', sel.dataset.outfit, sel.value, locked && sel.value !== 'auto' ? 'lock' : V().S.cur); await V().refresh(); V().show(V().S.cur, V().S.page, { push: false }); $('#wardrobe').innerHTML = wardrobeHtml(); V().status(sel.value === 'auto' ? 'outfit: back to the story' : 'outfit pinned'); setTimeout(() => V().status(''), 2000); }
-        catch (err) { sel.disabled = false; V().status('outfit: ' + err.message); } };
-    $('#wardrobe').onclick = async (ev) => { const b = ev.target.closest('[data-lock]'); if (!b) return; const card = b.closest('.dk-wear'); b.disabled = true;
-        const k = b.dataset.lock, look = card.dataset.cur, locked = card.dataset.locked === '1';
-        try { await api('outfitPin', k, look, locked ? V().S.cur : 'lock'); await V().refresh(); V().show(V().S.cur, V().S.page, { push: false }); $('#wardrobe').innerHTML = wardrobeHtml(); V().status(locked ? 'outfit unlocked: the story can change it again' : 'outfit locked'); setTimeout(() => V().status(''), 2000); }
-        catch (err) { b.disabled = false; V().status('outfit: ' + err.message); } };
-    $('#inj-sev').onclick = (ev) => { const b = ev.target.closest('[data-lvl]'); if (!b) return; $('#inj-sev').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
-    $('#injury-form').onsubmit = async (ev) => { ev.preventDefault(); const text = $('#inj-note').value.trim(); if (!text) { $('#inj-note').focus(); return; } const lvl = Number($('#inj-sev .on')?.dataset.lvl || 2);
-        try { const key = await api('injuryKey', $('#inj-who').value); if (!key) throw new Error('unknown character'); await api('injuryRecord', [{ key, part: partOf(text), lvl, side: sideOf(text), note: text }], id); await V().refresh(); await renderInjuries(); } catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); } };
+        wear(() => api('outfitPin', sel.dataset.outfit, sel.value, locked && sel.value !== 'auto' ? 'lock' : V().S.cur), sel.value === 'auto' ? 'outfit: back to the story' : 'outfit pinned'); };
+    $('#wardrobe').onclick = (ev) => { const b = ev.target.closest('[data-lock]'); if (!b) return; const card = b.closest('.dk-wear');
+        const sv = card.querySelector('select[data-outfit]')?.value; const look = sv && sv !== 'auto' ? sv : card.dataset.cur, locked = card.dataset.locked === '1';   // the look the card shows is the one that locks
+        wear(() => api('outfitPin', b.dataset.lock, look, locked ? V().S.cur : 'lock'), locked ? 'outfit unlocked: the story can change it again' : 'outfit locked'); };
+    if ($('#inj-sev')) $('#inj-sev').onclick = (ev) => { const b = ev.target.closest('[data-lvl]'); if (!b) return; $('#inj-sev').querySelectorAll('button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); };
+    if ($('#injury-form')) $('#injury-form').onsubmit = (ev) => { ev.preventDefault(); const text = $('#inj-note').value.trim(); if (!text) { $('#inj-note').focus(); return; } const lvl = Number($('#inj-sev .on')?.dataset.lvl || 2);
+        once('injury', $('#injury-form [type=submit]'), async () => { try { const key = await api('injuryKey', $('#inj-who').value); if (!key) throw new Error('unknown character'); await api('injuryRecord', [{ key, part: partOf(text), lvl, side: sideOf(text), note: text }], id); await V().refresh(); await renderInjuries(); } catch (err) { note($('#inj-note-out'), 'Failed: ' + err.message); } }); };
 }
 // ---- Wardrobe: the looks each character has sheets for (VN-FX pixel/big index: key@look), Auto or a pin ----
-const LOOK_LABEL = { hero: 'Hero gear', kayama: 'Hero gear (redesign)', ember: 'Partner costume (black)', classic: 'Original hero costume (red)', casual: 'Casual', vigilante: 'Vigilante', shirtless: 'Shirtless', sleep: 'Sleepwear', gown: 'Hospital gown', gaunt: 'Gaunt (true form)' };
-const looksOf = (key) => { const big = V().S.assets?.big || {}; if (!big[key]) return []; const looks = ['hero']; for (const k of Object.keys(big)) { const [c, l] = k.split('@'); if (c === key && l && !/^(?:(?:classic|hero2|kayama|ember)_)?(?:act|dmg\d)$/.test(l)) looks.push(l); } return looks; };
+const LOOK_LABEL = { wave: 'Hero outfit (wave coat)', hero: 'Hero gear', kayama: 'Hero gear (redesign)', ember: 'Partner costume (black)', classic: 'Original hero costume (red)', casual: 'Casual', vigilante: 'Vigilante', shirtless: 'Shirtless', sleep: 'Sleepwear', gown: 'Hospital gown', gaunt: 'Gaunt (true form)' };
+const looksOf = (key) => { const big = V().S.assets?.big || {}; if (!big[key]) return []; const looks = ['hero']; for (const k of Object.keys(big)) { const [c, l] = k.split('@'); if (c === key && l && !/^(?:(?:classic|hero2|kayama|ember|wave)_)?(?:act|dmg\d)$/.test(l)) looks.push(l); } return looks; };
 function wardrobeHtml() {
     const S = V().S; let o = { state: {}, why: {} }; try { o = outfitState({ chat: S.messages, upto: S.cur, place: S.scene?.label || '', settings: S.vnfx }) || o; } catch { /* none */ }
     const auto = (() => { try { return outfitState({ chat: S.messages, upto: S.cur, place: S.scene?.label || '', settings: { ...(S.vnfx || {}), outfitPins: {}, userOutfit: 'auto', momoOutfit: 'auto' } })?.state || {}; } catch { return {}; } })();
     const keys = Object.keys(o.state || {}).filter((k) => looksOf(k).length > 1);
     if (!keys.length) return '<p class="quiet dk-empty">No outfit sets on this stage.</p>';
-    return keys.map((k) => { const name = V().canon(k); const cur = o.state[k]; const pinned = /^pinned/.test(o.why?.[k] || ''); const locked = o.why?.[k] === 'pinned'; /* a plain-string pin = a lock */ const looks = looksOf(k).filter((l) => !(k === 'momo' && l === 'hero' && S.vnfx?.momoHeroLook !== 'partner'));
-        const label = (l) => k === 'sean' && l === 'hero' ? 'First hero costume (gold)' : k === 'momo' && l === 'hero' ? 'Partner gear' : k === 'momo' && l === 'vigilante' ? 'Partner gear (black & purple)' : LOOK_LABEL[l] || l;
+    return keys.map((k) => { const name = V().canon(k); const cur = o.state[k]; const pinned = /^pinned/.test(o.why?.[k] || ''); const locked = o.why?.[k] === 'pinned'; /* a plain-string pin = a lock */ const r4 = /_r4$/.test(S.assets?.big?.[k]?.dir || '');   // Run 4's own sets (2026-11-26): every look listed, 'hero' is the Run 4 hero costume
+        const looks = looksOf(k).filter((l) => r4 || !(k === 'momo' && l === 'hero' && S.vnfx?.momoHeroLook !== 'partner'));
+        const label = (l) => r4 && (l === 'hero' || !looks.includes(l)) ? (k === 'sean' || k === 'mika' ? 'Everyday look' : 'Hero costume') : k === 'sean' && l === 'hero' ? 'First hero costume (gold)' : k === 'momo' && l === 'hero' ? 'Partner gear' : k === 'momo' && l === 'vigilante' ? 'Partner gear (black & purple)' : LOOK_LABEL[l] || l;
         return `<div class="dk-card dk-wear" data-cur="${esc(cur)}" data-locked="${locked ? 1 : 0}" style="--dk-c:${dkColor(name)}"><div class="dk-head">${dkAva(name)}<b>${esc(name)}</b><i class="dk-tag${pinned ? ' hot' : ''}">${locked ? 'locked' : pinned ? 'pinned' : 'auto'}</i></div>
           <p class="quiet">${locked ? `Locked as ${esc(label(cur))}: the story won't change it until you unlock it.` : pinned ? `Held as ${esc(label(cur))} until the story dresses ${esc(name)} again.` : `The story says ${esc(label(cur))}${o.why?.[k] && o.why[k] !== 'default' ? ` (${esc(o.why[k])})` : ''}.`}</p>
           <select data-outfit="${k}" aria-label="${esc(name)}'s outfit"><option value="auto"${pinned ? '' : ' selected'}>Auto · ${esc(label(auto[k] || cur))}</option>${looks.map((l) => `<option value="${l}"${pinned && cur === l ? ' selected' : ''}>${esc(label(l))}</option>`).join('')}</select><div class="dk-tools"><button type="button" data-lock="${k}" aria-pressed="${locked}">${locked ? '🔒 Locked · tap to unlock' : '🔓 Lock this outfit'}</button></div></div>`; }).join('');
 }
 function buildInjuries() {
-    document.body.insertAdjacentHTML('beforeend', `<section id="sheet-injuries" class="sheet" hidden aria-label="Injuries and outfits"><div class="head"><b>Injuries &amp; outfits</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="inj-body"></div></section>`);
-    $('#sheet-injuries').addEventListener('click', async (e) => {
-        if (e.target.closest('[data-heal-all]')) { try { const cur = await api('injuries', lastReply()) || {}; const entries = []; for (const [key, byPart] of Object.entries(cur)) for (const part of Object.keys(byPart)) entries.push({ key, part, lvl: 0, note: 'healed (player)' }); if (entries.length) await api('injuryRecord', entries, lastReply()); await V().refresh(); await renderInjuries(); } catch (err) { V().status('injury: ' + err.message); } return; }
-        const b = e.target.closest('[data-heal]'); if (!b) return; const card = b.closest('.dk-inj'); try { await api('injuryRecord', [{ key: card.dataset.key, part: card.dataset.part, lvl: Number(b.dataset.heal), note: Number(b.dataset.heal) ? 'healing (player)' : 'healed (player)' }], lastReply()); await V().refresh(); await renderInjuries(); } catch (err) { V().status('injury: ' + err.message); } });
+    document.body.insertAdjacentHTML('beforeend', `<section id="sheet-injuries" class="sheet" hidden aria-label="Outfits"><div class="head"><b>Outfits</b><button data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div><div id="inj-body"></div></section>`);
+    $('#sheet-injuries').addEventListener('click', (e) => {
+        const all = e.target.closest('[data-heal-all]'); if (all) { once('injury', all, async () => { try { const cur = await api('injuries', lastReply()) || {}; const entries = []; for (const [key, byPart] of Object.entries(cur)) for (const part of Object.keys(byPart)) entries.push({ key, part, lvl: 0, note: 'healed (player)' }); if (entries.length) await api('injuryRecord', entries, lastReply()); await V().refresh(); await renderInjuries(); } catch (err) { V().status('injury: ' + err.message); } }); return; }
+        const b = e.target.closest('[data-heal]'); if (!b) return; const card = b.closest('.dk-inj'); once('injury', b, async () => { try { await api('injuryRecord', [{ key: card.dataset.key, part: card.dataset.part, lvl: Number(b.dataset.heal), note: Number(b.dataset.heal) ? 'healing (player)' : 'healed (player)' }], lastReply()); await V().refresh(); await renderInjuries(); } catch (err) { V().status('injury: ' + err.message); } }); });
 }
 
 // ---- boot ----
@@ -274,11 +268,12 @@ function buildCast() {
     const post = async (op, b) => { const r = await (await fetch('/api/cast/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) })).json(); if (r.error) throw new Error(r.error); return r; };
     $('#sheet-cast').addEventListener('click', async (e) => {
         const nw = e.target.closest('[data-cs-new]');
-        if (nw) { try { const r = await post('person', { who: nw.dataset.csNew }); CS.q = ''; $('#cs-search').value = ''; await loadCast(true); CS.open = r.who; renderCastDetail(r.who); } catch (err) { V().status('cast: ' + err.message); setTimeout(() => V().status(''), 4000); } return; }
+        if (nw) { await once('cast:new', nw, async () => { try { const r = await post('person', { who: nw.dataset.csNew }); CS.q = ''; $('#cs-search').value = ''; await loadCast(true); CS.open = r.who; renderCastDetail(r.who); } catch (err) { V().status('cast: ' + err.message); setTimeout(() => V().status(''), 4000); } }); return; }
         const item = e.target.closest('.cs-item'); if (item) { CS.open = item.dataset.who; renderCastDetail(CS.open); return; }
         if (e.target.closest('[data-cs-back]')) { renderCast(); return; }
-        const who = CS.open; const btn = e.target.closest('button'); if (!btn) return;
-        try {
+        const who = CS.open; const btn = e.target.closest('button'); if (!btn || ![...btn.attributes].some((a) => a.name.startsWith('data-cs-'))) return;
+        // one cast write per character at a time (a double tap on Approve or a toggle sent it twice); drafts keep their own CS.busy
+        await once(`cast:${who || ''}`, btn, async () => { try {
             if (btn.hasAttribute('data-cs-inject')) { await post('settings', { inject: btn.getAttribute('aria-pressed') !== 'true' }); await loadCast(true); renderCastList(); return; }
             if (btn.hasAttribute('data-cs-auto')) { await post('settings', { auto: btn.getAttribute('aria-pressed') !== 'true' }); await loadCast(true); renderCastList(); return; }
             if (btn.hasAttribute('data-cs-reset')) { if (!confirm('Switch every development note off and start the chapter clock over? The history and the base cards stay.')) return; await post('reset'); await loadCast(true); renderCastList(); return; }
@@ -292,7 +287,7 @@ function buildCast() {
             if (btn.hasAttribute('data-cs-apply') && who) { await post('apply', { who, id: Number(btn.dataset.csApply), text: $('#cs-prop-text')?.value }); await loadCast(true); renderCastDetail(who); V().status('note approved'); setTimeout(() => V().status(''), 1800); return; }
             if (btn.hasAttribute('data-cs-reject') && who) { await post('reject', { who, id: Number(btn.dataset.csReject) }); await loadCast(true); renderCastDetail(who); return; }
             if (btn.hasAttribute('data-cs-revert') && who) { const id = btn.dataset.csRevert; await post('revert', { who, id: id === '' ? null : Number(id) }); await loadCast(true); renderCastDetail(who); return; }
-        } catch (err) { V().status('cast: ' + err.message); setTimeout(() => V().status(''), 4000); if (who) { CS.busy.delete(who); renderCastDetail(who); } }
+        } catch (err) { V().status('cast: ' + err.message); setTimeout(() => V().status(''), 4000); if (who) { CS.busy.delete(who); renderCastDetail(who); } } });
     });
     document.addEventListener('vnp:cast', async () => { await loadCast(true); if ($('#sheet-cast').hidden) return; if (CS.open) renderCastDetail(CS.open); else renderCastList(); });
     loadCast().catch(() => {});
@@ -302,7 +297,7 @@ function boot() {
     if (!window.vnp || !$('#frame')) { setTimeout(boot, 200); return; }
     buildOffscreen(); buildChronicle(); buildInner(); buildClock(); buildInjuries(); buildCast(); buildDock();
     document.querySelectorAll('#sheet-offscreen [data-close], #sheet-chronicle [data-close], #sheet-inner [data-close], #sheet-clock [data-close], #sheet-injuries [data-close], #sheet-cast [data-close]').forEach((b) => { b.onclick = () => { V().closeSheets(); syncActiveDock(''); }; });
-    $('#frame').addEventListener('pointerdown', wake, { passive: true });
+    // (2026-11-08) no longer woken by a tap on the stage: the rail is a toggle on the wrench only (a stage tap opened it under the thought strip)
     document.addEventListener('vnp:bar', () => { badges(); });
     pollOff(); setInterval(pollOff, 45000);
     api('injuries', lastReply()).then((cur) => { D.injN = Object.values(cur || {}).reduce((s, v) => s + Object.keys(v).length, 0); badges(); }).catch(() => {});

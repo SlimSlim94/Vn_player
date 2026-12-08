@@ -11,7 +11,7 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 v; uniform sampler2D tA, tB, tD; uniform float mixT, t;
-uniform vec4 eA0, eA1, eB0, eB1; uniform float blink, talk, pivot, sway, lean, breathe, tilt, nod, glow, bright, desat, flash, alpha; uniform vec3 glowC;
+uniform vec4 eA0, eA1, eB0, eB1; uniform vec2 cut; uniform float blink, talk, pivot, sway, lean, breathe, tilt, nod, glow, bright, desat, flash, alpha; uniform vec3 glowC;
 // the glow in three layers (e = eye centre + half-size in sheet UV): the iris lit, a translucent veil over the whole eye,
 // and smoke that drifts out of the outer corner (dirx = which way is outward for this eye)
 float iris(vec4 e, vec2 p){ if(e.z<=0.) return 0.; vec2 d=(p-e.xy)/vec2(e.z*.62, e.w*.78); return exp(-dot(d,d)*2.4); }
@@ -84,23 +84,33 @@ void main(){
     c.rgb += glowC * rimStr * c.a;
   }
   float l=dot(c.rgb, vec3(.3,.59,.11)); c.rgb=mix(c.rgb, vec3(l), desat)*bright; c.rgb=mix(c.rgb, vec3(1.)*c.a, flash);
-  gl_FragColor=c*alpha; }`;
+  gl_FragColor=c*alpha*(1.-smoothstep(cut.x, cut.y, v.y)); }`;   // the even cut (2026-11-08): every sprite fades out at the same body line
 
 const RED_GLOW = [1, .38, .15];   // Sean in his redesigned costume (pixel/big/sean_kayama*, 2026-11-01)
-const GLOW_RGB = { sean: [1, .82, .25], juri: [1, .82, .25], mirko: [1, .42, .48], momo: [1, .52, .78], midnight: [.92, .48, .96] };
-const GLOW_BASE = { sean: .82, juri: .75, mirko: .10, momo: .08, midnight: .12 };
-const now = () => performance.now() / 1000, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+const GLOW_RGB = { sean: [1, .82, .25], juri: [1, .38, .15], lilly: [1, .38, .15], mirko: [1, .42, .48], momo: [1, .52, .78], midnight: [.92, .48, .96] };
+const GLOW_BASE = { sean: .82, juri: .75, lilly: .72,   // lilly: Run 4's daughter has her father's glowing irises (2026-11-27)
+    mirko: .10, momo: .08, midnight: .12 };
+const now = () => (window.__vnClock ? window.__vnClock() : performance.now() / 1000);   // stops during a hit-stop (ult.mjs)
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 
 export function createRig(frame, castEl) {
     const cv = document.createElement('canvas'); cv.id = 'rig'; cv.setAttribute('aria-hidden', 'true');
     frame.insertBefore(cv, castEl);
     const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
     if (!gl) { cv.remove(); return null; }
-    let P; try { P = prog(gl, VS, FS); } catch (e) { console.warn('[rig] shader', e.message); cv.remove(); return null; }
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    const TEX = new Map(); let FLAT = null;
+    // a lost context (phones drop WebGL under memory pressure) draws nothing: stop, and let the DOM sprites show (2026-11-08)
+    let lost = false;
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; for (const a of castEl.querySelectorAll('.actor.rigdrawn')) a.classList.remove('rigdrawn'); });
+    let P;
+    const setup = () => { P = prog(gl, VS, FS); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); };
+    try { setup(); } catch (e) { console.warn('[rig] shader', e.message); cv.remove(); return null; }
+    // ...and when the phone gives the context back, rebuild it and draw again (the rig used to stay off until a reload; audit 2026-11-10)
+    cv.addEventListener('webglcontextrestored', () => { try { TEX.clear(); USED.clear(); FLAT = null; setup(); lost = false; } catch (e) { console.warn('[rig] restore', e.message); } });
+    const TEX = new Map(), USED = new Map(); let FLAT = null, swept = 0;
+    // sprites not drawn for two minutes give their GPU memory back (every outfit and pose used to stay resident all session)
+    function sweep(now) { swept = now; for (const [u, t] of TEX) if (t && (USED.get(u) || 0) < now - 120000) { gl.deleteTexture(t); TEX.delete(u); USED.delete(u); } }
     function texOf(url) {   // null = loading, false = missing (a flat depth map stands in for a missing _d)
+        const now = performance.now(); USED.set(url, now); if (now - swept > 30000) sweep(now);
         if (TEX.has(url)) return TEX.get(url) || null;
         TEX.set(url, null); const im = new Image(); im.decoding = 'async';
         im.onload = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !/_d\.webp(\?|$)/.test(url)); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); TEX.set(url, t); };
@@ -139,7 +149,7 @@ export function createRig(frame, castEl) {
     let frameN = 0;
     function frameLoop() {
         requestAnimationFrame(frameLoop);
-        if (!rig.on || document.hidden) return;
+        if (!rig.on || document.hidden || lost) return;
         const r = (++frameN % 30 === 0 || !cv.width) ? size() : cv.width / Math.max(1, frame.clientWidth);
         const t = now(), W = cv.width, H = cv.height; const fr = frame.getBoundingClientRect();
         gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -148,7 +158,9 @@ export function createRig(frame, castEl) {
         const actors = [...castEl.querySelectorAll('.actor[data-key]')];
         const anySpeaking = actors.some((a) => a.classList.contains('speaking'));
         // the speaker is drawn last (on top), like the ST stage
-        actors.sort((a, b) => Number(a.classList.contains('speaking')) - Number(b.classList.contains('speaking')));
+        actors.sort((a, b) => (Number(b.classList.contains('backdrop')) - Number(a.classList.contains('backdrop'))) || (Number(a.classList.contains('speaking')) - Number(b.classList.contains('speaking'))));   // a colossus (.backdrop) is painted first, under everyone, even while it speaks
+        // .rigdrawn = this actor was really painted this frame; only those hide their DOM image (style.css)
+        const painted = new Set();
         for (const a of actors) {
             const c = CH.get(a.dataset.key); if (!c?.cur) continue;
             const holder = a.querySelector('.sprite'); if (!holder) continue;
@@ -161,13 +173,15 @@ export function createRig(frame, castEl) {
             c.talk = lerp(c.talk, speakingNow ? .45 : 0, speakingNow ? .3 : .2);
             if (t > c.blinkAt) { c.blinkT0 = t; c.blinkAt = t + 2.2 + Math.random() * 4; }
             const be = t - (c.blinkT0 ?? -9); c.blink = be < .06 ? be / .06 : be < .16 ? 1 - (be - .06) / .1 : 0;
-            const lit = !anySpeaking ? .9 : speaking ? 1 : dimmed ? .66 : .85; c.lit = lerp(c.lit, lit, .08);
+            const lit = !anySpeaking ? .9 : speaking ? 1 : dimmed ? (actors.length >= 3 ? .44 : .66) : .85;   // E: a crowd steps back further
+            c.lit = lerp(c.lit, lit, .08);   // (this assignment used to sit inside the comment above, so speaker lighting never ran)
             const sc = 1 + (c.lit - .7) * .06 + c.hop * .015;
             const s = hr.width * r * sc, cx = (hr.left - fr.left + hr.width / 2) * r, top = (hr.bottom - fr.top) * r - s - c.hop * 8 * r, pad = .08;
             const A = c.prev, B = c.cur;
             const tA = texOf(A.src), tB = texOf(B.src); const dUrl = depthOf(mixT < .5 ? A.src : B.src); const tD = texOf(dUrl) || (TEX.get(dUrl) === false ? flat() : null);
             if (!tA || !tB || !tD) continue;
             gl.uniform4f(P.U.rect, cx - s * (.5 + pad), top - s * pad, s * (1 + 2 * pad), s * (1 + 2 * pad)); gl.uniform1f(P.U.pad, pad);
+            { const ca = parseFloat(a.style.getPropertyValue('--cut-a')), cb = parseFloat(a.style.getPropertyValue('--cut-b')); gl.uniform2f(P.U.cut, Number.isFinite(ca) ? ca : 2, Number.isFinite(cb) ? cb : 3); }
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tA); gl.uniform1i(P.U.tA, 0);
             gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tB); gl.uniform1i(P.U.tB, 1);
             gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tD); gl.uniform1i(P.U.tD, 2);
@@ -186,11 +200,13 @@ export function createRig(frame, castEl) {
             gl.uniform1f(P.U.talk, 0);
             const piv = (sp) => sp.eyes.length ? (sp.eyes[0][1] + (sp.eyes[1] || sp.eyes[0])[1]) / 2 + .085 : .3;
             gl.uniform1f(P.U.pivot, lerp(piv(A), piv(B), mixT)); gl.uniform1f(P.U.tilt, sw * 18);
-            gl.uniform1f(P.U.glow, (GLOW_BASE[c.key] || 0) * (1 + c.glowK * 1.1) + (c.glowK > .05 && !GLOW_BASE[c.key] ? c.glowK * .45 : 0));
-            const GC = c.key === 'sean' && /sean_(kayama|casual)/.test(c.cur?.src || '') ? RED_GLOW : GLOW_RGB[c.key] || GLOW_RGB.sean; gl.uniform3f(P.U.glowC, GC[0], GC[1], GC[2]);
+            const noGlow = c.key === 'juri' && /juri_r4/.test(c.cur?.src || '');   // Run 4 Juri lost his glow when Sean made Origin whole and stabilised him (2026-11-27)
+            gl.uniform1f(P.U.glow, noGlow ? 0 : (GLOW_BASE[c.key] || 0) * (1 + c.glowK * 1.1) + (c.glowK > .05 && !GLOW_BASE[c.key] ? c.glowK * .45 : 0));
+            const GC = c.key === 'sean' && /sean_(kayama|casual|r4)/.test(c.cur?.src || '') ? RED_GLOW : GLOW_RGB[c.key] || GLOW_RGB.sean; gl.uniform3f(P.U.glowC, GC[0], GC[1], GC[2]);
             gl.uniform1f(P.U.bright, c.lit); gl.uniform1f(P.U.desat, (1 - Math.min(1, c.lit)) * .9); gl.uniform1f(P.U.flash, c.flash); gl.uniform1f(P.U.alpha, alpha);
-            gl.drawArrays(gl.TRIANGLES, 0, 6);
+            gl.drawArrays(gl.TRIANGLES, 0, 6); painted.add(a);
         }
+        for (const a of actors) { const on = painted.has(a); if (a.classList.contains('rigdrawn') !== on) a.classList.toggle('rigdrawn', on); }
     }
     size(); new ResizeObserver(() => size()).observe(frame);
     requestAnimationFrame(frameLoop);

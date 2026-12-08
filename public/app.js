@@ -2,23 +2,26 @@
 // owns the phone screen: the frame (background plate + cast + subtitle + effects), the script (the whole reply, rolling in
 // while it streams, readable whole), the eyecatch between replies, the bars (HUD, transport, input) and the sheets over them.
 import { outfitState } from './outfits.mjs';
+import { pickPlan } from './ngplan.mjs';
 import { createRig } from './rig.mjs';
 import { createOverlay } from './overlay.mjs';
 
 const $ = (s) => document.querySelector(s);
-const BREEZE = `http://${location.hostname}:8004`;
 const S = {
     messages: [], user: 'You', members: [], castInfo: [], profiles: [], profile: '', recall: '', story: {},
     cur: -1, pages: [], page: 0, meta: null, mode: 'play',          // play | read | stream | wait
-    cast: null, assets: null, outfit: null, scene: { file: '', label: '' }, hud: null, lastAct: null,
-    voice: true, auto: false, camera: true, generating: false, audio: null, playKey: 0, cache: new Map(), ready: new Set(), prefetching: null, played: new Set(),
+    cast: null, assets: null, outfit: null, scene: { file: '', label: '' }, hud: null,
+    voice: true, auto: false, camera: true, generating: false, audio: null, playKey: 0, cache: new Map(), ready: new Set(), played: new Set(), swiping: 0, sending: false,
     lastTouch: 0, autoTimer: 0, sceneCache: new Map(), attach: null, streamFetched: new Set(),
-    mindWho: null, mindOpen: true, twEnd: 0,
+    mindWho: null, mindOpen: false, mindStowed: (() => { try { return localStorage.getItem('vnp-mind-stowed') === '1'; } catch { return false; } })(), twEnd: 0,   // Night Bunko (2026-11-06): the thought starts as a margin tab, opened on a tap
     vnfx: null, lastStage: null, seedStage: [], stageOrder: [], outfitChanges: [], rig: null, rigDmg: {}, ov: null, portN: null, mix: true,   // VN-FX's settings (outfit pins); who was last on stage; outfits that changed this reply
 };
 window.__vnp = S;
+// the running head (Night Bunko, 2026-11-06): one line, the day and the clock with a three-letter weekday, the place without its city prefix or time suffix
+function shortWhen(w) { const m = String(w || '').match(/day\s*(\d+)\s*[·,-]?\s*(\d{1,2}:\d{2})?,?\s*(mon|tue|wed|thu|fri|sat|sun)?/i); if (!m) return w || 'The episode'; const wd = m[3] ? m[3][0].toUpperCase() + m[3].slice(1, 3).toLowerCase() : ''; return `Day ${m[1]}${wd || m[2] ? ' · ' : ''}${wd}${wd && m[2] ? ' ' : ''}${m[2] || ''}`; }
+function shortWhere(w) { let s = String(w || '').split(' · ')[0].trim(); const dash = s.lastIndexOf(' — '); if (dash > 0 && s.length - dash > 8) s = s.slice(dash + 3); return s; }
 
-import { esc, extractCues, inline, twWrap, plain, attr, words, titleCase, SONG, parse as parseText, parseUser, hudFields } from './parse.mjs';
+import { esc, escAttr, extractCues, inline, twWrap, bionic, plain, titleCase, SONG, parse as parseText, hudFields, voicePages, voiceText } from './parse.mjs';
 import * as sfx from './sfx.mjs';
 import * as ult from './ult.mjs';
 const parse = (mes, o = {}) => parseText(mes, { ...o, same: (x, y) => { const kx = keyOf(x), ky = keyOf(y); return kx || ky ? kx === ky : canon(x) === canon(y); } });
@@ -80,14 +83,16 @@ function sceneAt(i, page, meta = S.meta) {
 }
 
 // VN-FX's roster (pixel-stage.js): key = the big-sprite set in pixel/big, the names the story uses, the colour that is theirs
+const BACKDROP = new Set(['origin']);
+function backdropFirst(list) { return [...list].sort((a, b) => (BACKDROP.has(a.key) ? 0 : 1) - (BACKDROP.has(b.key) ? 0 : 1)); }   // the rig paints in list order: a colossus goes down first, the cast over it   // colossal presences (2026-11-06): full-height behind the cast, centred, never face-zoomed
 const ROSTER = {
     sean: ['Sean', '#ffd23f', ['sean', 'boom', 'kasura', 'sean kasura', 'raijin']], mirko: ['Mirko', '#f2ecff', ['mirko', 'rumi', 'usagiyama']],
-    midnight: ['Midnight', '#ff7ac8', ['midnight', 'nemuri', 'kayama']], juri: ['Juri', '#ffd23f', ['juri', 'ren', 'violet-two', 'juri ren']],
+    midnight: ['Midnight', '#ff7ac8', ['midnight', 'nemuri', 'kayama']], juri: ['Juri', '#ffd23f', ['juri', 'violet-two', 'juri ren']],
     momo: ['Momo', '#ff6b6b', ['momo', 'yaoyorozu', 'creati', 'momo yaoyorozu']], allmight: ['All Might', '#ffd34d', ['all might', 'toshinori', 'yagi', 'allmight']],
     endeavor: ['Endeavor', '#ff7a1a', ['endeavor', 'enji']], midoriya: ['Midoriya', '#7dff9a', ['midoriya', 'deku', 'izuku']],
     bakugo: ['Bakugo', '#ff9a2e', ['bakugo', 'katsuki', 'dynamight', 'kacchan', 'katsuki bakugo']], shoto: ['Todoroki', '#9fe7ff', ['shoto', 'todoroki', 'shoto todoroki']],
     uraraka: ['Uraraka', '#ff8ccf', ['uraraka', 'ochaco', 'uravity']], iida: ['Iida', '#6ab7ff', ['iida', 'tenya', 'ingenium']],
-    kirishima: ['Kirishima', '#ff4d4d', ['kirishima', 'eijiro', 'red riot']], tsuyu: ['Tsuyu', '#5dd68a', ['tsuyu', 'asui', 'froppy']],
+    kirishima: ['Kirishima', '#ff4d4d', ['kirishima', 'eijiro', 'red riot']], tsuyu: ['Tsuyu', '#5dd68a', ['tsuyu', 'tsu', 'asui', 'froppy']],
     jiro: ['Jiro', '#c58bff', ['jiro', 'kyoka', 'earphone jack']], kaminari: ['Kaminari', '#ffe94d', ['kaminari', 'denki', 'chargebolt']],
     tokoyami: ['Tokoyami', '#7a5cff', ['tokoyami', 'fumikage']], ashido: ['Mina', '#ff8fd0', ['ashido', 'mina', 'pinky', 'mina ashido']],
     ojiro: ['Ojiro', '#ffe0a0', ['ojiro', 'mashirao']], sato: ['Sato', '#ffcf9a', ['sato', 'rikido']], shoji: ['Shoji', '#f3c9a8', ['shoji', 'mezo', 'tentacole']],
@@ -103,9 +108,34 @@ const ROSTER = {
     vladking: ['Vlad King', '#c03030', ['vlad king', 'vladking', 'vlad', 'kan']], recoverygirl: ['Recovery Girl', '#f0b0c8', ['recovery girl', 'recoverygirl', 'chiyo', 'shuzenji']],
     mori: ['Mori', '#d8c3a5', ['mori', 'dr. mori', 'dr mori', 'doctor mori', 'counsellor', 'counselor']],
     nezu: ['Nezu', '#f4f4f4', ['nezu', 'principal', 'principal nezu']], tsukauchi: ['Tsukauchi', '#5a6a88', ['tsukauchi', 'naomasa', 'detective tsukauchi']],
+    origin: ['Origin', '#ff3b2f', ['origin', 'the origin', '始まりの者', 'the one who began', 'the red eye', 'red eye', 'the eye']],
     hatake: ['General Hatake', '#c9a24a', ['hatake', 'general hatake', 'gen. hatake']],
+    starstripe: ['Star and Stripe', '#d23b4a', ['star and stripe', 'stars and stripes', 'star & stripe', 'cathleen bate', 'cathleen']],
+    greenwich: ['Greenwich', '#b8913a', ['greenwich']],
+    monsoon: ['Monsoon', '#2f8f8a', ['monsoon']],
+    taishan: ['Taishan', '#7d8a6e', ['taishan']],
+    obsidiana: ['Obsidiana', '#e0632a', ['obsidiana']],
+    fimbul: ['Fimbul', '#9fd3f0', ['fimbul']],
+    okoro: ['Okoro', '#d9a520', ['okoro']],
+    hwarang: ['Hwarang', '#c9c9d6', ['hwarang']],
+    aurora: ['Aurora', '#5be0a0', ['aurora']],
+    sabre: ['Sabre', '#e8e8f0', ['sabre']],
+    lev: ['Lev Sokolov', '#e8742a', ['lev sokolov', 'lev', 'sokolov', 'subject 9', 'subject nine']],
+    hearth: ['Hearth', '#ff5a1f', ['hearth', 'the hearth']],
+    primeminister: ['Prime Minister', '#5b8fd6', ['prime minister', 'the prime minister', 'pm']],
+    kaito: ['Kaito Kasura', '#8496a3', ['kaito', 'kaito kasura']],
+    nagisa: ['Nagisa Kasura', '#2f7a6a', ['nagisa', 'nagisa kasura']],
+    cantor: ['Cantor', '#d9d3c4', ['cantor']],
+    lantern: ['The Lantern', '#c42a3a', ['lantern', 'the lantern']],
+    tetsu: ['Tetsu Gonda', '#7f8c96', ['tetsu', 'tetsu gonda', 'anchor']],
+    mika: ['Mika Sorano', '#e2483a', ['mika', 'mika sorano', 'slip']],
+    doc: ['Doc', '#7fa6c8', ['doc', 'kazuo ishimura', 'ishimura']],
     jeanist: ['Best Jeanist', '#5b7fb5', ['best jeanist', 'jeanist', 'tsunagu', 'hakamata', 'tsunagu hakamata']], edgeshot: ['Edgeshot', '#9aa3b5', ['edgeshot', 'kamihara', 'shinya kamihara']],
     lumen: ['Lumen', '#ffe27a', ['lumen']], ferryman: ['Ferryman', '#8aa0b8', ['ferryman', 'the ferryman']],
+    lilly: ['Lilly', '#ff8c42', ['lilly', 'lilly kasura']],
+    daki: ['Daki', '#ff5c9a', ['daki']], gyutaro: ['Gyutaro', '#7fbf4d', ['gyutaro']],
+    kota: ['Kota Ishida', '#c9763a', ['kota', 'kota ishida', 'kotaro', 'kotaro ishida']],   // Run 4 (2026-12-01): Sean's unwanted sidekick
+    falcon: ['White Falcon', '#e8eef8', ['white falcon', 'falcon', 'hakutaka']],   // Run 4's rising No. 8 hero (2026-11-25)   // Run 4's opening villains, the Hanazono Row siblings (2026-11-25)   // Run 4 (2026-11-25): Sean and Mika's daughter, 5 (only Run 4 has her set)
 };
 const KEY_BY_NAME = new Map(); for (const [k, [label, , names]] of Object.entries(ROSTER)) for (const n of [label.toLowerCase(), ...names]) KEY_BY_NAME.set(n, k);
 function keyOf(name) {   // a story name → roster key (null for the Narrator and people without a set)
@@ -124,6 +154,8 @@ const NPC_COLORS = ['#9fb3c8', '#c8b49f', '#a9c8a0', '#c89fb0', '#9fc0c8', '#c8c
 const poolAsked = new Set();
 function poolRegister(key, name, entry) {
     if (!key || ROSTER[key]) return; const l = key.slice(4);
+    // a remembered walk-on pick never shadows a cast member: "Tsu" was pooled as a man before the alias to Tsuyu existed (2026-11-10)
+    const a = S.cast?.aliases?.[l]; if (KEY_BY_NAME.has(l) || (a && KEY_BY_NAME.has(String(a).toLowerCase()))) return;
     ROSTER[key] = [name, NPC_COLORS[[...l].reduce((a, ch) => a + ch.charCodeAt(0), 0) % NPC_COLORS.length], [l]]; KEY_BY_NAME.set(l, key);
     if (entry && S.assets?.big) S.assets.big[key] = entry;
 }
@@ -140,9 +172,12 @@ const charColor = (who) => { const k = keyOf(who); return k ? ROSTER[k][1] : '#7
 // damaged sets over the hero look, Sean only smiles openly on a smile beat, a hot "!" line stands in the shout pose
 const INDEX = () => S.assets?.big || {};
 const hasSet = (k) => !!(k && INDEX()[k]);
-function damageOf(key, i = S.cur) { const d = S.story?.damage?.[key]; if (!d) return 0; if (d.user) return d.lvl | 0; return Math.max(0, (d.lvl | 0) - Math.floor(Math.max(0, i - (d.at | 0)) / 4)); }
+const director = () => !!S.run && (S.run.player ?? 'Sean') !== 'Sean';   // 2026-11-26: also while the user plays White Falcon   // Run 4 director mode: the user plays nobody, Sean is off the page
+function damageOf(key, i = S.cur) { if (S.run?.noDamage) return 0; const d = S.story?.damage?.[key]; if (!d) return 0; if (d.user) return d.lvl | 0; return Math.max(0, (d.lvl | 0) - Math.floor(Math.max(0, i - (d.at | 0)) / 4)); }
 function lookOf(key) {
     const o = S.outfit?.[key]; let look = o && o !== 'hero' && hasSet(`${key}@${o}`) ? o : null;
+    // Run 4 (2026-11-30): no kayama set there; an EXPLICIT hero-costume cue or a pin puts Sean in his wave-coat hero outfit (the place default does not)
+    if (!look && key === 'sean' && o === 'kayama' && hasSet('sean@wave') && /^(?:"|pinned)/.test(S.outfitWhy?.sean || '')) look = 'wave';
     const own = look === 'classic' || look === 'hero2' || look === 'kayama' || look === 'ember';   // looks with their own act / damage sets (Momo's classic and hero2, Sean's kayama)
     const lv = damageOf(key); const pre = own ? `${look}_` : '';
     if (lv && (!look || own) && hasSet(`${key}@${pre}dmg${lv}`)) look = `${pre}dmg${lv}`;
@@ -179,11 +214,24 @@ function actPoseFor(key, idx, pages = S.pages, meta = S.meta) {
     const fx = (meta?.fx || []).find((f) => f.at === idx); if (fx && ['lightning', 'fire', 'impact'].includes(fx.type)) return 'charge';
     return null;
 }
+// several neutral poses (2026-11-14, user: "multiple neutral expressions in various poses so there is some variance"): a set's
+// neutral-2, neutral-3 ... stems. A character takes the next pose when they start a new turn of talking and holds it while
+// others talk; the order is shuffled per character and message, so every pose shows before one repeats
+function neutralTake(key, entry, stem, idx, pages) {
+    if (!stem || stem !== entry?.emos?.neutral) return stem;
+    const takes = [...new Set([stem, ...Object.keys(entry.emos).filter((k) => /^neutral-\d+$/.test(k)).sort().map((k) => entry.emos[k])])];
+    if (takes.length < 2) return stem;
+    let turn = 0, prev = null;
+    for (let j = 0; j <= idx && j < pages.length; j++) { const p = pages[j]; if (p?.kind !== 'say') continue; const k = keyOf(p.who); if (k === key && prev !== key) turn++; prev = k; }
+    let h = 2166136261; for (const c of `${key}:${pages === S.pages ? S.cur : pages.length}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    const order = takes.map((s, i) => [Math.imul(h ^ (i + 1), 2654435761) >>> 0, s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    return order[Math.max(0, turn - 1) % order.length];
+}
 function spriteFor(key, idx = S.page, pages = S.pages, meta = S.meta) {   // one character's picture for a page
     if (!hasSet(key)) return null;
-    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = /^(classic|hero2|kayama|ember)(?:_dmg\d)?$/.test(look || '') ? `${look.replace(/_dmg\d$/, '')}_act` : look === 'casual' && INDEX()[`${key}@casual_act`] ? 'casual_act' : look === 'gaunt' ? 'gaunt_act' : 'act';   // gaunt_act does not exist: gaunt All Might never swaps into his muscle-form poses   // casual_act: Sean's 2026-11-01 casual action set; anyone else in casual keeps the old fallback
+    const look = lookOf(key); const act = actPoseFor(key, idx, pages, meta); const actLook = /^(classic|hero2|kayama|ember|wave)(?:_dmg\d)?$/.test(look || '') ? `${look.replace(/_dmg\d$/, '')}_act` : look === 'casual' && INDEX()[`${key}@casual_act`] ? 'casual_act' : look === 'gaunt' ? 'gaunt_act' : 'act';   // gaunt_act does not exist: gaunt All Might never swaps into his muscle-form poses   // casual_act: Sean's 2026-11-01 casual action set; anyone else in casual keeps the old fallback
     if (act && INDEX()[`${key}@${actLook}`]?.emos?.[act]) { const e = INDEX()[`${key}@${actLook}`]; const stem = e.emos[act]; return { key, look: actLook, stem, src: bigUrl(key, actLook, stem), eyes: e.eyes?.[stem] || [], est: !!e.est?.[stem] }; }
-    const entry = entryOf(key, look); const stem = stemOf(entry, exprAt(key, idx, pages, meta)); if (!stem) return null;
+    const entry = entryOf(key, look); const stem = neutralTake(key, entry, stemOf(entry, exprAt(key, idx, pages, meta)), idx, pages); if (!stem) return null;
     const used = entry === INDEX()[key] ? null : look;
     return { key, look: used, stem, src: bigUrl(key, used, stem), eyes: entry.eyes?.[stem] || [], est: !!entry.est?.[stem] };
 }
@@ -309,14 +357,18 @@ const SLOTS = { 1: [50], 2: [28, 72], 3: [22, 50, 78] };
 function stageCast(idx = S.page, pages = S.pages, meta = S.meta) {
     const p = pages[idx]; const speaker = p?.kind === 'say' ? keyOf(p.who) : null;
     const out = []; const add = (k) => { if (k && hasSet(k) && !out.includes(k) && out.length < 3) out.push(k); };
-    add(speaker); namedOn(p?.text).forEach(add);
+    // names only place people from narration: a name inside dialogue is usually someone talked ABOUT ("see what Aizawa dumped on
+    // the syllabus"), who must not take a slot from the people actually talking (audit 2026-11-10)
+    const namesOn = (q) => q?.kind === 'say' ? [] : namedOn(q?.text);
+    const addN = (k) => { if (!(k === 'sean' && director())) add(k); };   // director mode: Sean NAMED (talked about) never takes the stage; only a line he speaks does
+    add(speaker); namesOn(p).forEach(addN);
     const mm = (meta?.moments || []).find((m) => m.at === idx); if (mm) add(keyOf(mm.who));
     // people seen in the last two beats stay while there is room: whoever stood on those pages (remembered per page, computed on demand)
     const live = pages === S.pages && idx === S.page; const hist = pages === S.pages ? (S.stageHist ||= {}) : null;
-    for (let j = idx - 1; j >= Math.max(0, idx - 2) && out.length < 3; j--) { const q = pages[j]; if (q?.kind === 'say') add(keyOf(q.who)); namedOn(q?.text).forEach(add); (hist && (hist[j] || (hist[j] = stageCast(j, pages, meta).map((c) => c.key))) || []).forEach(add); }
+    for (let j = idx - 1; j >= Math.max(0, idx - 2) && out.length < 3; j--) { const q = pages[j]; if (q?.kind === 'say') add(keyOf(q.who)); namesOn(q).forEach(addN); (hist && (hist[j] || (hist[j] = stageCast(j, pages, meta).map((c) => c.key))) || []).forEach(add); }
     // a pronoun on the page is whoever of that kind was last on stage ("takes her hand" with Momo up keeps Momo up)
     const recent = [...(live ? S.lastStage || [] : []), ...(S.seedStage || [])]; const fem = new Set(S.cast?.female || []);
-    const t = plain(p?.text || ''); if (/(?:she|her|hers)/i.test(t)) add(recent.find((k) => fem.has(k))); if (/(?:he|him|his)/i.test(t)) add(recent.find((k) => !fem.has(k)));   // the writer narrates Sean in the third person too
+    const t = p?.kind === 'say' ? '' : plain(p?.text || ''); if (/\b(?:she|her|hers)\b/i.test(t)) add(recent.find((k) => fem.has(k))); if (/\b(?:he|him|his)\b/i.test(t)) add(recent.find((k) => !fem.has(k)));   // the writer narrates Sean in the third person too
     if (idx <= 1) (S.seedStage || []).forEach(add);   // the reply opens with whoever ended the last one
     let list = out.length ? out : (live ? S.lastStage || [] : []);
     const order = S.stageOrder || [];
@@ -349,20 +401,43 @@ function setFace(holder, src) {   // crossfade the expression: the new face load
     under.src = src;
 }
 // the eye glow the SillyTavern stage shades in WebGL: Sean's and Juri's gold at full, the main cast's catchlight softer
-const RED = ['255,98,40', .8];   // Sean in his redesigned costume (the Kayama set, 2026-11-01): red-orange eyes and sparks
-const GLOW = { sean: ['255,210,63', .75], juri: ['255,210,63', .75], mirko: ['255,107,122', .28], momo: ['255,133,199', .22], midnight: ['235,122,245', .32] };
+const RED = ['255,98,40', .8];
+const seanR4 = () => INDEX()?.sean?.dir === 'sean_r4';   // Run 4's Sean (2026-11-25): orange eyes, red-orange glow and lightning, like the Kayama set   // Sean in his redesigned costume (the Kayama set, 2026-11-01): red-orange eyes and sparks
+const GLOW = { sean: ['255,210,63', .75], juri: ['255,98,40', .8], lilly: ['255,98,40', .8], mirko: ['255,107,122', .28], momo: ['255,133,199', .22], midnight: ['235,122,245', .32] };
 function setEyes(holder, w) {
-    holder.querySelectorAll('.eye').forEach((e) => e.remove()); const g = w.key === 'sean' && /sean_(kayama|casual)/.test(w.sprite?.src || '') ? RED : GLOW[w.key]; if (!g) return;   // sean_casual: the 2026-11-01 set has the Kayama eyes
-    for (const [x, y, ew] of w.sprite.eyes || []) { const e = document.createElement('i'); e.className = 'eye'; e.style.left = `${(x * 100).toFixed(2)}%`; e.style.top = `${(y * 100).toFixed(2)}%`; e.style.setProperty('--w', `${(Math.max(ew || .02, .015) * 220).toFixed(1)}%`); e.style.setProperty('--c', g[0]); e.style.setProperty('--k', g[1]); holder.appendChild(e); }
+    holder.querySelectorAll('.eye').forEach((e) => e.remove()); const g = (w.key === 'sean' && /sean_(kayama|casual|r4)/.test(w.sprite?.src || '')) || String(w.key).startsWith('duo_') ? RED : w.key === 'juri' && /juri_r4/.test(w.sprite?.src || '') ? null : GLOW[w.key]; if (!g) return;   // Run 4 Juri: no glow   // a duo sheet: Sean's (and Juri's) red-orange   // sean_casual: the 2026-11-01 set has the Kayama eyes
+    for (const [x, y, ew] of w.sprite.glow || w.sprite.eyes || []) { const e = document.createElement('i'); e.className = 'eye'; e.style.left = `${(x * 100).toFixed(2)}%`; e.style.top = `${(y * 100).toFixed(2)}%`; e.style.setProperty('--w', `${(Math.max(ew || .02, .015) * 220).toFixed(1)}%`); e.style.setProperty('--c', g[0]); e.style.setProperty('--k', g[1]); holder.appendChild(e); }
+}
+const STAGE_DECK = true;   // stage B (2026-11-08): bodies run on behind the deck panel; false = the old even cut below
+const CUT_D = 7.0, FADE_D = 1.2;   // the even cut, in eye-widths below the eyes (renderCast)
+// Head sizes (2026-11-09, user: "Mirko looks more zoomed in and larger than others"): the eye-spacing rule below sizes by
+// iris distance, which the art style sets as much as the head does (Mirko's wide-set eyes, Sean's close ones), so each cast
+// member gets a correction tuned on a lineup (vn-setup/art-tools/lineup.py, eye lines aligned, heads matched by eye).
+// Walk-ons (npc:) share one framing from the same style reference, so they skip the eye rule altogether.
+const HEAD_FIX = { sean: .97, mirko: .84, mika: 1.18, momo: 1.08, ferryman: .92, tetsu: .84, juri: .95, kaito: .87, cantor: .88, hawks: 1.06 };
+// two-person moment art (2026-11-08): on a <moment> beat between Sean and a partner with a duo sheet for that moment
+// (pixel/big/duo_<partner>), the pair is ONE illustration instead of two singles; anyone else stays at the sides
+function duoSwap(list) {
+    const mm = (S.meta?.moments || []).find((m) => m.at === S.page); if (!mm) return list;
+    const p = keyOf(mm.who); const key = `duo_${p}`; const type = String(mm.type || '').toLowerCase();
+    // the partner's current look picks the duo sheet when one exists for it (Mika's streetwear: duo_mika@casual)
+    const plook = list.find((w) => w.key === p)?.sprite?.look || null; const look = plook && INDEX()[`${key}@${plook}`]?.emos?.[type] ? plook : null;
+    const e = INDEX()[look ? `${key}@${look}` : key]; const stem = e?.emos?.[type];
+    if (!p || !stem || !list.some((w) => w.key === 'sean') || !list.some((w) => w.key === p)) return list;
+    const pair = list.filter((w) => w.key === 'sean' || w.key === p); const rest = list.filter((w) => w.key !== 'sean' && w.key !== p);
+    const duo = { key, color: p, name: `${ROSTER.sean[0]} & ${ROSTER[p]?.[0] || p}`, speaking: pair.some((w) => w.speaking), x: 50,
+        sprite: { key, look, stem, src: bigUrl(key, look, stem), eyes: e.eyes?.[stem] || [], glow: e.glow?.[stem] || [], est: true } };
+    const xs = rest.length === 1 ? [86] : rest.map((_, i) => 8 + i * 84 / Math.max(1, rest.length - 1));
+    return [...rest.map((w, i) => ({ ...w, x: xs[i] })), duo];
 }
 function renderCast() {
-    const want = stageCast();
+    const want = duoSwap(stageCast());
     const el = $('#cast'); el.dataset.n = String(want.length);
     for (const a of [...el.children]) if (!want.some((w) => w.key === a.dataset.key)) { a.classList.add('leave'); setTimeout(() => a.remove(), 420); }
     want.forEach((w) => {
         let a = [...el.children].find((x) => x.dataset.key === w.key && !x.classList.contains('leave'));
         if (!a) { a = document.createElement('div'); a.className = 'actor enter'; a.dataset.key = w.key; a.dataset.name = w.name; a.style.setProperty('--x', `${w.x}%`); a.innerHTML = '<div class="sprite"></div>'; el.appendChild(a); requestAnimationFrame(() => requestAnimationFrame(() => a.classList.remove('enter'))); }
-        a.style.setProperty('--x', `${w.x}%`); a.style.setProperty('--actor-c', ROSTER[w.key][1]);
+        a.style.setProperty('--x', `${w.x}%`); a.style.setProperty('--actor-c', (ROSTER[w.key] || ROSTER[w.color] || ['', '#e8e0d0'])[1]);
         const holder = a.querySelector('.sprite'); setFace(holder, w.sprite.src); setEyes(holder, w);
         a.dataset.look = w.sprite.look || 'hero'; a.classList.toggle('hurt', damageOf(w.key) > 0);
         a.classList.toggle('speaking', w.speaking);
@@ -370,19 +445,26 @@ function renderCast() {
         const st = actorStageState(w, S.page); a.dataset.react = st.react;
         let badge = a.querySelector('.actor-badge');
         if (!badge) { badge = document.createElement('div'); badge.className = 'actor-badge'; a.appendChild(badge); }
-        badge.innerHTML = `<span class="ab-ic">${st.icon}</span><span class="ab-who">${esc(w.name)}</span><span class="ab-lbl">${esc(st.label)}</span>`;
+        badge.innerHTML = `<span class="ab-who">${esc(w.name)}</span><span class="ab-lbl">${esc(st.label)}</span>`;
     });
     // the sheets are placed by the face, not the feet: the eye line sits at the same height whatever the dialogue deck does
     // below it, and the sheet is zoomed so a character fills the frame (lower body behind the deck, as a VN stages it)
-    const fw = $('#frame').clientWidth, fh = $('#frame').clientHeight; const z = { 1: 1.14, 2: .94, 3: .8 }[want.length] || .8;
+    const ZOOM = 1.1;   // 2026-11-09, user: "just a bit more zoomed in": the sheets 10% larger; the eye line stays put, so the eyes (rig glow) land the same
+    const fw = $('#frame').clientWidth, fh = $('#frame').clientHeight; const z = ({ 1: 1.14, 2: .94, 3: .8 }[want.length] || .8) * ZOOM;
     const sw = Math.round(Math.min(fw * z, fh * 1.08)); const eyeAt = fh * (want.length === 1 ? .40 : .42);
-    for (const w of want) { const a = [...el.children].find((x) => x.dataset.key === w.key); if (!a) continue; const f = faceOf(w.sprite);
-        const swi = Math.min(Math.round(fw * 1.35), Math.round(sw * Math.max(.8, Math.min(1.45, .082 / charFd(w.key)))));   // heads the same size: a full-body sheet (Sean) is enlarged to match a close crop (Momo)
-        a.style.setProperty('--sw', `${swi}px`); a.style.setProperty('--fy', String(f.y)); a.style.setProperty('--top', `${Math.round(eyeAt - f.y * swi)}px`); if (!a.style.getPropertyValue('--head')) a.style.setProperty('--head', String(Math.max(0, f.y - .2))); headOf(w.sprite.src, (h) => a.style.setProperty('--head', String(h))); }
+    for (const w of want) { const a = [...el.children].find((x) => x.dataset.key === w.key); if (!a) continue;
+        if (BACKDROP.has(w.key)) { const swi = Math.round(Math.max(fh * 1.08, fw * 1.15)); a.classList.add('backdrop'); a.style.setProperty('--cut-a', '2'); a.style.setProperty('--cut-b', '3'); a.style.setProperty('--x', '50%'); a.style.setProperty('--sw', `${swi}px`); a.style.setProperty('--fy', '0.12'); a.style.setProperty('--top', `${Math.round(-swi * .04)}px`); a.style.setProperty('--head', '0'); continue; }
+        const f = faceOf(w.sprite);
+        const fit = (w.key.startsWith('npc:') ? 1 : Math.max(.8, Math.min(1.45, .082 / charFd(w.key)))) * (HEAD_FIX[w.key] || 1);   // heads the same size: a full-body sheet (Sean) is enlarged to match a close crop (Momo), then the per-character correction
+        const swi = Math.min(Math.round(fw * 1.35), Math.round(sw * fit));
+        a.style.setProperty('--sw', `${swi}px`); a.style.setProperty('--fy', String(f.y)); a.style.setProperty('--top', `${Math.round(eyeAt - f.y * swi)}px`);
+        // everyone ends at the same body line (2026-11-08): CUT_D eye-widths below the eyes, faded over FADE_D; a shorter crop fades at its own edge
+        if (STAGE_DECK) { a.style.setProperty('--cut-a', '0.93'); a.style.setProperty('--cut-b', '1'); }   // only the sheet's own bottom edge fades; the deck hides the rest
+        else { const fd = f.fd || .08, cb = Math.min(1, f.y + CUT_D * fd), ca = Math.max(f.y + 2 * fd, cb - FADE_D * fd); a.style.setProperty('--cut-a', ca.toFixed(4)); a.style.setProperty('--cut-b', cb.toFixed(4)); } if (!a.style.getPropertyValue('--head')) a.style.setProperty('--head', String(Math.max(0, f.y - .2))); headOf(w.sprite.src, (h) => a.style.setProperty('--head', String(h))); }
     // the camera leans toward the speaker's side
     const sp = want.find((w) => w.speaking); $('#frame').dataset.cam = sp ? (sp.x < 45 ? 'left' : sp.x > 55 ? 'right' : 'center') : 'center';
     $('#sub').style.bottom = '';
-    if (S.rig) S.rig.update(want.map((w) => ({ key: w.key, sprite: w.sprite, speaking: w.speaking, react: [...$('#cast').children].find((a) => a.dataset.key === w.key)?.dataset.react, flash: damageOf(w.key) > (S.rigDmg?.[w.key] || 0) })));
+    if (S.rig) S.rig.update(backdropFirst(want).map((w) => ({ key: w.key, sprite: w.sprite, speaking: w.speaking, react: [...$('#cast').children].find((a) => a.dataset.key === w.key)?.dataset.react, flash: damageOf(w.key) > (S.rigDmg?.[w.key] || 0) })));
     S.rigDmg = Object.fromEntries(want.map((w) => [w.key, damageOf(w.key)]));
     if (S.ov) S.ov.update(want.map((w) => ({ key: w.key, speaking: w.speaking, react: [...$('#cast').children].find((a) => a.dataset.key === w.key)?.dataset.react, expr: exprAt(w.key, S.page), src: w.sprite.src, face: faceOf(w.sprite) })));
 }
@@ -424,14 +506,14 @@ function renderScene() {   // the plate for this page: the reply's <scene> cuts 
     }
     S.scene.label = label || S.scene.label;
     const cuts = (S.meta?.scenes || []).filter((x) => x.bg); const lastCut = cuts[cuts.length - 1];
-    $('#where').textContent = lastCut && lastCut.at > S.page ? (S.scene.label || S.hud?.where || '') : (S.hud?.where || S.scene.label || '');
+    $('#where').textContent = shortWhere(lastCut && lastCut.at > S.page ? (S.scene.label || S.hud?.where || '') : (S.hud?.where || S.scene.label || ''));
     updateTimeGrade((sc?.time || '') + ' ' + (S.hud?.when || ''));
     syncOverlayScene();
 }
 function renderBar() {   // day · time and the place come from the latest HUD; the scene label stands in until one exists
     let h = null; for (let k = S.cur; k >= 0 && !h; k--) { const m = S.messages[k]; if (m && !m.is_user) { const f = hudFields((m.mes.match(/<hud\b[^>]*>([\s\S]*?)<\/hud>/i) || [])[1] || ''); if (f.when || f.where) h = f; } }
     S.hud = h;
-    $('#day').textContent = h?.when || 'The episode';
+    $('#day').textContent = $('#day').dataset.raw = shortWhen(h?.when);   // raw: extras.mjs's day check reads the fresh HUD text from here every time
     updateTimeGrade((h?.when || '') + ' ' + (S.scene.label || ''));
     syncOverlayScene();
     const m = S.messages[S.cur]; $('#take').textContent = m && !m.is_user ? (m.swipes > 1 ? `Take ${m.swipe_id + 1} / ${m.swipes}` : 'Take 1') : '';
@@ -457,10 +539,13 @@ const EFFECT = {
     explosion: { flash: true, heavy: true, ring: '#ff8a1f', pops: 8, color: 'rgba(255,120,30,.45)' }, awakening: { sparks: true, ring: '#ffd23f', color: 'rgba(255,210,63,.35)' },
     menacing: { zoom: true, color: 'rgba(40,0,60,.55)' }, ultimate: {},
 };
+// a landed blow (impact, explosion) opens with ult.hit(): impact frames and a hit-stop, then the rest of the effect plays
+const HIT_FX = { impact: false, explosion: true };
 function playFx(cue) {
+    if (cue.type in HIT_FX && !cue.held) { const d = ult.hit({ heavy: HIT_FX[cue.type], color: cue.type === 'explosion' ? '#ff8a1f' : '#ffffff' }); if (d) { setTimeout(() => playFx({ ...cue, held: true }), d); return; } }
     const e = EFFECT[cue.type] || { color: 'rgba(255,255,255,.25)' }; const fx = $('#fx'); const frame = $('#frame');
     const add = (cls, c) => { const d = document.createElement('div'); d.className = cls; if (c) d.style.setProperty('--c', c); fx.appendChild(d); setTimeout(() => d.remove(), 2000); };
-    const red = /^(kayama|casual)/.test(lookOf('sean') || '') && (cue.type === 'lightning' || cue.type === 'awakening');   // his lightning is red-orange in the new costume
+    const red = (seanR4() || /^(kayama|casual)/.test(lookOf('sean') || '')) && (cue.type === 'lightning' || cue.type === 'awakening');   // his lightning is red-orange in the new costume
     if (e.ring) ult.ring(red ? '#ff5a1f' : e.ring); if (e.pops) ult.pops(red ? '#ff5a1f' : e.ring || '#ffffff', e.pops); if (e.heavy) ult.shake(true);
     if (e.flash) add('flash'); if (e.lines) add('lines'); if (e.sparks) add('sparks'); if (e.color || cue.color) add('vig', cue.color || e.color);
     if (cue.text) { const t = document.createElement('div'); t.className = 'text'; t.textContent = cue.text; if (cue.color) t.style.setProperty('--c', cue.color); fx.appendChild(t); setTimeout(() => t.remove(), 2000); }
@@ -489,47 +574,56 @@ function fxForPage() {
 }
 
 // ---------- voices ----------
-function voiceFor(name) {
-    const c = S.cast; const n = canon(name); const l = n.toLowerCase(); const k = keyOf(name);
-    const find = (o) => o[n] || o[name] || o[Object.keys(o).find((x) => x.toLowerCase() === l || x.toLowerCase() === String(name).toLowerCase()) || ''];
-    let ref = find(c.voices); if (!ref) ref = (k && c.female.includes(k)) || c.female.includes(l) ? c.voices.Narrator : c.male;
-    return { ref: ref.replace(/^ref:/, ''), instruction: find(c.directions) || c.any };
-}
+// (the voice choice lives on the PC in voices.mjs; the phone only fetches finished clips)
 const pageKey = (p) => p.who + '|' + plain(p.text);
 function fetchAudio(page) {
     const key = pageKey(page); if (S.cache.has(key)) return S.cache.get(key);
     const job = (async () => {
         const text = plain(page.text); if (!text) throw new Error('empty');
         // the PC renders and keeps every line (voices.mjs: Sean's lines sung when known, else the cast clone + direction); the phone only fetches
-        const r = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who: page.who, kind: page.kind, text: page.text }), signal: AbortSignal.timeout(180000) });
+        const r = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who: page.who, kind: page.kind, text: voiceText(page) }), signal: AbortSignal.timeout(180000) });   // voiceText: the writer's mood tag rides along, so the PC's key and this one match
         if (!r.ok) throw new Error('voice ' + r.status);
         return URL.createObjectURL(await r.blob());
     })();
     job.then(() => { S.ready.add(key); onReady(); }).catch(() => S.cache.delete(key));
     S.cache.set(key, job); return job;
 }
+// The phone keeps the clips of the reply on screen and the two messages before it; older ones are released. Each reply is about
+// 10 MB of audio, and a long session used to hold every clip it ever played (audit 2026-11-10).
+function dropClip(k) { const job = S.cache.get(k); S.cache.delete(k); S.ready.delete(k); job?.then((u) => URL.revokeObjectURL(u)).catch(() => {}); }
+function pruneVoiceCache() {
+    const keep = new Set(); const add = (i) => { const m = S.messages[i]; if (m) for (const p of voicePages(parse(m.mes, { user: m.is_user, player: S.run?.player }).pages)) keep.add(pageKey(p)); };
+    const last = S.messages.length - 1; for (let k = last; k >= Math.max(0, last - 2); k--) add(k); if (S.cur >= 0) add(S.cur);
+    for (const k of [...S.cache.keys()]) if (!keep.has(k) && S.ready.has(k)) dropClip(k);
+    for (const k of [...S.played]) if (!k.startsWith(`${S.cur}:`) && !k.startsWith(`${last}:`)) S.played.delete(k);   // effect marks of replies long gone
+}
 function prefetchAll(pages) {   // three lanes: Breeze batches requests that arrive together
     if (!S.voice || !S.cast) return;
+    pages = voicePages(pages);   // the reactions riding on a beat are voiced too
     let i = 0; const lane = async () => { while (i < pages.length) { const p = pages[i++]; try { await fetchAudio(p); } catch { /* the line is shown, not spoken */ } } };
-    S.prefetching = Promise.all([lane(), lane(), lane()]);
+    Promise.all([lane(), lane(), lane()]);
 }
 function prefetchStream(pages) {   // while the reply streams: every finished line goes to Breeze at once, two at a time
     if (!S.voice || !S.cast) return;
-    for (const p of pages) { if (p.open) continue; const k = pageKey(p); if (S.streamFetched.has(k) || S.cache.has(k)) continue; if ([...S.streamFetched].filter((x) => !S.ready.has(x)).length >= 2) break; S.streamFetched.add(k); fetchAudio(p).catch(() => {}); }
+    for (const p of voicePages(pages)) { if (p.open) continue; const k = pageKey(p); if (S.streamFetched.has(k) || S.cache.has(k)) continue; if ([...S.streamFetched].filter((x) => !S.ready.has(x)).length >= 2) break; S.streamFetched.add(k); fetchAudio(p).catch(() => {}); }
 }
-function readyCount() { return S.pages.filter((p) => S.ready.has(pageKey(p))).length; }
+function readyCount() { return voicePages(S.pages).filter((p) => S.ready.has(pageKey(p))).length; }
 async function speak(page) {
-    const my = ++S.playKey; stopAudio(); clearTimeout(S.autoTimer);
+    stopAudio(); const my = ++S.playKey; clearTimeout(S.autoTimer);   // stopAudio bumps the key too (a clip still downloading must not start after a stop)
     if (!page) return;
     // your own message: only what Sean says (in quotes) is voiced; the action around it is read, not narrated (VN-FX never read the user's input aloud)
     const silent = (pg) => S.messages[S.cur]?.is_user && pg.kind !== 'say';
-    if (!S.voice || !S.cast || silent(page)) { if (S.auto) S.autoTimer = setTimeout(nextPage, Math.min(9000, 1500 + plain(page.text).length * 45)); return; }
+    if (!S.voice || !S.cast || silent(page)) {
+        const read = Math.min(9000, 1500 + plain(page.text).length * 45);
+        if (page.react?.length) { setTimeout(async () => { if (my !== S.playKey) return; await playReact(page, my); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 900); }, Math.min(read, 1600)); return; }
+        if (S.auto) S.autoTimer = setTimeout(nextPage, read); return;
+    }
     const next = S.pages[S.page + 1]; if (next && !silent(next)) fetchAudio(next).catch(() => {});
     let url; try { url = await fetchAudio(page); } catch { if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 1500 + plain(page.text).length * 45); return; }
     if (my !== S.playKey) return;
     const a = S.mix ? mixAudio() : new Audio(); a.src = url; S.audio = a;
     $('#sub').classList.add('voicing'); S.rig?.talking(true);
-    const done = () => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
+    const done = async () => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); if (page.react?.length && my === S.playKey) await playReact(page, my); if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 400); };
     a.onended = done; a.onerror = done;
     Promise.resolve(a.play()).catch(() => { $('#sub').classList.remove('voicing'); S.rig?.talking(false); });
 }
@@ -558,7 +652,45 @@ function mixAudio() {   // a drop-in for the <audio> calls below: src, play, pau
     };
     return a;
 }
-function stopAudio() { $('#sub')?.classList.remove('voicing'); S.rig?.talking(false); if (S.audio) { S.audio.pause(); S.audio = null; } }
+function stopAudio() { S.playKey++; $('#sub')?.classList.remove('voicing'); S.rig?.talking(false); if (S.audio) { S.audio.pause(); S.audio = null; } hideReact(); }
+// ---------- reaction beats (2026-11-08) ----------
+// A line that lands in a crowded scene gets the room's answer inside the same beat: the writer's <react> block (page.react) shows
+// as rows above the line once the line has been spoken, one voice at a time in the writer's order (they overlapped until 2026-11-09).
+function reactBox() {
+    let box = $('#react'); if (!box) { box = document.createElement('div'); box.id = 'react'; box.setAttribute('aria-live', 'polite'); box.hidden = true; $('#frame').appendChild(box); }
+    return box;
+}
+function hideReact() { const box = $('#react'); if (box) { box.classList.remove('on'); box.hidden = true; box.innerHTML = ''; } for (const a of S.reactAudio || []) { try { a.pause(); } catch { /* gone */ } } S.reactAudio = []; }
+// the rows stack up from the line and stop under the thought strip, so an open note stays readable (2026-11-09: the panels covered it)
+function placeReact() {
+    const box = $('#react'); if (!box || box.hidden) return;
+    const frame = $('#frame'), sub = $('#sub'), mb = $('#mind-bar');
+    box.style.bottom = `${Math.max(0, frame.clientHeight - sub.offsetTop + 8)}px`;
+    box.style.top = `${mb && !mb.hidden ? mb.offsetTop + mb.offsetHeight + 8 : 8}px`;
+    box.classList.toggle('over', (box.querySelector('.rx.lit')?.offsetTop ?? 0) < 0);   // the oldest row is pushed past the top
+}
+async function playReact(page, my) {
+    const items = page.react || []; if (!items.length || my !== S.playKey) return;
+    if (page === S.pages[S.page]) { S.rxDone = rxKey(); $('#react-mark')?.classList.add('seen'); }
+    // one voice at a time in the writer's order (2026-11-09, user: "they all spoke over each other all at once"): a row appears as
+    // its voice starts and the earlier ones stay above it, dimmed
+    const box = reactBox();
+    box.innerHTML = items.map((it) => `<div class="rx" style="--rc:${charColor(it.who)}">${avatarHtml(it.who, S.page, 'rx-ava') || `<span class="rx-ava rx-ava-txt">${esc(canon(it.who)[0] || '?')}</span>`}<div class="rx-txt"><b>${esc(canon(it.who))}</b><span>${inline(it.text)}</span></div></div>`).join('');
+    box.hidden = false; placeReact();
+    const rows = [...box.querySelectorAll('.rx')];
+    const turn = (i) => { rows.forEach((r, j) => r.classList.toggle('now', j === i)); rows[i].classList.add('lit'); placeReact(); };
+    const voiced = S.voice && S.cast;
+    const urls = items.map((it) => (voiced ? fetchAudio(it).catch(() => null) : null));   // fetched together, played in turn
+    S.reactAudio = [];
+    for (let i = 0; i < items.length; i++) {
+        const u = await urls[i]; if (my !== S.playKey) return; turn(i);
+        await new Promise((res) => {
+            const read = () => setTimeout(res, 700 + plain(items[i].text).length * 45);
+            if (!u) return read();
+            const a = S.mix ? mixAudio() : new Audio(); a.src = u; a.onended = () => setTimeout(res, 150); a.onerror = read; S.reactAudio.push(a); Promise.resolve(a.play()).catch(read);
+        });
+    }
+}
 
 // ---------- modes & rendering ----------
 function setMode(mode) {
@@ -577,29 +709,63 @@ function show(i, page = 0, { push = true } = {}) {
     const changed = i !== S.cur || shownKey !== S.shownKey; S.shownKey = shownKey;
     if (changed || S.stageHistKey !== `${i}:${m.swipe_id ?? 0}`) { S.stageHist = {}; S.stageHistKey = `${i}:${m.swipe_id ?? 0}`; }
     if (changed) { S.mindWho = null; S.seedStage = seedStage(i); S.lastStage = null; S.ult = null; }
-    S.cur = i; const { pages, meta } = parse(m.mes, { user: m.is_user }); S.pages = pages; S.meta = meta;
+    S.cur = i; const { pages, meta } = parse(m.mes, { user: m.is_user, player: S.run?.player }); S.pages = pages; S.meta = meta;
     S.page = Math.max(0, Math.min(page, Math.max(0, pages.length - 1)));
     try {   // the outfit tracker with VN-FX's own pins; what changed since the previous reply becomes a badge on its first page
-        S.outfit = outfitState({ chat: S.messages, upto: i, place: S.scene.label, settings: S.vnfx })?.state || null;
+        { const os = outfitState({ chat: S.messages, upto: i, place: S.scene.label, settings: S.vnfx }); S.outfit = os?.state || null; S.outfitWhy = os?.why || null; }
         if (changed) { const prev = i > 0 ? outfitState({ chat: S.messages, upto: i - 1, place: S.scene.label, settings: S.vnfx })?.state || {} : {}; S.outfitChanges = Object.entries(S.outfit || {}).filter(([k, v]) => prev[k] && prev[k] !== v && ROSTER[k]).map(([k, v]) => ({ key: k, name: ROSTER[k][0], outfit: v })); }
     } catch { S.outfit = null; }
     if (changed) { renderBar(); renderHud(); renderScript(); renderScrubTicks(); }
     renderScene(); renderPage();
     if (push) history.pushState({ cur: i, page: S.page }, '');
 }
+// The ribbon (2026-12-07, user: "make the beat tracker easier to navigate and understand", "specific icons for beats with reactions"):
+// a speaker tick only where a new voice takes over (a run of lines by one speaker is one tick), fx / thread marks as before, and a
+// vermilion reaction glyph above the ribbon on every beat that carries the room's reactions.
 function renderScrubTicks() {
     const scrub = $('#scrub'); if (!scrub) return;
     scrub.querySelectorAll('.scrub-tick').forEach((t) => t.remove());
     const n = S.pages.length; if (n <= 1) return;
+    let lastWho = null;
     S.pages.forEach((p, idx) => {
         const hasFx = (S.meta?.fx || []).some((f) => f.at === idx) || (S.meta?.moments || []).some((m) => m.at === idx);
-        if (p.kind !== 'say' && !hasFx && p.kind !== 'callout') return;
-        const tick = document.createElement('span');
-        tick.className = `scrub-tick${hasFx ? ' fx' : ''}`;
-        tick.style.left = `${((idx + 0.5) / n) * 100}%`;
-        if (p.kind === 'say') tick.style.setProperty('--tc', charColor(p.who));
-        scrub.appendChild(tick);
+        const hasSeed = (S.meta?.seeds || []).some((s) => s.at === idx);
+        const turn = p.kind === 'say' && canon(p.who) !== lastWho; if (p.kind === 'say') lastWho = canon(p.who);
+        const at = `${((idx + 0.5) / n) * 100}%`;
+        if (turn || hasFx || hasSeed || p.kind === 'callout') {
+            const tick = document.createElement('span');
+            tick.className = `scrub-tick${turn ? ' turn' : ''}${hasFx ? ' fx' : ''}${hasSeed ? ' seed' : ''}`;
+            tick.style.left = at;
+            if (p.kind === 'say') tick.style.setProperty('--tc', charColor(p.who));
+            scrub.appendChild(tick);
+        }
+        if (p.react?.length) { const r = document.createElement('span'); r.className = 'scrub-tick react'; r.style.left = at; scrub.appendChild(r); }
     });
+}
+// the REACTS mark on the obi row: the beat on screen carries reactions; a tap plays them now (they used to wait for the line's voice)
+function renderReactMark() {
+    const p = S.pages[S.page]; const n = p?.react?.length || 0;
+    let mark = $('#react-mark');
+    if (!mark) {
+        mark = document.createElement('button'); mark.id = 'react-mark'; mark.type = 'button';
+        mark.onclick = () => { const pg = S.pages[S.page]; if (!pg?.react?.length || S.mode !== 'play') return; stopAudio(); const my = S.playKey; playReact(pg, my); };
+        ($('#seed-mark') || $('#pageno'))?.after(mark);
+    }
+    if (!n || S.mode !== 'play') { mark.hidden = true; return; }
+    mark.hidden = false; mark.classList.toggle('seen', S.rxDone === rxKey());
+    mark.setAttribute('aria-label', `${n} reaction${n > 1 ? 's' : ''} on this beat. Play them.`);
+    mark.innerHTML = `<svg aria-hidden="true"><use href="#i-react"/></svg><span>Reacts</span><b>${n}</b>`;
+}
+const rxKey = () => `${S.shownKey}|${S.page}`;
+// ---------- undercurrents (2026-11-08): the beat that carries the writer's seed gets a small printed mark on the obi ----------
+function renderSeedMark() {
+    const seed = (S.meta?.seeds || []).find((s) => s.at === S.page);
+    let mark = $('#seed-mark');
+    if (!mark) { mark = document.createElement('button'); mark.id = 'seed-mark'; mark.type = 'button'; mark.onclick = () => openCurrents(mark.dataset.current || ''); ($('#mind-mark') || $('#pageno'))?.after(mark); }   // a tap opens the Undercurrents sheet on this current (2026-11-09; before, it only unfolded the name)
+    if (!seed || S.mode !== 'play') { mark.hidden = true; mark.classList.remove('open'); return; }
+    mark.hidden = false; mark.classList.remove('open'); mark.dataset.current = seed.current || '';
+    mark.setAttribute('aria-label', `A thread opens: ${seed.current || 'unnamed'}. Open the undercurrents.`);
+    mark.innerHTML = `<span>Thread</span>${seed.current ? `<em>${esc(seed.current)}</em>` : ''}`;
 }
 function renderMindBanner() {
     let bar = $('#mind-bar');
@@ -608,39 +774,69 @@ function renderMindBanner() {
         bar.id = 'mind-bar';
         bar.setAttribute('aria-label', 'Inner thought peek');
         $('#frame').insertBefore(bar, $('#sub'));
+        // a horizontal swipe on the open thought steps to the next character's (the frame's take-swipe ignores the strip)
+        bar.addEventListener('touchstart', (e) => { const t = e.touches[0]; bar._t0 = { x: t.clientX, y: t.clientY }; }, { passive: true });
+        bar.addEventListener('touchend', (e) => {
+            const t0 = bar._t0; bar._t0 = null; if (!t0 || !S.mindOpen || !e.target.closest?.('[data-mind-swipe]')) return;
+            const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+            if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) stepMind(dx < 0 ? 1 : -1);
+        }, { passive: true });
     }
     const minds = extractMinds(S.meta);
-    if (!minds.length || S.mode !== 'play') { bar.hidden = true; return; }
+    if (!minds.length || S.mode !== 'play') { bar.hidden = true; const mk = $('#mind-mark'); if (mk) mk.hidden = true; placeReact(); return; }
     const p = S.pages[S.page];
     const speaker = p?.kind === 'say' ? canon(p.who) : null;
     const speakerMind = speaker && minds.find((m) => m.who === speaker);
     const castNames = stageCast().map((c) => c.name);
     const stageMind = minds.find((m) => castNames.includes(m.who));
-    const active = speakerMind || minds.find((m) => m.who === S.mindWho) || stageMind || minds[0];
-    const dockUp = !!$('#dock');   // the dock row sits above the banner; its idle capsule stays at the top-left, so the banner keeps the offset while idle too (it overlapped the capsule)
-    const topOffset = `${(dockUp ? 44 : 0) + ((!$('#nowplaying').hidden || !$('#status').hidden) ? 38 : 10)}px`;
+    // a tapped name holds while the note is open (2026-11-08: the speaker's thought used to win, so the tabs did nothing)
+    const picked = S.mindOpen && S.mindWho ? minds.find((m) => m.who === S.mindWho) : null;
+    const active = picked || speakerMind || stageMind || minds[0];
+    // the thought strip is pinned to the top of the stage (2026-11-08); the tool rail covers it while it is open
+    const topOffset = `${(!$('#nowplaying').hidden || !$('#status').hidden) ? 38 : 0}px`;
     bar.style.top = topOffset;
     bar.style.setProperty('--mind-color', active.color);
     bar.classList.toggle('collapsed', !S.mindOpen);
+    bar.classList.toggle('stowed', S.mindStowed && !S.mindOpen);   // tucked into a corner tab (2026-11-08)
+    // the thought lives on the obi as a printed mark (Night Bunko, 2026-11-06): always visible, off the stage's tap zones
+    let mark = $('#mind-mark'); if (!mark) { mark = document.createElement('button'); mark.id = 'mind-mark'; mark.type = 'button'; mark.setAttribute('aria-label', 'Inner thought'); mark.onclick = () => { S.mindOpen = !S.mindOpen; renderMindBanner(); }; $('#pageno').after(mark); }
+    mark.hidden = true; mark.textContent = 'Thought';   // retired 2026-11-08: the strip at the top is always visible mark.classList.toggle('on', S.mindOpen); mark.style.setProperty('--mind-color', active.color);
     bar.hidden = false;
     const ava = avatarHtml(active.who, S.page, 'mind-ava');
     const quoteText = active.peek || active.thought;
-    bar.innerHTML = `
+    S.mindActive = active.who; const more = minds.length - 1; const dir = S.mindDir; S.mindDir = null;
+    const chev = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const quote = inline(quoteText.replace(/^["“]|["”]$/g, ''));
+    bar.innerHTML = S.mindOpen ? `
       <div class="mind-head">
-        <span class="mind-tag">✦ Telepathy</span>
-        <div class="mind-pills">
-          ${minds.map((m) => `<button type="button" class="mind-pill${m.who === active.who ? ' on' : ''}" data-mind="${esc(m.who)}" style="--pill-c:${m.color}">${esc(m.who)}</button>`).join('')}
+        <span class="mind-tag">Telepathy</span>
+        <div class="mind-pills" role="tablist">
+          ${minds.map((m) => `<button type="button" role="tab" aria-selected="${m.who === active.who}" class="mind-pill${m.who === active.who ? ' on' : ''}" data-mind="${escAttr(m.who)}" style="--pill-c:${m.color}">${esc(m.who)}</button>`).join('')}
         </div>
-        <button type="button" class="mind-toggle" data-mind-toggle aria-label="${S.mindOpen ? 'Collapse thought' : 'Expand thought'}">${S.mindOpen ? '▴' : '▾'}</button>
+        <button type="button" class="mind-toggle mind-close" data-mind-toggle aria-label="Close the thoughts">${chev}</button>
       </div>
-      ${S.mindOpen ? `<div class="mind-body">
+      <div class="mind-body" data-mind-swipe>
         ${ava}
-        <div class="mind-col">
-          <p class="mind-quote">💭 “${inline(quoteText.replace(/^["“]|["”]$/g, ''))}”</p>
+        <div class="mind-col${dir ? ` from-${dir}` : ''}">
+          <p class="mind-quote">“${quote}”</p>
           ${active.intent ? `<p class="mind-intent"><span>→</span> ${inline(active.intent)}</p>` : ''}
         </div>
-      </div>` : ''}
-    `;
+      </div>` : `
+      <div class="mind-head">
+        <span class="mind-tag">Telepathy</span>
+        <span class="mind-line"><b>${esc(active.who)}</b>${quote}</span>
+        ${more && !S.mindStowed ? `<span class="mind-more" aria-label="${more} more ${more > 1 ? 'thoughts' : 'thought'}">+${more}</span>` : ''}
+        <button type="button" class="mind-toggle" data-mind-toggle aria-label="${S.mindStowed ? 'Show the thought strip' : 'Open the thoughts'}"></button>
+        <button type="button" class="mind-stow" data-mind-stow aria-label="Hide the thought strip" title="Hide">${chev}</button>
+      </div>`;
+    if (S.mindOpen) bar.querySelector('.mind-pill.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    placeReact();   // the reaction rows stop under the strip, open or closed
+}
+// step to the next / previous character's thought (a swipe on the open note)
+function stepMind(d) {
+    const minds = extractMinds(S.meta); if (minds.length < 2) return;
+    const i = Math.max(0, minds.findIndex((m) => m.who === S.mindActive));
+    S.mindWho = minds[(i + d + minds.length) % minds.length].who; S.mindDir = d > 0 ? 'r' : 'l'; S.mindOpen = true; renderMindBanner();
 }
 function ensureSubChrome() {
     const sub = $('#sub');
@@ -655,7 +851,7 @@ function ensureSubChrome() {
     }
 }
 function renderPage() {
-    ensureSubChrome();
+    ensureSubChrome(); hideReact();
     const p = S.pages[S.page], m = S.messages[S.cur];
     const sub = $('#sub');
     sub.classList.remove('tw-done');
@@ -677,14 +873,14 @@ function renderPage() {
         `;
     } else cutinEl.hidden = true;
     const extraBadges = beat.badges.slice(1);
-    $('#sub-meta').innerHTML = extraBadges.map((b) => `<span class="s-badge ${b.cls || ''}">${b.icon} ${esc(b.text)}</span>`).join('');
+    $('#sub-meta').innerHTML = extraBadges.map((b) => `<span class="s-badge ${b.cls || ''}">${esc(b.text)}</span>`).join('');
     setTimeout(() => {
         if (!p) {
             $('#sub-who').textContent = m?.is_user ? S.user : '';
             $('#sub-line').className = '';
-            const tw = twWrap(inline(m?.mes || ''));
+            const tw = twWrap(inline(m?.mes || ''), { bionic: READ.bionic });
             $('#sub-line').innerHTML = tw.html;
-            S.twEnd = Date.now() + tw.ms;
+            S.twEnd = Date.now() + (READ.reveal ? tw.ms : 0);
         } else if (p.kind === 'callout') {
             $('#sub-who').textContent = '';
             $('#sub-line').className = 'callout';
@@ -694,15 +890,15 @@ function renderPage() {
         } else {
             $('#sub-who').textContent = p.kind === 'say' ? (p.who === 'Sean' && m?.is_user ? S.user : p.who) : '';
             $('#sub-line').className = p.kind;
-            const tw = twWrap(inline(p.text));
+            const tw = twWrap(inline(p.text), { bionic: READ.bionic });
             $('#sub-line').innerHTML = tw.html;
-            S.twEnd = Date.now() + tw.ms;
+            S.twEnd = Date.now() + (READ.reveal ? tw.ms : 0);
         }
         sub.classList.remove('swap');
     }, 65);
-    $('#pageno').textContent = S.pages.length ? `${S.page + 1} / ${S.pages.length}` : '';
+    $('#pageno').textContent = S.pages.length ? `Beat ${S.page + 1} / ${S.pages.length}` : '';
     $('#scrub-fill').style.width = S.pages.length > 1 ? `${(100 * (S.page + 1)) / S.pages.length}%` : (S.pages.length ? '100%' : '0');
-    renderCast(); renderChoices(); renderMindBanner();
+    renderCast(); renderChoices(); renderMindBanner(); renderSeedMark(); renderReactMark();
     document.querySelectorAll('#script-text p.cur').forEach((el) => el.classList.remove('cur'));
     const cur = document.querySelector(`#script-text p[data-page="${S.page}"]`); if (cur) cur.classList.add('cur');
     if (S.mode === 'play') { fxForPage(); stageBeats(); speak(p); }
@@ -731,13 +927,15 @@ function stageBeats() {
     const moods = (S.meta?.moods || []).filter((x) => x.at === idx); const moment = (S.meta?.moments || []).find((x) => x.at === idx); const fx = (S.meta?.fx || []).find((f) => f.at === idx); const fight = (S.meta?.fights || []).find((f) => f.at === idx);
     const u = ult.findUlt({ fight, fightWho: fight ? keyOf(fight.who) : null, speaker, line, fx, onStage }); let ultFired = false;
     if (u && once('ult')) {
-        ultFired = true; const gold = u.m.who === 'sean' && !/^(kayama|casual)/.test(lookOf('sean') || ''); const color = gold ? '#ffd23f' : u.m.color;
+        ultFired = true; const gold = u.m.who === 'sean' && !seanR4() && !/^(kayama|casual)/.test(lookOf('sean') || ''); const color = gold ? '#ffd23f' : u.m.color;
         const plate = ult.plateFor(u.m, { sceneFile: S.scene.file || '', gold });
         ult.play({ title: String(u.name || u.m.title).toUpperCase(), color, onSwap: () => { S.ult = { cur: S.cur, at: idx, plate }; renderScene(); } });
         sfx.play('powerup'); setTimeout(() => { sfx.play('boom'); sfx.play('crack'); }, 420);
         if (onStage.includes(u.who)) S.ov.surge?.(u.who, 1.6);
     } else if (fight && once('hit')) {
-        const c = (ROSTER[keyOf(fight.who)] || [])[1] || '#ffffff'; ult.pops(c, 5); ult.ring(c, 1); ult.shake(false);   // fxForPage plays the fight sound
+        const c = (ROSTER[keyOf(fight.who)] || [])[1] || '#ffffff'; const heavy = /^(win|ko|finish|defeat|knockout)/.test(fight.outcome || '');
+        const go = () => { ult.pops(c, heavy ? 8 : 5); ult.ring(c, heavy ? 2 : 1); ult.shake(heavy); };   // fxForPage plays the fight sound
+        const d = ult.hit({ heavy, color: c }); if (d) setTimeout(go, d); else go();
     }
     let cut = null;
     if (moment && ROMANCE_MOMENTS.has(moment.type)) { const who = keyOf(moment.who); const partner = onStage.find((k) => k !== who); if (who && partner && !NO_ROMANCE(who, partner)) cut = { mode: 'romance', who, partner, quote: line }; }
@@ -767,11 +965,12 @@ function stageBeats() {
         const n = S.portN?.cur === S.cur && S.portN?.take === (m?.swipe_id ?? 0) ? S.portN : { cur: S.cur, take: m?.swipe_id ?? 0, n: 0, at: -9 };
         if (n.n >= 5 || (idx - n.at < 2 && pt.lvl < 3) || !once('port:' + k)) continue;
         S.portN = { ...n, n: n.n + 1, at: idx }; const box = [...$('#cast').children].find((a) => a.dataset.key === k); const side = box ? (parseFloat(box.style.getPropertyValue('--x')) < 50 ? 1 : -1) : (k === 'sean' ? -1 : 1);
-        const isLocal = LOCAL_PORT_KEYS.has(k); const sl = k === 'sean' ? /^(kayama|casual)/.exec(lookOf('sean') || '')?.[1] : null; const pk = sl ? `sean_${sl}` : k === 'momo' && /^ember/.test(lookOf('momo') || '') ? 'momo_ember' : k;   // momo_ember: her partner costume's cards
-        const src = isLocal ? `/pixel/portrait/${pk}/${pt.type}.png` : `/st/pixel/portrait/${k}/${pt.type}.png`;
-        const stripSrc = isLocal ? `/pixel/portrait/${pk}/${pt.type}_strip.png` : null;
+        const isLocal = LOCAL_PORT_KEYS.has(k); const sl = k === 'sean' ? (seanR4() ? 'kayama' : /^(kayama|casual)/.exec(lookOf('sean') || '')?.[1]) : null; const pk = sl ? `sean_${sl}` : k === 'momo' && /^ember/.test(lookOf('momo') || '') ? 'momo_ember' : k;   // momo_ember: her partner costume's cards
+        const pd = S.assets?.portraits?.[k]; const pdir = pd?.dir || k;   // dir: a run's own cards (Run 4's lilly_r4, mika_r4)
+        const src = isLocal ? `/pixel/portrait/${pk}/${pt.type}.png` : `/st/pixel/portrait/${pdir}/${pt.type}.png`;
+        const stripSrc = isLocal ? `/pixel/portrait/${pk}/${pt.type}_strip.png` : pd?.dir && pd.strips?.includes(pt.type) ? `/st/pixel/portrait/${pdir}/${pt.type}_strip.png` : null;
         const eyes = (isLocal && LOCAL_PORT_EYES[pk]?.[pt.type]) || S.assets?.portraits?.[k]?.eyes?.[pt.type] || null;
-        S.ov.portrait({ key: k, type: pt.type, lvl: pt.lvl, side, ms: Math.min(2800, Math.max(1600, 900 + plain(p.text).length * 40)), src, stripSrc, color: ROSTER[k][1], name: ROSTER[k][0], eyes, glow: GLOW[k] ? (sl ? '255,98,40' : k === 'sean' || k === 'juri' ? '255,188,40' : GLOW[k][0]) : null });   // warmer than the stage glow: it sits over an amber iris
+        S.ov.portrait({ key: k, type: pt.type, lvl: pt.lvl, side, ms: Math.min(2800, Math.max(1600, 900 + plain(p.text).length * 40)), src, stripSrc, color: ROSTER[k][1], name: ROSTER[k][0], eyes, glow: GLOW[k] && !(k === 'juri' && INDEX()?.juri?.dir === 'juri_r4') ? (sl ? '255,98,40' : k === 'sean' || k === 'juri' ? '255,188,40' : GLOW[k][0]) : null });   // warmer than the stage glow: it sits over an amber iris
         if (pt.lvl >= 3) S.ov.surge(k, 1); break;
     }
 }
@@ -779,18 +978,22 @@ function renderChoices() {   // the writer's choices show on the last line of th
     const list = S.meta?.choices || []; const last = S.page === S.pages.length - 1;
     for (const [id, on] of [['#choices', last], ['#script-choices', true]]) {
         const el = $(id); el.hidden = !(on && list.length);
-        el.innerHTML = list.map((c) => `<button type="button" data-choice="${esc(c)}">${esc(c)}</button>`).join('');
+        el.innerHTML = list.map((c) => `<button type="button" data-choice="${escAttr(c)}">${esc(c)}</button>`).join('');
     }
 }
-function nextPage() { if (S.page < S.pages.length - 1) show(S.cur, S.page + 1); else if (S.cur < S.messages.length - 1) show(S.cur + 1, 0); else if (S.auto) { S.auto = false; renderAuto(); } }
+function nextPage() {
+    const cur = S.pages[S.page];
+    if (S.mode === 'play' && cur?.react?.length && S.rxDone !== rxKey()) { stopAudio(); clearTimeout(S.autoTimer); const my = S.playKey; playReact(cur, my).then(() => { if (S.auto && my === S.playKey) S.autoTimer = setTimeout(nextPage, 900); }); return; }
+    if (S.page < S.pages.length - 1) show(S.cur, S.page + 1); else if (S.cur < S.messages.length - 1) show(S.cur + 1, 0); else if (S.auto) { S.auto = false; renderAuto(); } }
 function prevPage() { if (S.page > 0) show(S.cur, S.page - 1); else if (S.cur > 0) show(S.cur - 1, 9999); }
 function sceneBannerHtml(slug, time, idxLabel = 'SCENE') {
     if (!slug) return '';
     const bgFile = resolveBg(slug);
     const bgStyle = bgFile ? ` style="background-image:url('/st/backgrounds/${encodeURIComponent(bgFile)}')"` : '';
-    return `<div class="sc-scene"${bgStyle}><span class="sc-scene-ov"><i class="sc-scene-kicker">🎬 ${esc(idxLabel)}${time ? ' · ' + esc(time.toUpperCase()) : ''}</i><b>${esc(titleCase(slug))}</b></span></div>`;
+    return `<div class="sc-scene"${bgStyle}><span class="sc-scene-ov"><b>${esc(titleCase(slug))}${time ? ' · ' + esc(time) : ''}</b></span></div>`;
 }
 function renderScript(partial = null) {   // the whole reply as an illustrated graphic-novel scroll; in play mode the voiced line is lit
+    const bi = (h) => (READ.bionic ? bionic(h) : h);   // bold word starts when the Reading option is on
     const m = S.messages[S.cur]; const src = partial ?? m?.mes ?? '';
     const { pages, meta } = partial !== null ? parse(src, { partial: true }) : { pages: S.pages, meta: S.meta };
     let html = '';
@@ -815,17 +1018,18 @@ function renderScript(partial = null) {   // the whole reply as an illustrated g
             const whoName = p.who === 'Sean' && m?.is_user ? S.user : p.who;
             const cColor = charColor(p.who);
             const ava = avatarHtml(p.who, i, 'sc-ava', 1, pages, meta);
-            const pills = beat.badges.slice(0, 2).map((b) => `<i class="sc-pill ${b.cls || ''}">${b.icon} ${esc(b.text)}</i>`).join('');
+            const pills = beat.badges.slice(0, 2).map((b) => `<i class="sc-pill ${b.cls || ''}">${esc(b.text)}</i>`).join('');
             html += `<p class="say" data-page="${i}" data-delivery="${beat.delivery}" style="--char-color:${cColor}">
               ${ava || `<span class="sc-ava sc-ava-txt">${esc(whoName[0] || '?')}</span>`}
               <span class="sc-body">
                 <span class="sc-head"><b>${esc(whoName)}</b>${pills}<em class="sc-play">▶ #${i + 1}</em></span>
-                <span class="sc-line">${inline(p.text)}${p.open ? '<span class="cursor"></span>' : ''}</span>
+                <span class="sc-line">${bi(inline(p.text))}${p.open ? '<span class="cursor"></span>' : ''}</span>
+                ${p.react?.length ? `<span class="sc-react">${p.react.map((r) => `<span style="--rc:${charColor(r.who)}"><b>${esc(canon(r.who))}</b> ${bi(inline(r.text))}</span>`).join('')}</span>` : ''}
               </span>
             </p>`;
         } else {
-            const pills = beat.badges.filter((b) => b.cls === 'b-moment' || b.cls === 'b-gold').slice(0, 1).map((b) => `<i class="sc-narr-pill">${b.icon} ${esc(b.text)}</i>`).join('');
-            html += `<p class="narr-p" data-page="${i}" data-delivery="${beat.delivery}">${pills}${inline(p.text)}</p>`;
+            const pills = beat.badges.filter((b) => b.cls === 'b-moment' || b.cls === 'b-gold').slice(0, 1).map((b) => `<i class="sc-narr-pill">${esc(b.text)}</i>`).join('');
+            html += `<p class="narr-p" data-page="${i}" data-delivery="${beat.delivery}">${pills}${bi(inline(p.text))}</p>`;
         }
     });
     if (partial !== null && !pages.some((p) => p.open)) html += '<p><span class="cursor"></span></p>';
@@ -847,31 +1051,37 @@ function renderScript(partial = null) {   // the whole reply as an illustrated g
 }
 function renderHud() {
     const f = S.meta?.hudFields || {}; const dl = $('#hud-list'); dl.innerHTML = '';
-    for (const [k, v] of Object.entries(f)) {
+    // the writer's order, except the currents, which come straight after the arc (user 2026-11-09: "higher on the hud"); the minds are long
+    const FIRST = ['when', 'where', 'arc']; const keys = Object.keys(f); const cur = keys.find((k) => /^currents?$/.test(k));
+    const ordered = [...FIRST.filter((k) => k in f), ...(cur ? [cur] : []), ...keys.filter((k) => !FIRST.includes(k) && k !== cur)];
+    for (const k of ordered) { const v = f[k];
         const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd');
-        if (/threads?/.test(k) && v.includes('|')) { dd.className = 'list'; v.split('|').forEach((t) => { const s = document.createElement('span'); s.textContent = t.trim(); dd.appendChild(s); }); } else dd.textContent = v;
+        if (/^currents?$/.test(k) && /\(/.test(v)) {   // the undercurrents the HUD tracks: each a tap away from what the story has done with it (2026-11-09)
+            dd.className = 'currents';   // not .list: that is the threads' column of bars
+            v.split('|').forEach((t) => { const x = t.trim().match(/^(.*?)\s*\(([^)]*)\)\s*$/); const name = (x ? x[1] : t).trim(); if (!name) return; const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<span>${esc(name)}</span>${x ? `<em>${esc(x[2].trim())}</em>` : ''}`; b.onclick = () => openCurrents(name); dd.appendChild(b); });
+        } else if (/threads?/.test(k) && v.includes('|')) { dd.className = 'list'; v.split('|').forEach((t) => { const s = document.createElement('span'); s.textContent = t.trim(); dd.appendChild(s); }); } else dd.textContent = v;
         dl.append(dt, dd);
     }
     if (!dl.children.length) dl.innerHTML = '<dt>hud</dt><dd>No HUD in this reply.</dd>';
     $('#peek-text').textContent = (S.meta?.peek || '').trim() || '—';
     const items = recallItems(); $('#recall-text').innerHTML = items.length ? items.map((t) => `<p class="quiet">${esc(t)}</p>`).join('') : '<p class="quiet">Nothing recalled for this turn.</p>';
-    // VN-FX's bookkeeping, read from the engine: injuries, inner-thought notes, minds, milestones, offscreen moves
-    const st = S.story || {}; let extra = '';
-    const section = (title, arr, fmt) => { const list = (Array.isArray(arr) ? arr : (arr && typeof arr === 'object' ? Object.values(arr).flat() : [])).filter((x) => x && (typeof x === 'object' || (typeof x === 'string' && x.length > 3))); if (!list.length) return; extra += `<h3>${title}</h3>` + list.slice(-12).map((x) => `<div class="item">${fmt(x)}</div>`).join(''); };
-    // injuries: the current state is drawn by extras.mjs (with heal controls), not the sentry's history
-    // milestones, inner thoughts and offscreen moves have their own sheets on the dock (dock.mjs)
-    $('#story-extra').innerHTML = extra;
+    // VN-FX's bookkeeping has moved: injuries are drawn by extras.mjs (with heal controls); milestones, inner thoughts and
+    // offscreen moves have their own sheets on the dock (dock.mjs). This slot stays empty.
+    $('#story-extra').innerHTML = '';
 }
 function renderLog() {
     const eps = S.story?.episodes || [];
     $('#episodes').innerHTML = eps.length ? '<h3>Episodes</h3>' + eps.map((e) => `<button type="button" data-i="${e.mesId}"><b>${esc(e.n != null ? 'Ep ' + e.n : e.act || '')}</b><span>${esc(e.title || e.beat || e.act || '')}</span></button>`).join('') : '';
-    $('#log-list').innerHTML = S.messages.map((m) => `<div class="mes${m.is_user ? ' user' : ''}${m.i === S.cur ? ' cur' : ''}" data-i="${m.i}"><b>${esc(m.is_user ? S.user : m.name || '')}</b>${inline(m.mes.replace(/<hud[\s\S]*?<\/hud>|<peek[\s\S]*?<\/peek>|<(?!\/?(?:span|thought|em)\b)[^>]+>/gi, ' ')).slice(0, 700)}<button type="button" class="edit" data-edit="${m.i}" aria-label="Edit"><svg><use href="#i-edit"/></svg></button></div>`).join('');
+    // the excerpt is cut from the TEXT, then any tag the cut left open is closed by the parser (cutting the HTML used to leave
+    // an <em> open, and the italics ran on through every later entry; audit 2026-11-10)
+    const excerpt = (mes) => { const tpl = document.createElement('template'); tpl.innerHTML = inline(mes.replace(/<hud[\s\S]*?<\/hud>|<peek[\s\S]*?<\/peek>|<(?!\/?(?:span|thought|em)\b)[^>]+>/gi, ' ').slice(0, 700).replace(/<[^>]*$/, '')); return tpl.innerHTML; };
+    $('#log-list').innerHTML = S.messages.map((m) => `<div class="mes${m.is_user ? ' user' : ''}${m.i === S.cur ? ' cur' : ''}" data-i="${m.i}"><b>${esc(m.is_user ? S.user : m.name || '')}</b>${excerpt(m.mes)}<button type="button" class="edit" data-edit="${m.i}" aria-label="Edit"><svg><use href="#i-edit"/></svg></button></div>`).join('');
     const cur = document.querySelector('#log-list .mes.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
 function renderAuto() { $('#btn-auto').setAttribute('aria-pressed', String(S.auto)); $('#btn-auto svg use').setAttribute('href', S.auto ? '#i-pause' : '#i-play'); $('#opt-auto').setAttribute('aria-pressed', String(S.auto)); }
-function renderProfiles() { $('#profiles').innerHTML = S.profiles.map((p) => `<button type="button" class="${p === S.profile ? 'on' : ''}" data-profile="${esc(p)}">${esc(p)}</button>`).join(''); }
+function renderProfiles() { $('#profiles').innerHTML = S.profiles.map((p) => `<button type="button" class="${p === S.profile ? 'on' : ''}" data-profile="${escAttr(p)}">${esc(p)}</button>`).join(''); }
 function renderCastControls() {
-    $('#cast-list').innerHTML = (S.castInfo || []).map((c) => `<div class="member"><span class="${c.muted ? 'muted' : ''}">${esc(c.name)}</span><button type="button" data-mute="${esc(c.name)}" data-on="${c.muted ? 0 : 1}">${c.muted ? 'Unmute' : 'Mute'}</button><button type="button" data-trigger="${esc(c.name)}">Speak</button></div>`).join('');
+    $('#cast-list').innerHTML = (S.castInfo || []).map((c) => `<div class="member"><span class="${c.muted ? 'muted' : ''}">${esc(c.name)}</span><button type="button" data-mute="${escAttr(c.name)}" data-on="${c.muted ? 0 : 1}">${c.muted ? 'Unmute' : 'Mute'}</button><button type="button" data-trigger="${escAttr(c.name)}">Speak</button></div>`).join('');
 }
 // Voices of the last reply: the speakers of the latest reply as toggles (or Everyone); the PC re-voices the picked ones
 const REDO = { picked: new Set() };
@@ -882,7 +1092,7 @@ function renderRedo() {
     const counts = new Map(); for (const p of parseText(S.messages[i].mes).pages) { if (!plain(p.text)) continue; counts.set(p.who, (counts.get(p.who) || 0) + 1); }
     for (const n of [...REDO.picked]) if (n !== '*' && !counts.has(n)) REDO.picked.delete(n);
     const names = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a)); const total = [...counts.values()].reduce((a, b) => a + b, 0);
-    const chip = (key, label, n) => `<button type="button" class="${REDO.picked.has(key) ? 'on' : ''}" data-redo="${esc(key)}" aria-pressed="${REDO.picked.has(key)}">${esc(label)} <small>${n} line${n === 1 ? '' : 's'}</small></button>`;
+    const chip = (key, label, n) => `<button type="button" class="${REDO.picked.has(key) ? 'on' : ''}" data-redo="${escAttr(key)}" aria-pressed="${REDO.picked.has(key)}">${esc(label)} <small>${n} line${n === 1 ? '' : 's'}</small></button>`;
     list.innerHTML = [chip('*', 'Everyone', total), ...names.map((n) => chip(n, n, counts.get(n)))].join('');
     const n = REDO.picked.has('*') ? total : names.filter((x) => REDO.picked.has(x)).reduce((a, x) => a + counts.get(x), 0);
     btn.disabled = !n; btn.textContent = n ? `Redo ${n} line${n === 1 ? '' : 's'}` : 'Redo voices';
@@ -899,7 +1109,7 @@ $('#opt-redo').onclick = async () => {
     let r; try { r = await (await post('/api/voices/redo', { who })).json(); } catch (e) { r = { error: e.message }; }
     if (!r.error) {   // forget this phone's own copies of those lines, so they are fetched again as the PC finishes them
         const all = who.includes('*');
-        for (const p of parseText(S.messages[i].mes).pages) { if (!(all || who.includes(p.who))) continue; const k = pageKey(p); S.cache.delete(k); S.ready.delete(k); S.streamFetched.delete(k); }
+        for (const p of voicePages(parseText(S.messages[i].mes).pages)) { if (!(all || who.includes(p.who))) continue; const k = pageKey(p); dropClip(k); S.streamFetched.delete(k); }   // voicePages: the reaction lines too
         REDO.picked.clear();
     }
     renderRedo();
@@ -909,16 +1119,33 @@ $('#opt-redo').onclick = async () => {
 function status(t) { const el = $('#status'); el.hidden = !t; el.textContent = t || ''; }
 // a reply that failed, or an error from ST, said here instead of nothing (2026-11-01). The server sends 'alert'; the latest
 // one also rides on 'hello' for ten minutes, so a phone that was asleep still hears about it, once.
-let alertSeen = 0;
+// alertSeen survives a reload, so the hello's ten-minute replay is heard once per phone, not once per page load (audit 2026-11-10)
+let alertSeen = (() => { try { return Number(localStorage.getItem('vnp-alert-seen')) || 0; } catch { return 0; } })();
 function showAlert(a) {
-    if (!a || (a.t || 0) <= alertSeen) return; alertSeen = a.t || Date.now();
+    if (!a || (a.t || 0) <= alertSeen) return; alertSeen = a.t || Date.now(); try { localStorage.setItem('vnp-alert-seen', String(alertSeen)); } catch { /* ignore */ }
     const el = $('#alert'); el.dataset.level = a.level === 'warning' ? 'warning' : 'error';
     $('#alert-title').textContent = a.title || 'Error'; $('#alert-text').textContent = a.text || '';
     $('#alert-retry').hidden = !a.retry; el.hidden = false;
 }
 function hideAlert() { $('#alert').hidden = true; }
+// the writer's provider was busy (Vertex "Resource exhausted", 2026-11-28): the PC asks again on its own; this banner counts the tries,
+// counts down to the next one and can stop it (POST /api/retry/stop). The server sends {type:'retry', state, attempt, max, inMs, reason}.
+let retryTick = null;
+function renderRetry(r) {
+    const el = $('#retry'); if (!el) return; clearInterval(retryTick);
+    if (!r || !['waiting', 'trying'].includes(r.state)) { el.hidden = true; return; }
+    hideAlert();
+    const due = Date.now() + (r.inMs || 0), why = /exhaust|quota|429/i.test(r.reason || '') ? 'Google is full' : (r.reason ? r.reason.split(/[.!]/)[0].slice(0, 40) : 'Busy');
+    const draw = () => {
+        const left = Math.max(0, Math.ceil((due - Date.now()) / 1000));
+        $('#retry-text').textContent = r.state === 'trying' ? `${why} · try ${r.attempt} of ${r.max}, asking now…` : `${why} · try ${r.attempt + 1} of ${r.max} in ${left} s`;
+    };
+    draw(); if (r.state === 'waiting') retryTick = setInterval(draw, 500);
+    el.hidden = false;
+}
+$('#retry-stop').onclick = async () => { clearInterval(retryTick); $('#retry').hidden = true; const r = await postJ('/api/retry/stop'); if (!r.ok) say('could not stop the retries'); else say('stopped trying'); };
 $('#alert-close').onclick = hideAlert;
-$('#alert-retry').onclick = () => { hideAlert(); post('/api/regenerate'); };
+$('#alert-retry').onclick = async () => { hideAlert(); if (S.generating) { say('the writer is already working'); return; } const r = await postJ('/api/regenerate'); if (!r.ok) say(busyMsg(r.error)); };
 function eyecatch(title, sub, ms = 1100) {
     return new Promise((resolve) => {
         const el = $('#eyecatch'); $('#ec-title').textContent = title; $('#ec-sub').textContent = sub; el.classList.remove('out'); el.hidden = false;
@@ -964,13 +1191,25 @@ function renderVoicesLine() {
 }
 
 // ---------- engine ----------
-async function refresh({ goto = null, page = 0, push = false } = {}) {
-    const s = await (await fetch('/api/state')).json();
+// tail: only the last few messages are fetched and spliced onto the ones we hold (a reply landing, a take, your line): the whole
+// chat is megabytes once a run is long. A server without ?since answers with everything, which is used as is. state: a
+// /api/state answer already in hand (catchUp), so a reconnect does not fetch the chat twice (audit 2026-11-10).
+async function fetchState({ tail = false } = {}) {
+    const since = tail && S.messages.length > 3 ? S.messages.length - 3 : 0;
+    let s = await (await fetch(since ? `/api/state?since=${since}` : '/api/state')).json();
+    if (since && Array.isArray(s?.messages) && s.since === since) {
+        if (!(s.total >= since) || s.messages.some((m, k) => m.i !== since + k)) s = await (await fetch('/api/state')).json();   // the chat shrank or renumbered: take it whole
+        else s.messages = [...S.messages.slice(0, since), ...s.messages];
+    }
+    return s;
+}
+async function refresh({ goto = null, page = 0, push = false, tail = false, state = null } = {}) {
+    let s = state; if (!s) { try { s = await fetchState({ tail }); } catch { status('no connection: retrying'); return; } }
     if (!Array.isArray(s?.messages)) return;   // the engine is reopening the story (503): its 'ready' event refreshes again
-    S.messages = s.messages; S.user = s.user; S.members = s.members || []; S.castInfo = s.cast || []; S.profiles = s.profiles || []; S.profile = s.profile || ''; S.recall = s.recall || ''; S.story = s.story || {}; S.vnfx = s.vnfx || null;
+    S.messages = s.messages; S.user = s.user; S.members = s.members || []; S.castInfo = s.cast || []; S.profiles = s.profiles || []; S.profile = s.profile || ''; S.recall = s.recall || ''; S.story = s.story || {}; S.vnfx = s.vnfx || null; S.run = s.run || S.run || null; S.deep = !!s.deep; renderDeep(); S.ngpick = s.ngpick || null; S.ngProfile = s.ngProfile || ''; renderNgNow();
     S.sceneCache.clear();
     if (goto === 'last') show(S.messages.length - 1, page, { push }); else if (typeof goto === 'number') show(goto, page, { push });
-    else if (S.cur >= 0) { renderBar(); renderLog(); }
+    else if (S.cur >= 0) renderBar();   // the log is rebuilt only while its sheet is open (below), and when it opens
     renderProfiles(); renderCastControls();
     if (!$('#sheet-log').hidden) renderLog();
 }
@@ -984,15 +1223,27 @@ async function catchUp(ev) {
     if (!helloSeen) { helloSeen = true; return refresh({ goto: 'last' }); }
     if (ev.writing) return;   // the server follows the hello with the reply so far
     const before = lastKey(S.messages), was = S.generating || S.mode === 'stream';
-    const s = await (await fetch('/api/state')).json().catch(() => null); if (!s?.messages) return;
+    const s = await fetchState().catch(() => null); if (!s?.messages) return;
     const landed = lastKey(s.messages) !== before;
     if (was || (landed && !s.messages[s.messages.length - 1]?.is_user)) {
-        S.generating = false; setBusy(false); status('');
-        await refresh({ goto: 'last', push: true });
-        handoffDone = false; setMode('wait'); renderScript(); prefetchAll(S.pages); onReady();
-    } else await refresh(landed ? { goto: 'last' } : {});
+        S.generating = false; setBusy(false); status(''); hideConfirm(); setMode('wait');   // wait first: see the 'rendered' event below
+        await refresh({ goto: 'last', push: true, state: s });
+        handoffDone = false; setMode('wait'); renderScript(); prefetchAll(S.pages); pruneVoiceCache(); onReady();
+    } else await refresh(landed ? { goto: 'last', state: s } : { state: s });
 }
 function reconnect() { try { es?.close(); } catch { /* gone */ } listen(); }
+// a new version of the player on the PC: the server's hello carries a build stamp of the public files. A phone that resumes the
+// installed app kept running the old code until it was closed by hand; now it reloads the next time the app comes back to
+// the screen (never mid-scene, never with a line typed in the box), and says so meanwhile (audit 2026-11-10)
+let bootBuild = '', buildNew = false;
+function checkBuild(b) { if (!b) return; if (!bootBuild) { bootBuild = b; return; } if (b !== bootBuild && !buildNew) { buildNew = true; say('player updated: it reloads next time you open the app', 4000); } }
+document.addEventListener('visibilitychange', async () => {
+    if (!(buildNew && document.visibilityState === 'visible' && !S.generating && !$('#input').value.trim())) return;
+    try { stopAudio(); } catch { /* ignore */ }
+    // the service worker waits for the network on this reload (no 4 s fall-back to the cached old shell); sw.js answers 'vnp-fresh'
+    await new Promise((res) => { const sw = navigator.serviceWorker?.controller; if (!sw) return res(); const ch = new MessageChannel(); ch.port1.onmessage = res; sw.postMessage('vnp-fresh', [ch.port2]); setTimeout(res, 800); });
+    location.reload();
+});
 setInterval(() => { if (document.visibilityState === 'visible' && lastEv && Date.now() - lastEv > 40000) reconnect(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastEv > 20000) reconnect(); });
 function listen() {
@@ -1002,26 +1253,32 @@ function listen() {
         const ev = JSON.parse(e.data);
         switch (ev.type) {
             case 'ping': break;
-            case 'hello': if (ev.ready) { status(''); catchUp(ev); } else status('engine starting'); showAlert(ev.alert); break;
+            case 'hello': checkBuild(ev.build); if (ev.ready) { status(''); catchUp(ev); } else status('engine starting'); showAlert(ev.alert); renderRetry(ev.retry); break;
             case 'alert': showAlert(ev); break;
+            case 'retry': renderRetry(ev); break;
             case 'engine': if (ev.state === 'ready') { status(''); refresh({ goto: 'last' }); } else if (ev.state === 'reloading') status('reopening the story…'); else if (ev.state === 'failed') status('engine failed'); break;
+            case 'deep': S.deep = !!ev.on; renderDeep(); break;
+            case 'ngpick': S.ngpick = ev.pick || null; renderNgNow(); break;
             case 'generation':
                 if (ev.state === 'started' && ['normal', 'swipe', 'regenerate', 'continue'].includes(ev.kind)) hideAlert();
-                if (ev.state === 'started') { S.generating = true; handoffDone = false; S.streamFetched.clear(); setBusy(true); setMode('stream'); $('#script-text').innerHTML = '<p><span class="cursor"></span></p>'; status('writing'); clearAttach(); }
-                if (ev.state === 'ended' || ev.state === 'stopped') { S.generating = false; setBusy(false); if (S.mode === 'stream') { status(''); setMode('play'); refresh({}); } }
+                if (ev.state === 'started') { S.generating = true; S.swiping = 0; hideConfirm(); handoffDone = false; S.streamFetched.clear(); setBusy(true); setMode('stream'); $('#script-text').innerHTML = '<p><span class="cursor"></span></p>'; status('writing'); clearAttach(); }
+                if (ev.state === 'ended' || ev.state === 'stopped') { S.generating = false; setBusy(false); if (S.mode === 'stream') { status(''); setMode('play'); refresh({ tail: true }); } }
                 break;
             case 'stream': if (S.mode === 'stream') renderScript(ev.text); break;
             case 'message':
                 if (ev.state === 'swiped' && !S.generating) {   // another take of the same reply: show it now, voices load as the pages play
-                    await refresh({ goto: Number(ev.id), push: true }); setMode('play'); show(Number(ev.id), 0, { push: false }); prefetchAll(S.pages);
+                    S.swiping = 0; hideConfirm();
+                    await refresh({ goto: Number(ev.id), push: true, tail: true }); setMode('play'); show(Number(ev.id), 0, { push: false }); prefetchAll(S.pages);
                 } else if ((ev.state === 'rendered' || ev.state === 'swiped') && Number(ev.id) < S.messages.length - 1) {
                     await refresh({});   // ST re-rendered an older message (it does after a delete): the story did not move, stay where you are
                 } else if (ev.state === 'rendered' || ev.state === 'swiped') {
-                    S.generating = false; setBusy(false);
-                    await refresh({ goto: Number(ev.id), push: true });
-                    handoffDone = false; setMode('wait'); renderScript(); prefetchAll(S.pages); onReady();
+                    // wait mode BEFORE the page is shown: in play mode show() would fire page one's effects and voice under the START card
+                    S.generating = false; S.swiping = 0; setBusy(false); hideConfirm(); hideAlert(); setMode('wait');
+                    await refresh({ goto: Number(ev.id), push: true, tail: true });
+                    handoffDone = false; setMode('wait'); renderScript(); prefetchAll(S.pages); pruneVoiceCache(); onReady();
                 }
-                if (ev.state === 'user' || ev.state === 'deleted') await refresh(ev.state === 'deleted' ? { goto: 'last' } : {});
+                if (ev.state === 'user' || ev.state === 'deleted') hideConfirm();   // a question about "the last message" is out of date now
+                if (ev.state === 'user' || ev.state === 'deleted') await refresh(ev.state === 'deleted' ? { goto: 'last' } : { tail: true });
                 break;
             case 'chat': if (ev.state === 'changed') refresh({ goto: 'last' }); break;
             case 'cast': document.dispatchEvent(new CustomEvent('vnp:cast', { detail: ev })); break;   // the dock's Cast sheet: a development note was proposed or applied
@@ -1040,7 +1297,7 @@ function renderVoicesChip() {
     if (!v || v.i !== last || !v.total) { c.hidden = true; return; }
     if (v.state === 'ready') {   // READY stays up for half a minute of play (longer while the start card waits), then clears
         const old = Date.now() - v.at > 30000 && S.mode === 'play'; c.hidden = old; c.classList.remove('stalled'); c.classList.toggle('ready', !old); delete c.dataset.stalled;
-        c.textContent = `✓ voices ready${v.failed ? ` · ${v.failed} failed` : ''}`; if (!old) setTimeout(renderVoicesChip, 31000); return;
+        c.textContent = `✓ voices ready${v.failed ? ` · ${v.failed} failed` : ''}`; if (!old) { clearTimeout(S.chipTimer); S.chipTimer = setTimeout(renderVoicesChip, 31000); } return;   // one timer, not one per call
     }
     c.classList.remove('ready');
     const stalled = Date.now() - v.at > 75000; c.hidden = false; c.classList.toggle('stalled', stalled); if (stalled) c.dataset.stalled = '1'; else delete c.dataset.stalled;
@@ -1051,22 +1308,43 @@ const post = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'ap
 const slash = (cmd) => post('/api/slash', { cmd });
 
 // ---------- controls ----------
+// the question is dropped whenever the story moves (a reply lands, a take changes, a line is added or deleted), so a Yes can
+// never act on a different message than the one asked about (audit 2026-11-10)
 function confirmBar(text, onYes) {
     const c = $('#confirm'); $('#confirm-text').textContent = text; c.hidden = false;
     $('#confirm-yes').onclick = () => { c.hidden = true; onYes(); }; $('#confirm-no').onclick = () => { c.hidden = true; };
 }
-const closeSheets = () => document.querySelectorAll('.sheet').forEach((s) => { s.hidden = true; });
-function openSheet(id) { closeSheets(); $(id).hidden = false; document.dispatchEvent(new CustomEvent('vnp:sheet', { detail: id })); }
+function hideConfirm() { const c = $('#confirm'); if (c) c.hidden = true; }
+// Android back closes an open sheet instead of leaving the app or turning the page: opening a sheet pushes a history entry, the
+// back button pops it (popstate below), and closing a sheet any other way pops it quietly (audit 2026-11-10)
+function hideSheets() { let was = false; document.querySelectorAll('.sheet').forEach((s) => { if (!s.hidden) was = true; s.hidden = true; }); return was; }
+function closeSheets() {
+    const was = hideSheets();
+    if (was && history.state?.sheet) { S.skipPop = true; history.back(); }
+    if (was) document.dispatchEvent(new CustomEvent('vnp:sheet', { detail: null }));   // the dock and the add-ons follow (null = all closed)
+}
+// what a failed or refused request says, on the status line (a 409 "busy" or "chat changed" from the server, a dropped connection)
+async function postJ(p, b) {
+    try { const r = await post(p, b); const d = await r.json().catch(() => ({})); return { ok: r.ok && !d.error, status: r.status, data: d, error: d.error || (r.ok ? '' : `HTTP ${r.status}`) }; }
+    catch (e) { return { ok: false, status: 0, data: {}, error: 'no connection' }; }
+}
+const say = (t, ms = 2400) => { status(t); setTimeout(() => { if ($('#status').textContent === t) status(''); }, ms); };
+const busyMsg = (e) => e === 'busy' ? 'the writer is busy' : e === 'chat changed' || e === 'take changed' ? 'the story changed meanwhile: nothing was done' : e;
+function openSheet(id) { hideSheets(); $(id).hidden = false; if (!history.state?.sheet) history.pushState({ ...(history.state || {}), sheet: id }, ''); document.dispatchEvent(new CustomEvent('vnp:sheet', { detail: id })); }
 $('#frame').addEventListener('click', (e) => {
     const mp = e.target.closest('[data-mind]');
     if (mp) {
         const w = mp.dataset.mind;
-        if (S.mindOpen && S.mindWho === w) S.mindOpen = false;
-        else { S.mindWho = w; S.mindOpen = true; }
+        const minds = extractMinds(S.meta), a = minds.findIndex((m) => m.who === S.mindActive), b = minds.findIndex((m) => m.who === w);
+        S.mindDir = b > a ? 'r' : b < a ? 'l' : null; S.mindWho = w; S.mindOpen = true;   // a tab always selects; the close button closes
         renderMindBanner();
         return;
     }
-    if (e.target.closest('[data-mind-toggle]')) { S.mindOpen = !S.mindOpen; renderMindBanner(); return; }
+    if (e.target.closest('[data-mind-stow]')) { S.mindStowed = true; try { localStorage.setItem('vnp-mind-stowed', '1'); } catch { /* private mode */ } renderMindBanner(); return; }
+    if (e.target.closest('[data-mind-toggle]')) {
+        if (S.mindStowed && !S.mindOpen) { S.mindStowed = false; try { localStorage.setItem('vnp-mind-stowed', '0'); } catch { /* private mode */ } renderMindBanner(); return; }   // the corner tab brings the strip back
+        S.mindOpen = !S.mindOpen; if (!S.mindOpen) S.mindWho = null; renderMindBanner(); return;   // closed, the strip follows the speaker again
+    }
     const ch = e.target.closest('[data-choice]'); if (ch) { useChoice(ch.dataset.choice); return; }
     if (e.target.closest('button, #script, #eyecatch, #mind-bar')) return;
     if (S.mode === 'play') {
@@ -1091,13 +1369,80 @@ $('#btn-resume').onclick = () => { setMode('play'); show(S.cur, 0); };
 // a take is swiped like a different cut: a horizontal swipe on the frame or the script; vertical stays with scrolling
 for (const el of [$('#frame'), $('#script')]) {
     let t0 = null;
-    el.addEventListener('touchstart', (e) => { const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: Date.now() }; }, { passive: true });
+    el.addEventListener('touchstart', (e) => { if (e.target.closest?.('#mind-bar')) { t0 = null; return; } const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: Date.now() }; }, { passive: true });
     el.addEventListener('touchend', (e) => {
         if (!t0) return; const t = e.changedTouches[0]; const dx = t.clientX - t0.x, dy = t.clientY - t0.y; const dt = Date.now() - t0.at; t0 = null;
         if (dt > 700 || Math.abs(dx) < 100 || Math.abs(dy) > 50 || S.generating) return;
         takeStep(dx < 0 ? 'right' : 'left', { gesture: true });
     }, { passive: true });
 }
+// Deep scene (2026-12-07): one tap in the top bar; the server injects deep-scene.txt into every reply while it is on
+function renderDeep() { const b = $('#btn-deep'); if (!b) return; b.setAttribute('aria-pressed', String(!!S.deep)); b.title = S.deep ? 'Deep scene: on (long, close, emotional replies)' : 'Deep scene: off'; }
+$('#btn-deep').onclick = async () => {
+    const want = !S.deep; S.deep = want; renderDeep();
+    try { const r = await post('/api/deep', { on: want }); const j = await r.json(); S.deep = !!j.on; renderDeep(); status(S.deep ? 'Deep scene on: next replies go long and close' : 'Deep scene off'); setTimeout(() => status(''), 2500); }
+    catch { S.deep = !want; renderDeep(); status('Deep scene: could not reach the player'); setTimeout(() => status(''), 2500); }
+};
+// NanoGPT model picker (2026-12-07): the "NanoGPT (pick a model) - Run 4" writer takes any NanoGPT model. ngplan.mjs sizes the
+// context, reply room and lore budget per model; the server applies the same plan (nanogpt-pick.json).
+const NG = { list: null, cat: '', ctx: 0, q: '' };
+const kTok = (n) => (n >= 1e6 ? `${+(n / 1048576).toFixed(1)}M` : `${Math.round(n / 1000)}k`);
+const usd = (n) => (n == null ? '?' : n > 0 && n < 0.01 ? 'under $0.01' : `$${n.toFixed(2)}`);
+const ngMeta = (p) => `${kTok(p.ctx)} context · lore ${kTok(p.lore)} (${p.wi}%) · ${p.sub ? 'on your subscription' : `about ${usd(p.cost)} a reply`}`;
+function renderNgNow() {
+    const box = $('#ng-now'); if (!box) return;
+    box.hidden = !S.ngProfile || !S.profiles.includes(S.ngProfile); if (box.hidden) return;
+    const live = S.profile === S.ngProfile; box.classList.toggle('on', live);
+    $('#ng-now-name').textContent = S.ngpick?.name || 'No model picked yet';
+    $('#ng-now-meta').textContent = S.ngpick ? `${ngMeta(S.ngpick)}${live ? '' : ' · not the writer right now'}` : 'Pick one and it becomes the writer.';
+}
+const ngCat = (m) => (NG.cat === 'sub' ? m.sub : NG.cat === 'rp' ? /roleplay|story/i.test(m.cat) : NG.cat === 'unc' ? /uncensored/i.test(m.cat) || /abliterat|uncensor/i.test(m.id) : true);
+function renderNgList() {
+    const box = $('#ng-list'); if (!NG.list) { box.innerHTML = ''; return; }
+    const q = NG.q.toLowerCase().trim();
+    const all = NG.list.filter((m) => ngCat(m) && (!q || `${m.name} ${m.id} ${m.by}`.toLowerCase().includes(q)));
+    const rows = all.slice(0, 150);
+    $('#ng-note').textContent = `${all.length} model${all.length === 1 ? '' : 's'}${all.length > rows.length ? `, the first ${rows.length} shown: search to narrow it down` : ''}`;
+    box.innerHTML = rows.map((m) => {
+        const p = pickPlan(m, NG.ctx), cur = S.ngpick?.model === m.id, small = p.fit === 'too small';
+        const price = m.sub ? `subscription${m.subX > 1 ? ` (counts ×${m.subX})` : ''}` : `$${(+m.in).toFixed(2)} in · $${(+m.out).toFixed(2)} out per M · about ${usd(p.cost)} a reply`;
+        const plan = small ? `Holds ${kTok(m.ctx)}: too small for Run 4` : `Runs at ${kTok(p.ctx)} · lore ${kTok(p.lore)}${p.fit === 'tight' ? ' · tight, older memories drop out' : ''}`;
+        return `<button type="button" role="listitem" class="ng-row${cur ? ' on' : ''}" data-ng="${escAttr(m.id)}"${small ? ' disabled' : ''}>`
+            + `<span class="ng-name">${esc(m.name)}</span><span class="ng-id">${esc(m.id)}</span>`
+            + `<span class="ng-meta">${m.sub ? '<em>' : ''}${esc(price)}${m.sub ? '</em>' : ''} · ${kTok(m.ctx)} max${m.reasoning ? ' · thinks' : ''}</span>`
+            + `<span class="ng-plan">${esc(plan)}</span></button>`;
+    }).join('');
+}
+async function openNg() {
+    openSheet('#sheet-ng'); renderNgList();
+    if (NG.list) return;
+    $('#ng-note').textContent = 'Loading the model list…';
+    try {
+        const r = await fetch('/api/nanogpt/models'); const j = await r.json(); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+        const mine = S.ngpick?.model;
+        NG.list = j.models.sort((a, b) => (b.id === mine) - (a.id === mine) || a.name.localeCompare(b.name)); renderNgList();
+    } catch (e) { $('#ng-note').textContent = `Could not load the list: ${e.message}`; }
+}
+$('#opt-ng').onclick = openNg;
+$('#ng-search').addEventListener('input', (e) => { NG.q = e.target.value; renderNgList(); });
+for (const [id, key] of [['#ng-cat', 'cat'], ['#ng-ctx', 'ctx']]) {
+    $(id).addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        NG[key] = key === 'ctx' ? Number(b.dataset.ctx) : b.dataset.cat;
+        $(id).querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderNgList();
+    });
+}
+$('#ng-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ng]'); if (!b || b.disabled || $('#ng-list').classList.contains('busy')) return;
+    const m = NG.list.find((x) => x.id === b.dataset.ng);
+    $('#ng-list').classList.add('busy'); $('#ng-note').textContent = `Switching the writer to ${m?.name || b.dataset.ng}… (up to half a minute)`;
+    const r = await postJ('/api/nanogpt/pick', { model: b.dataset.ng, ctx: NG.ctx });
+    $('#ng-list').classList.remove('busy');
+    if (r.data.pick) S.ngpick = r.data.pick;
+    if (r.ok) { await refresh(); $('#ng-note').textContent = `Writer: ${S.ngpick.name}. ${ngMeta(S.ngpick)}`; }
+    else $('#ng-note').textContent = `Could not switch: ${busyMsg(r.error)}`;
+    renderNgList(); renderNgNow(); renderProfiles();
+});
 $('#btn-read').onclick = () => { if (S.mode === 'read') { setMode('play'); show(S.cur, S.page, { push: false }); } else if (S.mode === 'play') { renderScript(); setMode('read'); } };
 $('#btn-next').onclick = nextPage; $('#btn-prev').onclick = prevPage;
 // interactive scrubber: tap or drag along #scrub to jump to any page in the reply
@@ -1106,13 +1451,28 @@ const scrubTo = (clientX) => {
     const r = $('#scrub').getBoundingClientRect();
     const ratio = Math.max(0, Math.min(0.999, (clientX - r.left) / Math.max(1, r.width)));
     const idx = Math.floor(ratio * S.pages.length);
+    scrubTip(idx, r);
     if (idx !== S.page) show(S.cur, idx);
 };
+function scrubTip(idx, r) {   // 2026-12-07: a printed preview above the ribbon while it is dragged
+    let tip = $('#scrub-tip'); if (!tip) { tip = document.createElement('div'); tip.id = 'scrub-tip'; tip.setAttribute('aria-hidden', 'true'); $('#bar-bot').appendChild(tip); }
+    const p = S.pages[idx]; if (!p) { tip.hidden = true; return; }
+    const who = p.kind === 'say' ? canon(p.who) : p.kind === 'callout' ? 'Card' : 'Narration';
+    const words = plain(p.text || '').replace(/\s+/g, ' ').trim(); const line = words.length > 70 ? `${words.slice(0, 68).trimEnd()}…` : words;
+    const rx = p.react?.length ? `<span class="st-rx"><svg><use href="#i-react"/></svg>${p.react.length}</span>` : '';
+    tip.innerHTML = `<div class="st-head"><span>Beat ${idx + 1}</span><b${p.kind === 'say' ? ` style="--tc:${charColor(p.who)}"` : ''}>${esc(who)}</b>${rx}</div><div class="st-line">${esc(line)}</div>`;
+    tip.hidden = false; tip.classList.add('on');
+    const bar = $('#bar-bot').getBoundingClientRect(); const w = tip.offsetWidth;
+    const x = r.left - bar.left + ((idx + 0.5) / S.pages.length) * r.width;
+    tip.style.left = `${Math.max(8, Math.min(bar.width - w - 8, x - w / 2))}px`;
+    clearTimeout(S.tipTimer);
+}
+const hideScrubTip = () => { clearTimeout(S.tipTimer); S.tipTimer = setTimeout(() => { const t = $('#scrub-tip'); if (t) { t.classList.remove('on'); t.hidden = true; } }, 900); };
 let scrubbing = false;
 $('#scrub').addEventListener('pointerdown', (e) => { scrubbing = true; $('#scrub').setPointerCapture(e.pointerId); scrubTo(e.clientX); });
 $('#scrub').addEventListener('pointermove', (e) => { if (scrubbing) scrubTo(e.clientX); });
-$('#scrub').addEventListener('pointerup', () => { scrubbing = false; });
-$('#scrub').addEventListener('pointercancel', () => { scrubbing = false; });
+$('#scrub').addEventListener('pointerup', () => { scrubbing = false; hideScrubTip(); });
+$('#scrub').addEventListener('pointercancel', () => { scrubbing = false; hideScrubTip(); });
 // keyboard shortcuts for desktop/tablet play when not typing in a field
 window.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1154,24 +1514,42 @@ $('#opt-auto').onclick = () => { closeSheets(); toggleAuto(); };
 function takeStep(dir, { gesture = false } = {}) {
     const last = S.messages.length - 1, m = S.messages[last]; if (!m || m.is_user) { status('no reply to swipe'); setTimeout(() => status(''), 1800); return; }
     if (S.cur !== last) { status('takes are on the latest reply'); setTimeout(() => status(''), 1800); return; }
+    if (S.generating) { say('the writer is busy'); return; }
+    // one step at a time: swipe_id only updates when the 'swiped' refresh lands, so a second tap before it would read the old
+    // take number and, from the second-to-last take, step past the end, which makes ST write a new take with no confirm
+    if (S.swiping && Date.now() - S.swiping < 8000) { say('changing take…', 1200); return; }
     const cur = m.swipe_id ?? 0, n = m.swipes || 1;
-    if (dir === 'left') { if (cur <= 0) { status('first take'); setTimeout(() => status(''), 1500); return; } post('/api/swipe', { dir: 'left' }); return; }
-    if (cur < n - 1) { post('/api/swipe', { dir: 'right' }); return; }
+    const step = async (d) => { S.swiping = Date.now(); const r = await postJ('/api/swipe', { dir: d }); if (!r.ok) { S.swiping = 0; say(busyMsg(r.error)); } };
+    if (dir === 'left') { if (cur <= 0) { status('first take'); setTimeout(() => status(''), 1500); return; } step('left'); return; }
+    if (cur < n - 1) { step('right'); return; }
     if (gesture) { status(`last take (${n}); use ›› for a new one`); setTimeout(() => status(''), 2200); return; }
-    confirmBar(`Write a new take? (${n} so far)`, () => post('/api/swipe', { dir: 'right' }));
+    confirmBar(`Write a new take? (${n} so far)`, () => { if (S.generating) { say('the writer is busy'); return; } step('right'); });
 }
 $('#btn-take-prev').onclick = () => takeStep('left');
 $('#btn-take-next').onclick = () => takeStep('right');
-$('#btn-regen').onclick = () => confirmBar('Write a new take of the last reply? The current one stays (swipe back to it).', () => post('/api/regenerate'));
+$('#btn-regen').onclick = () => {
+    if (S.generating) { say('the writer is busy'); return; }
+    confirmBar('Write a new take of the last reply? The current one stays (swipe back to it).', async () => { if (S.generating) { say('the writer is busy'); return; } const r = await postJ('/api/regenerate'); if (!r.ok) say(busyMsg(r.error)); });
+};
 $('#btn-del').onclick = () => {
-    const last = S.messages[S.messages.length - 1]; if (!last) return;
-    confirmBar(last.is_user ? 'Delete your last line?' : `Delete the last reply (${last.name || 'the writer'})? Your line before it stays.`, async () => { await slash('/del 1'); setTimeout(() => refresh({ goto: 'last' }), 1200); });
+    if (S.generating) { say('the writer is busy'); return; }
+    // the index is taken NOW and sent with last:true, so a reply that lands before Yes is never the one deleted (the server refuses)
+    const i = S.messages.length - 1, last = S.messages[i]; if (!last) return;
+    confirmBar(last.is_user ? 'Delete your last line?' : `Delete the last reply (${last.name || 'the writer'})? Your line before it stays.`, async () => {
+        if (S.generating) { say('the writer is busy'); return; }
+        const r = await postJ('/api/delete', { i, last: true }); if (!r.ok) { say(busyMsg(r.error), 3000); return; }
+        await refresh({ goto: 'last' });
+    });
 };
 $('#btn-stop').onclick = () => post('/api/stop');
 $('#btn-send').onclick = async () => {
     if (S.generating) { post('/api/stop'); status('stopping'); return; }
-    const t = $('#input').value.trim(); if (!t && !S.attach) return;
-    $('#input').value = ''; $('#input').style.height = ''; await post('/api/send', { text: t || '(image)' });
+    const t = $('#input').value.trim(); if (!t && !S.attach) return; if (S.sending) return;
+    // the line stays in the box until the server confirms ST took it (a dropped connection or a refused click used to lose it)
+    S.sending = true; status('sending…');
+    const r = await postJ('/api/send', { text: t || '(image)' }); S.sending = false;
+    if (!r.ok) { say(`not sent: ${busyMsg(r.error)}; your line is still in the box`, 4000); return; }
+    status(''); if ($('#input').value.trim() === t) { $('#input').value = ''; $('#input').style.height = ''; }
 };
 $('#input').addEventListener('input', function () { this.style.height = 'auto'; this.style.height = Math.min(120, this.scrollHeight) + 'px'; });
 $('#input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#btn-send').click(); });
@@ -1200,31 +1578,66 @@ async function pushSync() {
     if (!NOTIFY.reply && !NOTIFY.voices) { const sub = await reg.pushManager.getSubscription(); if (sub) { await post('/api/push/unsubscribe', { endpoint: sub.endpoint }); await sub.unsubscribe(); } notifyNote('Notifications off.'); return; }
     if (Notification.permission === 'denied') { notifyNote('Notifications are blocked for this site in the phone settings.'); return; }
     const perm = await Notification.requestPermission(); if (perm !== 'granted') { NOTIFY.reply = NOTIFY.voices = false; renderNotify(); notifyNote('Permission not granted.'); return; }
-    const { key } = await fetch('/api/push/key').then((r) => r.json());
-    const b64 = key.replace(/-/g, '+').replace(/_/g, '/'); const raw = atob(b64 + '='.repeat((4 - b64.length % 4) % 4)); const appKey = Uint8Array.from(raw, (c) => c.charCodeAt(0));
-    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey }));
+    const sub = await currentSub(reg);
     const r = await (await post('/api/push/subscribe', { subscription: sub.toJSON(), prefs: NOTIFY })).json();
     notifyNote(r.result === 'subscribed' ? `This phone will be told ${NOTIFY.reply && NOTIFY.voices ? 'when the reply lands and when its voices are ready' : NOTIFY.reply ? 'when the reply lands' : 'when the voices are ready'}.` : 'Could not subscribe: ' + r.result);
 }
+// this phone's subscription for the PC's CURRENT key: one made under an older key can no longer be reached, so it is replaced
+async function currentSub(reg) {
+    const { key } = await getJ('/api/push/key');
+    const b64 = key.replace(/-/g, '+').replace(/_/g, '/'); const raw = atob(b64 + '='.repeat((4 - b64.length % 4) % 4)); const appKey = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    const had = sub?.options?.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+    if (sub && had && (had.length !== appKey.length || had.some((b, k) => b !== appKey[k]))) { await sub.unsubscribe().catch(() => {}); sub = null; }
+    return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+}
+// at boot, with a notice turned on and permission already granted: renew the subscription quietly, so a PC that lost or replaced
+// it (a new key, a lost push.json) reaches this phone again without a trip to the menu (audit 2026-11-10)
+async function pushResync() {
+    if (!(NOTIFY.reply || NOTIFY.voices) || !('serviceWorker' in navigator) || !('PushManager' in window) || !window.isSecureContext || Notification.permission !== 'granted') return;
+    const sub = await currentSub(await navigator.serviceWorker.ready);
+    await post('/api/push/subscribe', { subscription: sub.toJSON(), prefs: NOTIFY });
+}
+setTimeout(() => pushResync().catch(() => {}), 4000);
 $('#opt-notify').onclick = () => { NOTIFY.reply = !NOTIFY.reply; pushSync().catch((e) => notifyNote('Notifications failed: ' + e.message)); };
 $('#opt-notify-voices').onclick = () => { NOTIFY.voices = !NOTIFY.voices; pushSync().catch((e) => notifyNote('Notifications failed: ' + e.message)); };
 $('#opt-notify-test').onclick = async () => { const r = await (await post('/api/push/test')).json(); notifyNote(r.sent ? `Sent to ${r.sent} phone${r.sent === 1 ? '' : 's'}.` : 'No phone is subscribed yet: turn a notice on first.'); };
 renderNotify();
-$('#opt-continue').onclick = () => { closeSheets(); slash('/continue'); };
+$('#opt-continue').onclick = async () => { if (S.generating) { say('the writer is busy'); return; } closeSheets(); const r = await postJ('/api/slash', { cmd: '/continue' }); if (!r.ok) say(busyMsg(r.error)); };
 $('#opt-edit-last').onclick = () => { for (let k = S.messages.length - 1; k >= 0; k--) if (!S.messages[k].is_user) { openEdit(k); return; } };
 $('#opt-phone').onclick = () => openPhone();
 $('#btn-phone').onclick = () => openPhone();
-$('#profiles').addEventListener('click', async (e) => { const b = e.target.closest('[data-profile]'); if (!b) return; $('#menu-note').textContent = `Switching to ${b.dataset.profile}…`; await slash(`/profile ${b.dataset.profile}`); setTimeout(async () => { await refresh(); $('#menu-note').textContent = `Writer: ${S.profile}`; }, 4000); });
+$('#profiles').addEventListener('click', async (e) => { const b = e.target.closest('[data-profile]'); if (!b) return; $('#menu-note').textContent = `Switching to ${b.dataset.profile}…`; await slash(`/profile ${b.dataset.profile}`); setTimeout(async () => { await refresh(); renderNgNow(); $('#menu-note').textContent = `Writer: ${S.profile}`; }, 4000); });
 $('#cast-list').addEventListener('click', async (e) => {
     const mu = e.target.closest('[data-mute]'); if (mu) { await post('/api/mute', { name: mu.dataset.mute, on: mu.dataset.on === '1' }); await refresh(); return; }
     const tr = e.target.closest('[data-trigger]'); if (tr) { closeSheets(); await slash(`/trigger ${tr.dataset.trigger}`); }
 });
-document.querySelectorAll('.seg [data-size]').forEach((b) => { b.onclick = () => { document.querySelectorAll('.seg [data-size]').forEach((x) => x.classList.toggle('on', x === b)); document.documentElement.dataset.size = b.dataset.size; try { localStorage.setItem('vnp_size', b.dataset.size); } catch { /* ignore */ } }; });
+document.querySelectorAll('.seg [data-size]').forEach((b) => { b.onclick = () => { document.querySelectorAll('.seg [data-size]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); document.documentElement.dataset.size = b.dataset.size; try { localStorage.setItem('vnp_size', b.dataset.size); } catch { /* ignore */ } }; });
+// Reading options (2026-11-09, user: "make the text more readable. With different colors and use of fonts or something. My ADHD
+// or something is making it harder to read it"): the typeface, airy spacing, bold word starts (parse.mjs biWord), the speaker's
+// colour in the text, the word-by-word reveal. Kept in localStorage vnp_read; applyRead() puts them on <html> as data-
+// attributes for style.css and redraws the line on screen without replaying its voice (size stays in vnp_size above).
+const READ = { font: 'cinema', space: false, bionic: false, tint: false, reveal: true };
+try { Object.assign(READ, JSON.parse(localStorage.getItem('vnp_read') || '{}')); } catch { /* ignore */ }
+function applyRead(redraw = false) {
+    const h = document.documentElement.dataset;
+    h.font = READ.font; h.space = READ.space ? 'airy' : 'tight'; h.bionic = READ.bionic ? 'on' : 'off'; h.tint = READ.tint ? 'on' : 'off'; h.reveal = READ.reveal ? 'on' : 'off';
+    for (const b of document.querySelectorAll('#opt-font [data-font]')) { b.classList.toggle('on', b.dataset.font === READ.font); b.setAttribute('aria-pressed', String(b.dataset.font === READ.font)); }
+    for (const k of ['space', 'bionic', 'tint', 'reveal']) $(`#opt-read-${k}`).setAttribute('aria-pressed', String(!!READ[k]));
+    try { localStorage.setItem('vnp_read', JSON.stringify(READ)); } catch { /* ignore */ }
+    if (!redraw) return;
+    const p = S.pages?.[S.page], m = S.messages?.[S.cur];
+    if (p?.kind !== 'callout') { const tw = twWrap(inline(p ? p.text : (m?.mes || '')), { bionic: READ.bionic }); $('#sub-line').innerHTML = tw.html; S.twEnd = Date.now() + (READ.reveal ? tw.ms : 0); }
+    if (!$('#script').hidden && S.mode !== 'stream') renderScript();
+}
+$('#opt-font').onclick = (e) => { const b = e.target.closest('[data-font]'); if (!b) return; READ.font = b.dataset.font; applyRead(true); };
+for (const k of ['space', 'bionic', 'tint', 'reveal']) $(`#opt-read-${k}`).onclick = () => { READ[k] = !READ[k]; applyRead(true); };
+applyRead();
 $('#btn-hud').onclick = () => { renderHud(); openSheet('#sheet-hud'); };
 $('#btn-recall').onclick = () => $('#btn-hud').click();
 $('#btn-log').onclick = () => { renderLog(); openSheet('#sheet-log'); };
 $('#opt-reload').onclick = () => { try { stopAudio(); } catch { /* ignore */ } location.reload(); };   // an installed app has no address bar and pull-to-refresh is off (the stage swallows overscroll)
-$('#btn-menu').onclick = () => { renderProfiles(); renderCastControls(); renderRedo(); $('#redo-note').textContent = ''; $('#menu-note').textContent = S.profile ? `Writer: ${S.profile}` : ''; openSheet('#sheet-menu'); };
+$('#btn-menu').onclick = () => { renderProfiles(); renderNgNow(); renderCastControls(); renderRedo(); $('#redo-note').textContent = ''; $('#menu-note').textContent = S.profile ? `Writer: ${S.profile}` : ''; openSheet('#sheet-menu'); };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = closeSheets; });
 $('#sheet-log').addEventListener('click', (e) => {
     const ed = e.target.closest('[data-edit]'); if (ed) { e.stopPropagation(); openEdit(Number(ed.dataset.edit)); return; }
@@ -1233,8 +1646,16 @@ $('#sheet-log').addEventListener('click', (e) => {
 });
 // editing: the raw text of any message, saved straight into the story through the engine
 let editing = null;
-function openEdit(i) { const m = S.messages[i]; if (!m) return; editing = i; $('#edit-title').textContent = `Edit ${m.is_user ? 'your line' : m.name || 'the reply'} (${i + 1})`; $('#edit-text').value = m.mes; openSheet('#sheet-edit'); }
-$('#edit-save').onclick = async () => { if (editing == null) return; const i = editing; await post('/api/edit', { i, text: $('#edit-text').value }); closeSheets(); await refresh({ goto: i, page: S.cur === i ? S.page : 0 }); };
+let editingTake = 0;
+function openEdit(i) { const m = S.messages[i]; if (!m) return; editing = i; editingTake = m.swipe_id ?? 0; $('#edit-title').textContent = `Edit ${m.is_user ? 'your line' : m.name || 'the reply'} (${i + 1})`; $('#edit-text').value = m.mes; openSheet('#sheet-edit'); }
+// the take shown when the sheet opened rides along: if another take landed meanwhile the server refuses instead of writing the old
+// text over the new take, and the sheet closes only on success so a failed save keeps your edit (audit 2026-11-10)
+$('#edit-save').onclick = async () => {
+    if (editing == null) return; const i = editing; if (S.generating) { say('the writer is busy: your edit is kept, save again when it is done', 3500); return; }
+    const r = await postJ('/api/edit', { i, text: $('#edit-text').value, swipe: editingTake });
+    if (!r.ok) { say(r.error === 'take changed' ? 'a new take landed while you edited: copy your text, reopen the editor' : `not saved: ${busyMsg(r.error)}`, 4500); return; }
+    closeSheets(); await refresh({ goto: i, page: S.cur === i ? S.page : 0 });
+};
 // HeroNet (VN-FX's side model writes it after every public scene, and with the world's own news and politics on a new
 // story day or a quiet stretch; the engine hands it over per message). 2026-11-01: the texts are gone (user: "remove the
 // text part since I haven't really used it"). The sheet shows the latest feed up to the message on screen; the earlier
@@ -1297,6 +1718,80 @@ $('#secret-form').onsubmit = async (e) => {
         renderSecrets(r.content); $('#secret-text').value = ''; note.textContent = r.result === 'already there' ? 'That one is already in the book.' : 'Saved. The writer has it from the next reply on.';
     } catch (err) { note.textContent = 'Not saved: ' + err.message; }
 };
+// Undercurrents (2026-11-09): the lorebook entry of slow pulls, each with what the story has done with it so far (the seeds the
+// writer planted, read from every reply's <seed> tags, and its state from each reply's HUD currents: line), plus a form that
+// starts a new current. The writer's rule already reads the entry and keeps the HUD names in step, so a new one is live from
+// the next reply on with no prompt change.
+const curKey = (s) => String(s || '').trim().toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ');
+function currentsHistory() {   // curKey -> { name, state, events: [{ i, at, when, seed?, state?, from? }] } in story order
+    const map = new Map(); const get = (name) => { const k = curKey(name); if (!map.has(k)) map.set(k, { name: String(name).trim(), state: '', events: [] }); return map.get(k); };
+    for (const m of S.messages) {
+        if (!m || m.is_user) continue;
+        let parsed; try { parsed = parseText(m.mes); } catch { continue; }
+        const f = parsed.meta?.hudFields || {}; const when = (f.when || '').split(',')[0].trim();
+        for (const s of parsed.meta?.seeds || []) { if (!s.current) continue; const p = parsed.pages[s.at]; get(s.current).events.push({ i: m.i, at: s.at, when, seed: p ? plain(p.text) : '' }); }
+        for (const t of String(f.currents || '').split('|')) {
+            const x = t.trim().match(/^(.*?)\s*\(([^)]*)\)\s*$/); if (!x) continue;
+            const c = get(x[1]); c.name = x[1].trim(); const st = x[2].trim().toLowerCase(); if (st === c.state) continue;
+            const last = c.events[c.events.length - 1];
+            if (last && last.i === m.i && last.seed && !last.state) { last.state = st; last.from = c.state; } else c.events.push({ i: m.i, at: 0, when, state: st, from: c.state });   // the state rides on this reply's seed when there is one
+            c.state = st;
+        }
+    }
+    return map;
+}
+function parseCurrentsEntry(content) {   // the entry's bullets "- Name: what it is. Seeds: a; b; c." -> items, plus the rule paragraph
+    const items = []; let rule = '';
+    for (const l of String(content || '').replace(/\r\n/g, '\n').split('\n')) {
+        const m = l.match(/^\s*[-•]\s+(.+?):\s+(.*)$/);
+        if (!m) { if (l.trim() && !/^\s*\[/.test(l) && !items.length) rule += (rule ? ' ' : '') + l.trim(); continue; }
+        const [desc, seeds = ''] = m[2].split(/\s*Seeds?:\s*/i); items.push({ name: m[1].trim(), desc: desc.trim(), seeds: seeds.trim().replace(/\.$/, '') });
+    }
+    return { items, rule };
+}
+const RECENT_MOMENTS = 6;   // a current's history opens on its newest moments; "Show N earlier" unfolds the rest (user 2026-11-09: easier to navigate)
+function renderCurrents(content, focus = '') {
+    const { items } = parseCurrentsEntry(content); const hist = currentsHistory(); const list = $('#currents-list');
+    const names = items.map((x) => x.name); for (const c of hist.values()) if (!names.some((n) => curKey(n) === curKey(c.name))) names.push(c.name);   // tracked by the HUD, no longer in the entry
+    S.currentsOpen ||= new Set(); if (focus) S.currentsOpen.add(curKey(focus));   // each current folds to its name, state and tally; the one tapped from the HUD (or opened before) stays open
+    const cut = (t) => t.length > 220 ? t.slice(0, 217).trimEnd() + '…' : t;
+    const CHEV = '<svg class="chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    list.innerHTML = names.map((name, k) => {
+        const it = items.find((x) => curKey(x.name) === curKey(name)); const h = hist.get(curKey(name)); const events = (h?.events || []).slice().reverse(); const seeds = events.filter((e) => e.seed).length;
+        const ev = (e, j) => `<li${j >= RECENT_MOMENTS ? ' class="older"' : ''}><button type="button" data-i="${e.i}" data-at="${e.at || 0}"><time>${e.when ? esc(e.when) : `Reply ${e.i + 1}`}${e.state ? `<em>${esc(e.state)}</em>` : ''}</time>${e.seed ? `<span class="seed">${esc(cut(e.seed))}</span>` : `<span class="shift">${esc(e.from ? `${e.from} → ${e.state}` : e.state)}</span>`}</button></li>`;
+        const older = Math.max(0, events.length - RECENT_MOMENTS);
+        return `<details class="current" data-k="${k}" data-key="${escAttr(curKey(name))}"${S.currentsOpen.has(curKey(name)) ? ' open' : ''}><summary><h4><span class="name">${esc(name)}</span>${h?.state ? `<em class="state">${esc(h.state)}</em>` : ''}${CHEV}</h4>` +
+            `<p class="tally">${seeds ? `${seeds} seed${seeds === 1 ? '' : 's'} planted` : 'No seed planted yet'}${events.length ? ` · ${events.length} moment${events.length === 1 ? '' : 's'}` : ''}</p></summary><div class="body">` +
+            (it ? `<p class="what">${esc(it.desc)}</p>${it.seeds ? `<p class="ideas"><b>Seed ideas</b>${esc(it.seeds)}</p>` : ''}` : '<p class="what">Tracked by the HUD, but no longer in the lorebook entry.</p>') +
+            (events.length ? `<ol class="events">${events.map(ev).join('')}</ol>${older ? `<button type="button" class="more" data-older="${older}">Show ${older} earlier</button>` : ''}` : '') + '</div></details>';
+    }).join('');   // the entry's own rule paragraph is written for the writer (tag syntax and all); the sheet's intro says it for the reader
+    if (focus) { const k = names.findIndex((n) => curKey(n) === curKey(focus)); const a = k >= 0 && list.querySelector(`.current[data-k="${k}"]`); if (a) { a.classList.add('focus'); setTimeout(() => a.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80); } }
+}
+async function openCurrents(focus = '') {
+    openSheet('#sheet-currents'); $('#current-note').textContent = '';
+    try { const r = await (await post('/api/lore', { op: 'currents' })).json(); if (r.error) throw new Error(r.error); S.currentsText = r.result.content; renderCurrents(r.result.content, focus); }
+    catch (e) { $('#currents-list').innerHTML = `<p class="quiet">Could not read the lorebook: ${esc(e.message)}</p>`; }
+}
+$('#opt-currents').onclick = () => openCurrents();
+$('#currents-list').addEventListener('click', (e) => {
+    const more = e.target.closest('button.more'); if (more) { const ol = more.previousElementSibling; const all = ol.classList.toggle('all'); more.textContent = all ? 'Show fewer' : `Show ${more.dataset.older} earlier`; return; }
+    const b = e.target.closest('button[data-i]'); if (!b) return; closeSheets(); setMode('play'); show(Number(b.dataset.i), Number(b.dataset.at) || 0);
+});
+$('#currents-list').addEventListener('toggle', (e) => { const d = e.target; if (!(d instanceof HTMLDetailsElement) || !d.dataset.key) return; S.currentsOpen ||= new Set(); if (d.open) S.currentsOpen.add(d.dataset.key); else S.currentsOpen.delete(d.dataset.key); }, true);   // remembered across re-renders (a save re-renders the list)
+$('#current-form').onsubmit = async (e) => {
+    e.preventDefault(); const note = $('#current-note');
+    const name = $('#current-name').value.replace(/[:|()]/g, ' ').replace(/\s+/g, ' ').trim(); const desc = $('#current-desc').value.trim();   // the HUD writes "Name (state) | Name (state)" and the entry "- Name: …", so those marks cannot be in a name
+    const seeds = $('#current-seeds').value.split(/\n|;/).map((s) => s.trim().replace(/^[-•]\s*/, '').replace(/[.;]\s*$/, '')).filter(Boolean);
+    if (!name) { $('#current-name').focus(); return; } if (!desc) { $('#current-desc').focus(); return; }
+    if (parseCurrentsEntry(S.currentsText || '').items.some((x) => curKey(x.name) === curKey(name))) { note.textContent = `"${name}" is already a current.`; return; }
+    const text = `- ${name}: ${/[.!?…]$/.test(desc) ? desc : desc + '.'}${seeds.length ? ` Seeds: ${seeds.join('; ')}.` : ''}`;
+    note.textContent = 'saving…';
+    try {
+        const r = await (await post('/api/lore', { op: 'current', args: { text } })).json(); if (r.error) throw new Error(r.error);
+        if (r.content) S.currentsText = r.content; renderCurrents(S.currentsText, name); for (const id of ['#current-name', '#current-desc', '#current-seeds']) $(id).value = '';
+        note.textContent = r.result === 'already there' ? 'That one is already in the book.' : 'Saved. The writer seeds it from the next reply on, and the HUD starts tracking it.';
+    } catch (err) { note.textContent = 'Not saved: ' + err.message; }
+};
 // quick inputs: a sheet of moves, each explained, inserted into the line (or run) on tap
 const QUICK = [
     { id: 'say', label: 'Say', desc: 'A line Sean speaks, in quotes. The narrator voices it and plays it through.', ex: '"Yeah. I could go for food."', insert: '"|"' },
@@ -1309,6 +1804,7 @@ const QUICK = [
     { id: 'song', label: 'Song', desc: 'Name a song; its lyrics reach the writer for this turn and it shows as now playing.', ex: '[[Numb - Linkin Park]]', insert: '[[| - ]]' },
     { id: 'ooc', label: 'Out of character', desc: 'A note to the writer, not to the story.', ex: '[OOC: keep Mirko out of this scene]', insert: '[OOC: |]' },
     { id: 'secret', label: 'Author\'s secret', desc: 'A truth only the writer knows, kept in the lorebook for the whole story: a hidden identity, a quirk nobody has named yet, a reveal to save.', ex: 'Truth / Public face / Known by', run: 'secrets' },
+    { id: 'current', label: 'Undercurrent', desc: 'A slow pull the writer keeps seeding one small detail at a time until Sean picks it up: a rivalry, a debt, a thing nobody says. Lives in the lorebook; the HUD tracks it.', ex: 'Name / what it is / example seeds', run: 'currents' },
     { id: 'impersonate', label: 'Draft my line', desc: 'The writer drafts Sean\'s next line from the scene; you can edit it before sending.', ex: '', run: 'impersonate' },
     { id: 'image', label: 'Attach an image', desc: 'Send a picture with your line (the writer sees it).', ex: '', run: 'image' },
     { id: 'continue', label: 'Continue the reply', desc: 'Let the writer keep going from where the last reply stopped.', ex: '', run: 'continue' },
@@ -1327,8 +1823,9 @@ $('#quick-msg').addEventListener('click', (e) => {
     if (S.generating) { status('the writer is busy'); setTimeout(() => status(''), 2000); return; }
     closeSheets();
     confirmBar(`Delete ${m.is_user ? 'your line' : `${m.name || 'the'} reply`} (${i + 1})? This cannot be undone.`, async () => {
-        status('deleting'); const r = await (await post('/api/delete', { i })).json(); status('');
-        if (r.result !== 'ok') { status('delete failed: ' + r.result); setTimeout(() => status(''), 3000); return; }
+        if (S.generating) { say('the writer is busy'); return; }
+        status('deleting'); const r = await postJ('/api/delete', { i }); status('');
+        if (!r.ok) { say('delete failed: ' + busyMsg(r.error), 3000); return; }
         await refresh({ goto: Math.max(0, Math.min(i, S.messages.length - 2)) });
     });
 });
@@ -1337,16 +1834,19 @@ $('#guide-form').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-guided]'); if (!b) return; const text = $('#guide-text').value.trim(); if (!text) { $('#guide-text').focus(); return; }
     if (S.generating) { status('the writer is busy'); setTimeout(() => status(''), 2000); return; }
     closeSheets(); status(b.dataset.guided === 'regen' ? 'redoing with your direction' : b.dataset.guided === 'continue' ? 'continuing with your direction' : 'writing with your direction');
-    const r = await (await post('/api/guided', { kind: b.dataset.guided, text, member: $('#guide-who').value })).json();
-    if (/^no |empty/.test(String(r.result))) status('guided move failed: ' + r.result); else $('#guide-text').value = '';
+    const res = await post('/api/guided', { kind: b.dataset.guided, text, member: $('#guide-who').value }); const r = await res.json().catch(() => ({}));
+    // a redo that never started ('not started: ...') and a 409 busy kept the "redoing" status and cleared the direction (2026-11-11)
+    const why = String(r.result ?? r.error ?? res.status);
+    if (!res.ok || /^(no |not started|empty)/.test(why)) status('guided move failed: ' + why); else $('#guide-text').value = '';
 });
 $('#quick-list').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-quick]'); if (!b) return; const q = QUICK.find((x) => x.id === b.dataset.quick); if (!q) return;
     if (q.form === 'think') { $('#think-form').hidden = false; $('#think-who').focus(); return; }
-    if (q.form === 'guided') { const f = $('#guide-form'); f.hidden = false; if (!$('#guide-text').value) $('#guide-text').value = $('#input').value.trim(); const sel = $('#guide-who'); const live = (S.castInfo || []).filter((c) => !c.muted).map((c) => c.name); sel.innerHTML = ['<option value="">Whoever the story picks</option>', ...(S.members || []).map((n) => `<option value="${esc(n)}"${live.length === 1 && live[0] === n ? ' selected' : ''}>${esc(n)}</option>`)].join(''); $('#guide-text').focus(); return; }
+    if (q.form === 'guided') { const f = $('#guide-form'); f.hidden = false; if (!$('#guide-text').value) $('#guide-text').value = $('#input').value.trim(); const sel = $('#guide-who'); const live = (S.castInfo || []).filter((c) => !c.muted).map((c) => c.name); sel.innerHTML = ['<option value="">Whoever the story picks</option>', ...(S.members || []).map((n) => `<option value="${escAttr(n)}"${live.length === 1 && live[0] === n ? ' selected' : ''}>${esc(n)}</option>`)].join(''); $('#guide-text').focus(); return; }
     if (q.run === 'impersonate') { closeSheets(); status('drafting'); const r = await (await post('/api/impersonate', { hint: $('#input').value.trim() })).json(); status(''); if (r.text) useChoice(r.text); return; }
     if (q.run === 'image') { closeSheets(); $('#file-pick').click(); return; }
     if (q.run === 'secrets') { openSecrets(); return; }
+    if (q.run === 'currents') { openCurrents(); return; }
     if (q.run === 'continue') { closeSheets(); slash('/continue'); return; }
     closeSheets(); const inp = $('#input'); const [before, after] = q.insert.split('|'); const cur = inp.value.trim(); const pos = (cur ? cur + ' ' : '').length + before.length;
     inp.value = (cur ? cur + ' ' : '') + before + (after || ''); inp.dispatchEvent(new Event('input')); inp.focus(); inp.setSelectionRange(pos, pos);
@@ -1366,13 +1866,18 @@ function clearAttach() { S.attach = null; $('#attach-row').hidden = true; $('#at
 $('#attach-clear').onclick = clearAttach;
 window.addEventListener('resize', () => { if (S.cur >= 0) renderCast(); });
 document.addEventListener('vnp:dock', () => { if (S.cur >= 0) renderMindBanner(); });
-window.addEventListener('popstate', (e) => { const st = e.state; if (st && typeof st.cur === 'number' && S.messages[st.cur]) { if (S.mode !== 'play') setMode('play'); show(st.cur, st.page, { push: false }); } });
+window.addEventListener('popstate', (e) => {
+    if (S.skipPop) { S.skipPop = false; return; }   // closeSheets popped its own entry
+    if (hideSheets()) { hideConfirm(); document.dispatchEvent(new CustomEvent('vnp:sheet', { detail: null })); return; }   // back with a sheet open: close it, stay on the page
+    if (!$('#confirm').hidden) { hideConfirm(); history.pushState({ cur: S.cur, page: S.page }, ''); return; }
+    const st = e.state; if (st && typeof st.cur === 'number' && S.messages[st.cur]) { if (S.mode !== 'play') setMode('play'); show(st.cur, st.page, { push: false }); }
+});
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#opt-install').hidden = false; });
 $('#opt-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#opt-install').hidden = true; };
 
 // ---------- boot ----------
-try { S.voice = localStorage.getItem('vnp_voice') !== '0'; S.camera = localStorage.getItem('vnp_camera') !== '0'; S.mix = localStorage.getItem('vnp_mix') !== '0'; $('#opt-mix').setAttribute('aria-pressed', String(S.mix)); const sz = localStorage.getItem('vnp_size'); if (sz) { document.documentElement.dataset.size = sz; document.querySelectorAll('.seg [data-size]').forEach((x) => x.classList.toggle('on', x.dataset.size === sz)); } } catch { /* ignore */ }
+try { S.voice = localStorage.getItem('vnp_voice') !== '0'; S.camera = localStorage.getItem('vnp_camera') !== '0'; S.mix = localStorage.getItem('vnp_mix') !== '0'; $('#opt-mix').setAttribute('aria-pressed', String(S.mix)); const sz = localStorage.getItem('vnp_size'); if (sz) { document.documentElement.dataset.size = sz; document.querySelectorAll('.seg [data-size]').forEach((x) => { x.classList.toggle('on', x.dataset.size === sz); x.setAttribute('aria-pressed', String(x.dataset.size === sz)); }); } } catch { /* ignore */ }
 $('#opt-voice').setAttribute('aria-pressed', String(S.voice)); $('#opt-voice svg use').setAttribute('href', S.voice ? '#i-voice' : '#i-mute');
 $('#opt-camera').setAttribute('aria-pressed', String(S.camera)); $('#frame').dataset.camera = S.camera ? 'on' : 'off';
 history.replaceState({ cur: -1, page: 0 }, '');
@@ -1380,7 +1885,17 @@ try { S.rig = localStorage.getItem('vnp_rig') === '0' ? null : createRig($('#fra
 try { S.ov = createOverlay($('#frame'), $('#cast'), { colorOf: (k) => ROSTER[k]?.[1], labelOf: (k) => ROSTER[k]?.[0] }); } catch { S.ov = null; }
 sfx.init({ context: mixContext }).then(() => { $('#opt-sfx').setAttribute('aria-pressed', String(sfx.state.on)); $('#opt-sfx-vol').value = String(sfx.state.vol); });
 if (S.rig) $('#frame').classList.add('rig'); $('#opt-rig').setAttribute('aria-pressed', String(!!S.rig));
-Promise.all([fetch('/cast.json').then((r) => r.json()), fetch('/api/assets').then((r) => r.json())]).then(([c, a]) => { S.cast = c; S.assets = a; for (const [l, v] of Object.entries(a.pool?.assigned || {})) poolRegister(`npc:${l}`, v.name, a.big[`npc:${l}`]); if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); } }).catch(() => status('assets unavailable'));
+// the cast and the art index: retried with a growing pause until they come (a server still starting, a phone waking up on a weak
+// signal) instead of leaving the stage without voices or sprites until a reload (audit 2026-11-10)
+const getJ = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
+(async function bootData(wait = 2000) {
+    try {
+        const [c, a] = await Promise.all([getJ('/cast.json'), getJ('/api/assets')]);
+        S.cast = c; S.assets = a; for (const [l, v] of Object.entries(a.pool?.assigned || {})) poolRegister(`npc:${l}`, v.name, a.big[`npc:${l}`]);
+        if (S.cur >= 0) { renderScene(); renderPage(); renderScript(); renderScrubTicks(); }
+        if ($('#status').textContent === 'assets unavailable: retrying') status('');
+    } catch { status('assets unavailable: retrying'); setTimeout(() => bootData(Math.min(30000, wait * 2)), wait); }
+})();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 window.vnp = { S, setMode, renderScript, show, eyecatch, handoff, startCard, renderVoicesChip, refresh, playFx, openSheet, closeSheets, post, slash, useChoice, status, esc, canon, spriteSrc, folderFor, keyOf, spriteFor, stageCast, avatarHtml, analyzeBeat, stageBeats };   // extras.mjs and the phone-emulation probe drive the player through this
 // the page is sized to the window, re-measured when the keyboard closes, the window resizes or the app comes back (2026-10-29:

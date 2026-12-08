@@ -8,9 +8,10 @@
 //      oppressive dread/grief miasma tendrils, unspoken tension pressure & deck-rim lightning, and epiphany god-rays)
 //   4. Signature Character Auras & Overhead Pixel Emote Popups using PixelLab pixel-art sprites
 //   5. Remade & Multi-Frame Animated Pixel Portrait Cut-In Cards (.port) with pixel-art emote badges
-const now = () => performance.now() / 1000, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+// window.__vnClock (ult.mjs): the stage clock, which stops during a hit-stop; falls back to the wall clock
+const now = () => (window.__vnClock ? window.__vnClock() : performance.now() / 1000), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const SPARKS = { sean: 1, juri: .65 };
-const isRed = (c) => c?.key === 'sean' && /sean_(kayama|casual)/.test(c.src || '');   // + the 2026-11-01 casual set   // Sean's redesigned costume: red-orange lightning (2026-11-01)
+const isRed = (c) => c?.key === 'sean' && /sean_(kayama|casual|r4)/.test(c.src || '');   // + the 2026-11-01 casual set   // Sean's redesigned costume: red-orange lightning (2026-11-01)
 const AURA = new Set(['mirko', 'momo', 'midnight']);
 const LABELS = { sean: 'SEAN // RAIJIN', mirko: 'MIRKO // RUMI USAGIYAMA', momo: 'MOMO YAOYOROZU // CREATI', midnight: 'MIDNIGHT // NEMURI KAYAMA', juri: 'JURI // LITTLE ECHO' };
 const SUBS = { romance: '💘 HEARTBEAT CLIMAX // DOKI-DOKI', dualgaze: '⚡ LOCKED GAZE // UNSPOKEN TENSION', awakening: '🔥 PLUS ULTRA // OVERCLOCK AWAKENING', drama: '⚡ DRAMATIC TURNING POINT' };
@@ -49,6 +50,7 @@ function imgOf(url) {
 }
 const okImg = (im) => im && im.complete && !im._failed && im.naturalWidth > 0;
 const vfxImg = (name) => imgOf(`/pixel/vfx/${name}.png`);
+const reducedNow = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 
 // WebGL shader for pixel portrait cut-in cards (.port-gl): renders live Raijin golden eye bloom, iris core flare,
 // specular catchlights, blinking, and rim light directly on the 176×176 / 4-frame strip pixel portrait sprites.
@@ -141,12 +143,12 @@ function attachPortraitWebGL(wrap, o) {
         return [e[0], e[1], w, e[3] || w * 0.65];
     };
 
-    const tStart = now();
+    const tStart = now(), hold = reducedNow();   // reduced motion: one still frame (eyes open, first strip frame), then the loop ends
     const tick = () => {
         if (!wrap.isConnected) return;
-        requestAnimationFrame(tick);
+        if (!ready || !hold) requestAnimationFrame(tick);
         if (!ready) return;
-        const t = now() - tStart;
+        const t = hold ? 0 : now() - tStart;
         const blinkCycle = t % 3.2;
         const blink = blinkCycle > 3.04 ? Math.sin(((blinkCycle - 3.04) / 0.16) * Math.PI) : 0;
         gl.viewport(0, 0, glCv.width, glCv.height);
@@ -181,24 +183,45 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
 
     let cutin = null, duo = null, quake = 0, cast = [];
     let moodfx = null; // { mode: 'romance'|'fluster'|'dread'|'tension'|'epiphany', who, t0, until, level, particles: [], subType }
-    const envState = { where: '', time: 'day', weather: null, biome: 'indoor_sun', motes: [], splashes: [], stormNext: 0, stormFlash: 0 };
+    const envState = { where: '', time: 'day', weather: null, biome: 'indoor_sun', motes: [], pm: [], splashes: [], stormNext: 0, stormFlash: 0 };
+    // Reduced motion (audit, Tier 4): the decorative layers (biome motes and light shafts, weather, sparks, auras, floating hearts,
+    // mood particles, the quake) are skipped and story moments are held still. The loop parks itself while the page is hidden or,
+    // with reduced motion, once nothing is left to show; every ov call below wakes it (it used to spin forever regardless).
+    const RM = window.matchMedia?.('(prefers-reduced-motion: reduce)'); let still = !!RM?.matches, on = true, running = false, raf = 0;
 
     // Preload core PixelLab VFX sprites
     ['sakura_petal', 'pixel_heart', 'star_glint', 'lightning_arc', 'steam_puff', 'sweat_drop', 'anger_vein', 'miasma_wisp', 'firefly_orb', 'snowflake', 'rain_splash', 'creation_crystal', 'lunar_crescent', 'aroma_petal', 'maple_leaf', 'tear_mote'].forEach(vfxImg);
 
+    // 2026-12-04 (user: location ambience): place layers drawn by drawPlace() come first; the old time-of-day biomes stay as the
+    // fallback. Word boundaries fix "Kamino Ward" reading as a prison ward and "cellar" as a cell; fireflies only outdoors in nature.
+    const PLACE = new Set(['harbor', 'city_night', 'lamplight', 'steam', 'stadium', 'shrine', 'cellar', 'creek_day']);
     function detectBiome(where, time, weather) {
         const w = String(where || '').toLowerCase();
         if (weather === 'rain' || weather === 'storm') return 'stormy';
         if (weather === 'snow') return 'snowy';
-        if (/tartarus|cell|ward|prison|interrogat|underground|bunker|sewer|morgue/.test(w)) return 'cell_cold';
-        if (time === 'night' || /night|rooftop|roof|midnight|alley|balcony/.test(w)) return 'night_fireflies';
+        if (/tartarus|prison|interrogat|morgue|\bcells?\b|holding cell|detention/.test(w)) return 'cell_cold';
+        if (/cellar|basement|tunnel|underground|bunker|sewer|vault|crawl ?space|catacomb/.test(w)) return 'cellar';
+        if (/kitchen|\bstall\b|ramen|izakaya|restaurant|diner|caf[eé]|bakery|onsen|bath ?house|noodle|yatai|kuroda|teahouse|tea house/.test(w)) return 'steam';
+        if (/stadium|arena|\bgym\b|dojo|training (ground|hall)|\bring\b|coliseum/.test(w)) return 'stadium';
+        if (/shrine|temple|cemetery|graveyard|\bgraves?\b|altar|funeral|memorial/.test(w)) return 'shrine';
+        if (/\bpiers?\b|\bdocks?\b|wharf|harbou?r|\bport\b|\bbay\b|canal|sea ?wall|quay|barge|dry-?dock|marina|waterfront|beach|shore|\block (one|two|three|four|\d)|ferry|oil rig/.test(w)) return 'harbor';
+        const nature = /creek|nagano|kamiida|mountain|river|forest|woods|village|field|meadow|hillside|valley|\bpark\b|garden|campsite|orchard/.test(w);
+        if (nature) return time === 'night' ? 'night_fireflies' : time === 'dusk' ? 'dusk_embers' : 'creek_day';
+        const indoor = /house|\bflat\b|apartment|\broom\b|home|bedroom|office|boardroom|\bhall\b|lobby|clinic|hospital|\blab\b|corridor|hallway|genkan|engawa|studio|\bshop\b|garage|lounge|\bbar\b|\bcar\b|\bvan\b|dorm|classroom|library|tatami|sofa|couch/.test(w);
+        const city = /office|boardroom|tower|\bfloor\b|rooftop|\broof\b|highway|viaduct|street|alley|downtown|\bcity\b|plaza|crossing|balcony|window|thunder rabbit|shibuya|ginza|chiyoda|roppongi|shinjuku|skyline/.test(w);
+        if (time === 'night' || time === 'dusk') {
+            if (city) return 'city_night';
+            if (indoor) return time === 'night' ? 'lamplight' : 'dusk_embers';
+            if (time === 'night') return 'city_night';
+        }
         if (time === 'dusk' || /dusk|sunset|evening|twilight/.test(w)) return 'dusk_embers';
-        if (/courtyard|campus|park|garden|gate|shrine|street|outside|yard|woods|forest|plaza/.test(w)) return 'outdoor_sakura';
+        if (/courtyard|campus|gate|street|outside|yard|plaza/.test(w)) return 'outdoor_sakura';
         return 'indoor_sun';
     }
 
     const ov = {
-        canvas: cv, on: true,
+        canvas: cv,
+        get on() { return on; }, set on(v) { on = !!v; if (on) kick(); },
         update(list) {   // [{ key, speaking, react, expr, src, face: { x, y, fd } }]
             cast = list;
             for (const w of list) {
@@ -210,7 +233,7 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
         },
         setScene({ where = '', time = 'day', weather = null } = {}) {
             const nextBiome = detectBiome(where, time, weather);
-            if (nextBiome !== envState.biome) envState.motes.length = 0;
+            if (nextBiome !== envState.biome) { envState.motes.length = 0; envState.pm.length = 0; }
             envState.where = where;
             envState.time = time || 'day';
             envState.weather = weather || null;
@@ -293,6 +316,8 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
             setTimeout(() => { wrap.classList.remove('in'); wrap.classList.add('out'); setTimeout(() => wrap.remove(), 380); }, o.ms || 2400);
         },
     };
+    // every call above may give the canvas something to draw: wake the loop after it (a no-op while it runs)
+    for (const k of ['update', 'setScene', 'surge', 'awaken', 'duo', 'emote', 'moodScene', 'cutin', 'portrait']) { const f = ov[k]; ov[k] = (...a) => { const r = f(...a); kick(); return r; }; }
 
     function size() {
         const dpr = Math.min(2, devicePixelRatio || 1), w = frame.clientWidth, h = frame.clientHeight;
@@ -328,6 +353,7 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
     // ---- 1. LIVING SCENE-BIOME ATMOSPHERE (Behind & Around Cast) ----
     function drawSceneBiome(t, dt, W, H, boxes) {
         const biome = envState.biome;
+        if (PLACE.has(biome)) { drawPlace(t, dt, W, H); return; }
         const anySpeaking = cast.some((c) => c.speaking);
 
         // A. Volumetric Window Light-Shafts (God-Rays) for sunlit indoor, outdoor sakura, or dusk
@@ -426,6 +452,97 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
                 } else {
                     ox.fillStyle = biome === 'cell_cold' ? `rgba(148, 215, 255, ${(alpha * 0.55).toFixed(3)})` : `rgba(255, 244, 210, ${(alpha * twinkle * 0.65).toFixed(3)})`;
                     ox.beginPath(); ox.arc(px, py, Math.max(1.5, sz * 0.14), 0, 6.28); ox.fill();
+                }
+            }
+        }
+        ox.restore();
+    }
+
+    // ---- 1b. PLACE LAYERS (2026-12-04): one light layer per kind of place, under the cast, all soft and slow ----
+    // harbor: sea mist low across the frame (+ far harbour lights after dark) · city_night: drifting window/street bokeh ·
+    // lamplight: a warm lamp glow and a few motes (indoors after dark) · steam: wisps rising from the bottom ·
+    // stadium: two floodlight cones and haze · shrine: incense curling up · cellar: dust falling through one cold shaft ·
+    // creek_day: slow leaves and seed fluff in soft daylight
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    function soft(x, y, rad, rgb, a) {
+        if (rad <= 0 || a <= 0.002) return;
+        const g = ox.createRadialGradient(x, y, 0, x, y, rad);
+        g.addColorStop(0, `rgba(${rgb}, ${a.toFixed(3)})`); g.addColorStop(1, `rgba(${rgb}, 0)`);
+        ox.fillStyle = g; ox.beginPath(); ox.arc(x, y, rad, 0, 6.283); ox.fill();
+    }
+    function cone(x, y, ang, len, spread, rgb, a) {
+        const x1 = x + Math.cos(ang - spread) * len, y1 = y + Math.sin(ang - spread) * len, x2 = x + Math.cos(ang + spread) * len, y2 = y + Math.sin(ang + spread) * len;
+        const g = ox.createLinearGradient(x, y, (x1 + x2) / 2, (y1 + y2) / 2);
+        g.addColorStop(0, `rgba(${rgb}, ${a.toFixed(3)})`); g.addColorStop(1, `rgba(${rgb}, 0)`);
+        ox.fillStyle = g; ox.beginPath(); ox.moveTo(x, y); ox.lineTo(x1, y1); ox.lineTo(x2, y2); ox.closePath(); ox.fill();
+    }
+    const PLACE_SPEC = {
+        harbor: { max: 11, rate: 2, make: () => ({ x: rnd(-.35, .9), y: rnd(.58, .95), vx: rnd(.006, .016), vy: 0, r: rnd(.22, .42), life: rnd(14, 22) }) },
+        city_night: { max: 16, rate: 2.4, make: () => ({ x: Math.random(), y: rnd(.04, .62), vx: rnd(-.004, .004), vy: rnd(-.004, .002), r: rnd(.018, .06), life: rnd(7, 13), hue: Math.random() }) },
+        lamplight: { max: 8, rate: 1.2, make: () => ({ x: rnd(.05, .95), y: rnd(.05, .7), vx: rnd(-.006, .006), vy: rnd(.002, .008), r: rnd(.003, .006), life: rnd(6, 10) }) },
+        steam: { max: 14, rate: 3, make: () => ({ x: Math.random() < .5 ? rnd(.02, .26) : rnd(.74, .98), y: rnd(.95, 1.04), vx: rnd(-.008, .008), vy: -rnd(.05, .075), r: rnd(.03, .05), life: rnd(4, 6.5) }) },
+        stadium: { max: 14, rate: 2.4, make: () => ({ x: Math.random(), y: rnd(0, .7), vx: rnd(-.006, .006), vy: rnd(.003, .01), r: rnd(.002, .005), life: rnd(5, 9) }) },
+        shrine: { max: 16, rate: 3.2, make: () => ({ x: Math.random() < .5 ? rnd(.12, .2) : rnd(.8, .88), y: 1.0, vx: 0, vy: -rnd(.035, .05), r: rnd(.008, .014), life: rnd(7, 10) }) },
+        cellar: { max: 16, rate: 2.6, make: () => ({ x: rnd(.36, .64), y: rnd(-.05, .5), vx: rnd(-.003, .003), vy: rnd(.012, .025), r: rnd(.0025, .005), life: rnd(5, 9) }) },
+        creek_day: { max: 9, rate: 1.1, make: () => ({ x: rnd(-.1, .7), y: rnd(-.05, .45), vx: rnd(.02, .04), vy: rnd(.02, .035), r: rnd(.012, .02), life: rnd(8, 12), leaf: Math.random() < .45 }) },
+    };
+    // far harbour lights: fixed spots per scene so they twinkle in place instead of wandering
+    const LIGHTS = Array.from({ length: 13 }, (_, i) => ({ x: (i + .5) / 13 + (Math.sin(i * 7.3) * .025), y: .22 + Math.sin(i * 3.1) * .03, warm: i % 3 !== 0, ph: i * 1.7 }));
+    function drawPlace(t, dt, W, H) {
+        // the picture ends where the subtitle deck starts: place everything in that band, not under the text
+        const sub = frame.querySelector('#sub'), fr = frame.getBoundingClientRect(), sr = sub?.getBoundingClientRect();
+        if (sr && sr.top > fr.top + 40) H = Math.min(H, (sr.top - fr.top) * (W / Math.max(1, fr.width)));
+        const biome = envState.biome, spec = PLACE_SPEC[biome], tm = envState.time, U = Math.min(W, H);
+        ox.save(); ox.globalCompositeOperation = 'lighter';
+        // fixed light first
+        if (biome === 'lamplight') {
+            const fl = .94 + .06 * Math.sin(t * 2.1) * Math.sin(t * 5.3);
+            soft(W * .16, H * .2, U * .95, '255, 176, 96', .17 * fl); soft(W * .88, H * .55, U * .6, '255, 150, 70', .09 * fl);
+        } else if (biome === 'stadium') {
+            const p = .85 + .15 * Math.sin(t * .6);
+            cone(W * .02, -H * .02, Math.PI * .3, H * 1.05, .13, '235, 242, 255', .09 * p); cone(W * .98, -H * .02, Math.PI * .7, H * 1.05, .13, '235, 242, 255', .09 * p);
+            ox.fillStyle = 'rgba(210, 220, 240, .035)'; ox.fillRect(0, 0, W, H * .8);
+        } else if (biome === 'cellar') {
+            const fl = Math.sin(t * 13) > .96 ? .55 : 1;
+            cone(W * .5, -H * .02, Math.PI / 2, H * .9, .16, '200, 214, 230', .15 * fl);
+        } else if (biome === 'creek_day') {
+            for (let i = 0; i < 2; i++) cone(W * (.22 + i * .45) + Math.sin(t * .3 + i) * W * .02, -H * .05, Math.PI * .58, H * .85, .09, '255, 246, 214', .11 * (.8 + .2 * Math.sin(t * .7 + i * 2)));
+        } else if (biome === 'harbor' && (tm === 'night' || tm === 'dusk')) {
+            for (const L of LIGHTS) {
+                const tw = .55 + .45 * Math.sin(t * (1.3 + L.ph * .2) + L.ph);
+                const rgb = L.warm ? '255, 190, 110' : '200, 225, 255';
+                soft(L.x * W, L.y * H, U * .028, rgb, .85 * tw * (tm === 'dusk' ? .55 : 1));
+                const g = ox.createLinearGradient(0, L.y * H, 0, L.y * H + H * .09);   // the reflection on the water
+                g.addColorStop(0, `rgba(${rgb}, ${(.32 * tw).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb}, 0)`);
+                ox.fillStyle = g; ox.fillRect(L.x * W - U * .003, L.y * H + U * .01, U * .006, H * .09);
+            }
+        }
+        // drifting particles (mist, steam and incense are haze, so they paint over the plate; the rest add light)
+        if (['harbor', 'steam', 'shrine'].includes(biome)) ox.globalCompositeOperation = 'source-over';
+        if (spec) {
+            if (envState.pm.length < spec.max && Math.random() < dt * spec.rate) envState.pm.push({ ...spec.make(), t0: t, seed: Math.random() * 10 });
+            for (let i = envState.pm.length - 1; i >= 0; i--) {
+                const m = envState.pm[i], age = t - m.t0; if (age > m.life) { envState.pm.splice(i, 1); continue; }
+                const u = age / m.life, fade = Math.sin(u * Math.PI);
+                let x = (m.x + m.vx * age) * W, y = (m.y + m.vy * age) * H;
+                if (biome === 'harbor') {   // long low mist banks: wide, flat, cold
+                    const rgb = tm === 'night' ? '150, 172, 205' : tm === 'dusk' ? '255, 196, 170' : '225, 235, 245';
+                    ox.save(); ox.translate(x, y); ox.scale(1, .26); soft(0, 0, m.r * W, rgb, .34 * fade); ox.restore();
+                } else if (biome === 'city_night') {
+                    const rgb = m.hue < .45 ? '255, 186, 102' : m.hue < .8 ? '140, 205, 255' : '255, 110, 120';
+                    soft(x, y, m.r * U * 1.4, rgb, .4 * fade * (.8 + .2 * Math.sin(t * 1.5 + m.seed)));
+                } else if (biome === 'steam') {
+                    x += Math.sin(age * 1.4 + m.seed) * W * .02; const rr = m.r * U * (1 + u * 2.2);
+                    soft(x, y, rr, '245, 245, 250', .2 * fade); soft(x, y, rr * 1.6, '240, 240, 245', .08 * fade);
+                } else if (biome === 'shrine') {   // incense: a thin thread that curls as it climbs
+                    x += Math.sin(age * 1.1 + m.seed) * W * .035 * u; soft(x, y, m.r * U * (1 + u * 3), '215, 215, 225', .32 * fade * (1 - u * .5));
+                } else if (biome === 'creek_day') {
+                    x += Math.sin(age * 1.3 + m.seed) * W * .03;
+                    if (!(m.leaf && drawPixelSprite('maple_leaf', x, y, m.r * U * 1.6, age * .8 + m.seed, .55 * fade))) soft(x, y, m.r * U * .45, '255, 252, 235', .5 * fade);
+                } else {   // lamplight, stadium, cellar: specks that catch the light
+                    const tw = .5 + .5 * Math.sin(t * 2.6 + m.seed * 4);
+                    const rgb = biome === 'lamplight' ? '255, 214, 160' : biome === 'cellar' ? '214, 222, 235' : '240, 244, 255';
+                    ox.fillStyle = `rgba(${rgb}, ${(.8 * fade * tw).toFixed(3)})`; ox.beginPath(); ox.arc(x, y, Math.max(1.6, m.r * U * 1.2), 0, 6.283); ox.fill();
                 }
             }
         }
@@ -711,6 +828,17 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
         ox.restore();
     }
 
+    // reduced motion: the mood as one still tint that fades in and out; no heartbeat, wisps, arcs or particles
+    const STILL_TINT = { romance: '251, 113, 133', fluster: '56, 189, 248', dread: '6, 4, 16', tension: '245, 158, 11', epiphany: '250, 204, 21' };
+    function drawMoodStill(t, W, H) {
+        if (!moodfx) return;
+        if (t >= moodfx.until) { moodfx = null; delete frame.dataset.moodScene; return; }
+        const fade = clamp((t - moodfx.t0) / 0.35, 0, 1) * clamp((moodfx.until - t) / 0.55, 0, 1), c = STILL_TINT[moodfx.mode] || STILL_TINT.tension;
+        const g = ox.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.26, W * 0.5, H * 0.45, Math.max(W, H) * 0.68);
+        g.addColorStop(0, `rgba(${c}, 0)`); g.addColorStop(1, `rgba(${c}, ${((moodfx.mode === 'dread' ? 0.55 : 0.24) * fade).toFixed(3)})`);
+        ox.fillStyle = g; ox.fillRect(0, 0, W, H);
+    }
+
     // ---- 4. ACTOR OVERHEAD PIXEL EMOTE POPUPS ----
     const EMOTE_SPRITE = {
         anger: 'anger_vein',
@@ -739,9 +867,9 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
         const fade = clamp(rem / 0.35, 0, 1);
         const spName = EMOTE_SPRITE[c.emote.kind] || 'star_glint';
         const ex = x0 + s * 0.66;
-        const ey = y0 + s * 0.19 - Math.sin(age * 5) * s * 0.015;
-        const sz = Math.max(24, s * 0.115) * pop;
-        drawPixelSprite(spName, ex, ey, sz, Math.sin(age * 6) * 0.12, fade);
+        const ey = y0 + s * 0.19 - (still ? 0 : Math.sin(age * 5) * s * 0.015);   // reduced motion: no bob, pop or wobble, just the badge
+        const sz = Math.max(24, s * 0.115) * (still ? 1 : pop);
+        drawPixelSprite(spName, ex, ey, sz, still ? 0 : Math.sin(age * 6) * 0.12, fade);
     }
 
     // ---- 5. RUN 2 (RAIJIN): ELECTRIC SPARKS + PIXELLAB LIGHTNING ARCS ----
@@ -840,7 +968,7 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
         ox.save(); ox.globalCompositeOperation = 'lighter';
         const g = ox.createRadialGradient(mx, my, 0, mx, my, R); g.addColorStop(0, `rgba(255,215,235,${(.24 * fade).toFixed(3)})`); g.addColorStop(.55, `rgba(255,190,140,${(.12 * fade).toFixed(3)})`); g.addColorStop(1, 'rgba(0,0,0,0)');
         ox.fillStyle = g; ox.fillRect(mx - R, my - R, R * 2, R * 2);
-        for (let i = 0; i < 10; i++) {
+        if (!still) for (let i = 0; i < 10; i++) {   // the rising hearts; reduced motion keeps only the glow
             const ph = i * 1.37 + age * .75;
             const bx = mx + Math.sin(ph * 1.3) * R * .48;
             const by = my + Math.cos(ph * .9) * R * .36 - (age * 22 % (R * .42));
@@ -862,51 +990,49 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
         const ease = (1 - Math.pow(1 - enter, 3)) * exit;
         const c = CH.get(sc.who), pChar = sc.partner ? CH.get(sc.partner) : null; if (!c) return;
         const isDual = sc.mode === 'dualgaze' && pChar, isRom = sc.mode === 'romance', isAwk = sc.mode === 'awakening';
-        const accA = isRom ? '#ff7eb6' : isAwk ? '#ffe875' : (isRed(c) ? '#ff5a1f' : colorOf(sc.who) || '#ffd23f'); const accB = pChar ? (isRed(pChar) ? '#ff5a1f' : colorOf(sc.partner) || '#ff5268') : accA;
+        const accA = '#c8322a', accB = '#c8322a';   // Night Bunko (2026-11-06): one accent, the vermilion seal
         const drawStripe = (ch, cy, bandH, tilt, slideDir, accent, labelSide) => {
             const im = ch.src ? imgOf(ch.src) : null; const fa = ch.face || { x: .5, y: .2, fd: .08 };
-            const span = clamp(fa.fd * 1.7, .095, .16); const slideX = (1 - ease) * W * .45 * slideDir;
+            const span = clamp(fa.fd * 1.7, .095, .16); const slideX = still ? 0 : (1 - ease) * W * .45 * slideDir;   // reduced motion: the band fades in where it stands
             ox.save(); ox.translate(W * .5 + slideX, cy); ox.rotate(tilt);
             ox.beginPath(); ox.rect(-W * .65, -bandH * .5, W * 1.3, bandH); ox.clip();
-            const bg = ox.createLinearGradient(-W * .6, 0, W * .6, 0);
-            if (isRom) { bg.addColorStop(0, 'rgba(42,10,32,.94)'); bg.addColorStop(.5, 'rgba(95,22,68,.92)'); bg.addColorStop(1, 'rgba(38,8,28,.94)'); }
-            else if (isAwk) { bg.addColorStop(0, 'rgba(28,18,6,.96)'); bg.addColorStop(.5, 'rgba(85,55,12,.94)'); bg.addColorStop(1, 'rgba(22,12,4,.96)'); }
-            else { bg.addColorStop(0, 'rgba(10,8,20,.96)'); bg.addColorStop(.5, 'rgba(32,18,52,.94)'); bg.addColorStop(1, 'rgba(10,8,20,.96)'); }
-            ox.fillStyle = bg; ox.fillRect(-W * .65, -bandH * .5, W * 1.3, bandH);
-            ox.save(); ox.globalCompositeOperation = 'lighter'; ox.strokeStyle = isRom ? 'rgba(255,190,225,.32)' : 'rgba(255,225,135,.32)';
-            for (let i = 0; i < 18; i++) { const ly = ((i / 18) - .5) * bandH * .92, lx = -W * .6 + ((age * 900 + i * 170) % (W * 1.2)); ox.lineWidth = 1.5 + (i % 3); ox.beginPath(); ox.moveTo(lx, ly); ox.lineTo(lx + 180 + (i % 4) * 65, ly); ox.stroke(); }
-            ox.restore();
+            ox.fillStyle = 'rgba(7,7,11,.94)'; ox.fillRect(-W * .65, -bandH * .5, W * 1.3, bandH);   // the ink field; no speed lines, no gradient
             if (okImg(im)) { const zoomW = bandH / span; const offX = labelSide > 0 ? -W * .12 : W * .12; ox.imageSmoothingEnabled = true; ox.drawImage(im, offX - fa.x * zoomW, -fa.y * zoomW, zoomW, zoomW); }
             ox.restore();
             ox.save(); ox.translate(W * .5 + slideX, cy); ox.rotate(tilt);
-            ox.strokeStyle = accent; ox.lineWidth = Math.max(3, H * .0055); ox.shadowColor = accent; ox.shadowBlur = 18;
+            ox.strokeStyle = accent; ox.lineWidth = Math.max(1.5, H * .002); ox.shadowBlur = 0;
             ox.beginPath(); ox.moveTo(-W * .65, -bandH * .5); ox.lineTo(W * .65, -bandH * .5); ox.moveTo(-W * .65, bandH * .5); ox.lineTo(W * .65, bandH * .5); ox.stroke();
             const tagFont = Math.max(12, Math.round(bandH * .14));
-            ox.font = `700 ${tagFont}px "Barlow Condensed", "Arial Narrow", sans-serif`; ox.fillStyle = '#ffffff'; ox.textAlign = labelSide > 0 ? 'right' : 'left';
+            ox.font = `700 ${Math.round(tagFont * .78)}px "BIZ UDPGothic", sans-serif`; ox.letterSpacing = '0.22em'; ox.fillStyle = '#f2ead8'; ox.textAlign = labelSide > 0 ? 'right' : 'left';
             ox.fillText(LABELS[ch.key] || (labelOf(ch.key) || ch.key).toUpperCase(), labelSide * W * .44, -bandH * .5 + tagFont * 1.15);
             ox.restore();
         };
         ox.save(); ox.globalAlpha = ease;
         if (isDual) {
             const bandH = Math.round(H * .17);
-            drawStripe(c, H * .3, bandH, -.055, -1, accA, 1); drawStripe(pChar, H * .5, bandH, -.055, 1, accB, -1);
-            ox.save(); ox.translate(W * .5, H * .4); ox.rotate(-.055); ox.globalCompositeOperation = 'lighter'; ox.strokeStyle = '#ffffff'; ox.lineWidth = 3; ox.shadowColor = accA; ox.shadowBlur = 20;
-            ox.beginPath(); ox.moveTo(-W * .48, 0); ox.lineTo(W * .48, 0); ox.stroke(); ox.fillStyle = '#fff'; star(Math.sin(age * 8) * W * .15, 0, bandH * .18, age * 6); ox.restore();
-        } else { const bandH = Math.round(H * .2); drawStripe(c, H * .36, bandH, -.055, -1, accA, 1); }
+            drawStripe(c, H * .3, bandH, 0, -1, accA, 1); drawStripe(pChar, H * .5, bandH, 0, 1, accB, -1);   // square bands: no skew in the bunko
+            ox.save(); ox.translate(W * .5, H * .4); ox.rotate(0); ox.strokeStyle = accA; ox.lineWidth = 1.5; ox.shadowBlur = 0;
+            ox.beginPath(); ox.moveTo(-W * .48, 0); ox.lineTo(W * .48, 0); ox.stroke(); ox.restore();
+        } else { const bandH = Math.round(H * .2); drawStripe(c, H * .36, bandH, 0, -1, accA, 1); }
         const subY = isDual ? H * .66 : H * .52;
         ox.save(); ox.translate(W * .5, subY);
         const pillW = Math.min(W * .86, 760), pillH = sc.quote ? Math.round(H * .062) : Math.round(H * .038);
-        ox.fillStyle = 'rgba(8,5,16,.88)'; ox.strokeStyle = accA; ox.lineWidth = 2; ox.beginPath(); ox.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 8); ox.fill(); ox.stroke();
-        ox.font = `700 ${Math.max(12, Math.round(H * .019))}px "Barlow Condensed", "Arial Narrow", sans-serif`; ox.fillStyle = accA; ox.textAlign = 'center';
-        ox.fillText(sc.sub, 0, sc.quote ? -pillH * .18 : pillH * .14);
-        if (sc.quote) { ox.font = `italic 600 ${Math.max(13, Math.round(H * .02))}px Literata, Georgia, serif`; ox.fillStyle = '#fff7fb'; const q = sc.quote.length > 64 ? sc.quote.slice(0, 61) + '...' : sc.quote; ox.fillText(`"${q.replace(/^["“]|["”]$/g, '')}"`, 0, pillH * .3); }
+        ox.fillStyle = 'rgba(7,7,11,.94)'; ox.strokeStyle = accA; ox.lineWidth = 1; ox.beginPath(); ox.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 2); ox.fill(); ox.stroke();
+        ox.font = `700 ${Math.max(11, Math.round(H * .015))}px "BIZ UDPGothic", sans-serif`; ox.letterSpacing = '0.22em'; ox.fillStyle = accA; ox.textAlign = 'center';
+        ox.fillText(String(sc.sub).replace(/^[^A-Za-z0-9]+/, ''), 0, sc.quote ? -pillH * .18 : pillH * .14);   // the printed word, no glyph
+        if (sc.quote) { ox.font = `400 ${Math.max(14, Math.round(H * .021))}px "BIZ UDPMincho", Literata, serif`; ox.letterSpacing = '0px'; ox.fillStyle = '#f2ead8'; const q = sc.quote.length > 64 ? sc.quote.slice(0, 61) + '...' : sc.quote; ox.fillText(`"${q.replace(/^["“]|["”]$/g, '')}"`, 0, pillH * .3); }
         ox.restore(); ox.restore();
     }
 
     let frameN = 0, lastT = now();
+    function kick() { if (running) return; running = true; lastT = now(); raf = requestAnimationFrame(loop); }
+    function park() { cancelAnimationFrame(raf); running = false; ox.clearRect(0, 0, cv.width, cv.height); }
+    // with reduced motion the canvas only carries story moments; once they have all run out there is nothing left to draw
+    const live = (t) => cutin || moodfx || duo || [...CH.values()].some((c) => c.emote && t < c.emote.until);
     function loop() {
-        requestAnimationFrame(loop);
-        if (!ov.on || document.hidden) return;
+        raf = requestAnimationFrame(loop);   // asked first, so a throw in one draw does not end the loop for good
+        if (!on || document.hidden || !frame.clientWidth) { park(); return; }
+        if (still) quake = 0;
         const r = (++frameN % 30 === 0 || !cv.width) ? size() : cv.width / Math.max(1, frame.clientWidth);
         const t = now(), dt = Math.min(0.1, Math.max(0.001, t - lastT)); lastT = t;
         const fr = frame.getBoundingClientRect();
@@ -922,19 +1048,21 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
             boxes.set(c.key, { x0, y0, s, alpha, a });
         }
 
-        // 1. Living Scene-Biome Atmosphere
-        drawSceneBiome(t, dt, W, H, boxes);
+        // 1. Living Scene-Biome Atmosphere (decorative: off with reduced motion)
+        if (!still) drawSceneBiome(t, dt, W, H, boxes);
 
-        // 2. Per-character auras, sparks & overhead pixel emotes
+        // 2. Per-character auras, sparks & overhead pixel emotes (reduced motion keeps only the emote badge)
         for (const [k, box] of boxes) {
             const c = CH.get(k); if (!c) continue;
             c.hop *= .9; c.glowK *= .985; c.lit = lerp(c.lit, box.a.classList.contains('dimmed') ? .66 : 1, .08);
             const { x0, y0, s, alpha } = box;
             if (quake > .01) { ox.save(); ox.translate(quake * (Math.random() - .5) * s * .02, quake * (Math.random() - .5) * s * .02); }
             ox.globalAlpha = alpha;
-            if (c.awakenedUntil && t < c.awakenedUntil) drawAwakenedAura(c, t, s, x0, y0);
-            if (SPARKS[c.key]) drawSparks(c, t, s, x0, y0);
-            if (AURA.has(c.key)) drawSignatureAura(c, t, s, x0, y0);
+            if (!still) {
+                if (c.awakenedUntil && t < c.awakenedUntil) drawAwakenedAura(c, t, s, x0, y0);
+                if (SPARKS[c.key]) drawSparks(c, t, s, x0, y0);
+                if (AURA.has(c.key)) drawSignatureAura(c, t, s, x0, y0);
+            }
             drawActorEmote(c, t, s, x0, y0);
             ox.globalAlpha = 1;
             if (quake > .01) ox.restore();
@@ -943,14 +1071,19 @@ export function createOverlay(frame, castEl, { colorOf, labelOf }) {
 
         // 3. Duo Romance & Full-Screen Emotional Cinema
         drawDuo(t, boxes);
-        drawMoodCinema(t, dt, W, H, boxes, r);
+        if (still) drawMoodStill(t, W, H); else drawMoodCinema(t, dt, W, H, boxes, r);
 
-        // 4. Interactive Dialogue-Deck Weather Physics
-        drawWeatherOnStage(t, dt, W, H, r);
+        // 4. Interactive Dialogue-Deck Weather Physics (rain, snow and storm flashes: off with reduced motion)
+        if (!still) drawWeatherOnStage(t, dt, W, H, r);
 
         // 5. Eye-stripe story cut-in
         drawStoryCutin(t);
+
+        if (still && !live(t)) park();   // nothing left to show: rest until the next ov call
     }
-    size(); new ResizeObserver(() => size()).observe(frame); requestAnimationFrame(loop);
+    size(); new ResizeObserver(() => { size(); kick(); }).observe(frame);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+    RM?.addEventListener?.('change', () => { still = RM.matches; envState.motes.length = 0; envState.splashes.length = 0; kick(); });
+    kick();
     return ov;
 }

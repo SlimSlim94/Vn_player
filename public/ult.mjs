@@ -54,3 +54,24 @@ export function play({ title, color, onSwap }) {
         document.body.classList.remove('ult-on'); void document.body.offsetWidth; document.body.classList.add('ult-on'); setTimeout(() => document.body.classList.remove('ult-on'), 3000);
     }, 420);
 }
+
+// ---- Impact frames + hit-stop (2026-12-04, user) ----
+// A landed hit: two impact frames (an inverted mono negative, then a hard black-and-white frame with a burst of speed lines),
+// a short freeze where the whole stage holds still (CSS animations paused, and the rig/overlay clock stops via
+// window.__vnClock), then the release: the caller plays its shake, rings and pops. Returns the ms until the release
+// (0 = play now: reduced motion, or another hit started less than half a second ago).
+let frozenAt = null, frozenTotal = 0, lastHit = 0;
+window.__vnClock = () => ((frozenAt ?? performance.now()) - frozenTotal) / 1000;
+function freeze(ms) {
+    if (frozenAt != null) return; frozenAt = performance.now();
+    setTimeout(() => { frozenTotal += performance.now() - frozenAt; frozenAt = null; }, ms);
+}
+export function hit({ heavy = false, color = '#ffffff', x = 50, y = 46 } = {}) {
+    const t = performance.now(); if (reduced() || t - lastHit < 500) return 0; lastHit = t;
+    const f = document.getElementById('frame'); if (!f) return 0;
+    const F1 = 55, F2 = 60, HOLD = heavy ? 190 : 120;
+    const a = layer('imp-neg'); drop(a, F1);
+    setTimeout(() => { drop(layer('imp-burst', { '--x': `${x}%`, '--y': `${y}%`, '--c': color }), F2); }, F1);
+    setTimeout(() => { f.classList.add('hitstop'); freeze(HOLD); setTimeout(() => f.classList.remove('hitstop'), HOLD); }, F1 + F2);
+    return F1 + F2 + HOLD;
+}
