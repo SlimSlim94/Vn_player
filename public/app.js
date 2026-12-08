@@ -732,6 +732,9 @@ function setMode(mode) {
     $('#frame').classList.toggle('dim', mode !== 'play');
     $('#btn-read').setAttribute('aria-pressed', String(mode === 'read'));
     $('#btn-resume').hidden = mode !== 'read';
+    const rcur = $('#btn-resume-cur');
+    if (rcur) { rcur.hidden = mode !== 'read' || S.page <= 0; rcur.textContent = `Resume beat ${S.page + 1}`; }
+    const rp = $('#read-prog'); if (rp) rp.hidden = mode !== 'read';
     if (mode !== 'play') { stopAudio(); clearTimeout(S.autoTimer); sfx.weather(null); }
     updateGenBar();
 }
@@ -873,6 +876,11 @@ function stepMind(d) {
     const i = Math.max(0, minds.findIndex((m) => m.who === S.mindActive));
     S.mindWho = minds[(i + d + minds.length) % minds.length].who; S.mindDir = d > 0 ? 'r' : 'l'; S.mindOpen = true; renderMindBanner();
 }
+function syncSubOverflow() {
+    const el = $('#sub-line'); if (!el) return;
+    const more = el.scrollHeight - el.clientHeight - el.scrollTop > 6;
+    el.classList.toggle('can-scroll', more);
+}
 function ensureSubChrome() {
     const sub = $('#sub');
     if (!sub.querySelector('#sub-head')) {
@@ -930,6 +938,11 @@ function renderPage() {
             S.twEnd = Date.now() + (READ.reveal ? tw.ms : 0);
         }
         sub.classList.remove('swap');
+        syncSubOverflow();
+        clearTimeout(S.twTimer);
+        const rem = S.twEnd ? Math.max(0, S.twEnd - Date.now()) : 0;
+        if (rem > 0) S.twTimer = setTimeout(() => { $('#sub')?.classList.add('tw-done'); }, rem);
+        else sub.classList.add('tw-done');
     }, 65);
     $('#pageno').textContent = S.pages.length ? `Beat ${S.page + 1} / ${S.pages.length}` : '';
     $('#scrub-fill').style.width = S.pages.length > 1 ? `${(100 * (S.page + 1)) / S.pages.length}%` : (S.pages.length ? '100%' : '0');
@@ -1409,7 +1422,15 @@ $('#script').addEventListener('click', (e) => {
 function useChoice(text) { const inp = $('#input'); inp.value = text; inp.dispatchEvent(new Event('input')); inp.focus(); }
 ['touchstart', 'scroll', 'wheel'].forEach((ev) => $('#script').addEventListener(ev, () => { S.lastTouch = Date.now(); }, { passive: true }));
 $('#btn-resume').onclick = () => { setMode('play'); show(S.cur, 0); };
+$('#btn-resume-cur')?.addEventListener('click', () => { setMode('play'); show(S.cur, S.page, { push: false }); });
 $('#gen-stop')?.addEventListener('click', () => { $('#btn-stop')?.click(); });
+$('#sub-line')?.addEventListener('scroll', syncSubOverflow, { passive: true });
+$('#script')?.addEventListener('scroll', () => {
+    const el = $('#script'), fill = $('#read-prog i');
+    if (!el || !fill || S.mode !== 'read') return;
+    const max = Math.max(1, el.scrollHeight - el.clientHeight);
+    fill.style.width = `${Math.min(100, Math.max(0, (el.scrollTop / max) * 100)).toFixed(1)}%`;
+}, { passive: true });
 // a take is swiped like a different cut: a horizontal swipe on the frame or the script; vertical stays with scrolling
 for (const el of [$('#frame'), $('#script')]) {
     let t0 = null;
