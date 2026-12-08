@@ -952,3 +952,21 @@ input[type="range"] { accent-color: var(--vermilion); background: transparent; b
   #gen-bar.indet #gen-fill { animation: none; left: 0; width: 100%; opacity: .55; }
   #gen-bar .gen-seal { animation: none; }
 }
+
+/* ---- argon-ui: tactile one-thumb beat scrubber, scene ticks & aligned preview notch ---- */
+#scrub { transition: height .14s ease; }
+#scrub.dragging { height: 4px; background: rgba(242, 234, 216, 0.24); }
+#scrub i::after { transition: width .14s ease, height .14s ease, right .14s ease; }
+#scrub.dragging i::after { width: 16px; height: 16px; right: -8px; box-shadow: 0 0 0 3px var(--ink); }
+#scrub .scrub-tick.scene { width: 2px; height: 10px; background: var(--paper); opacity: .95; }
+#scrub-tip { border-bottom: 1px solid var(--seam); }
+#scrub-tip .st-tag {
+  padding: 2px 5px; border: 1px solid rgba(200, 50, 42, 0.55); border-radius: 2px;
+  font: 700 11px/1 var(--caps); letter-spacing: .12em; color: var(--accent-text);
+}
+#scrub-tip::after {
+  content: ''; position: absolute; left: var(--notch-x, 50%); bottom: -5px;
+  width: 8px; height: 8px; background: var(--ink);
+  border-right: 1px solid var(--vermilion); border-bottom: 1px solid var(--vermilion);
+  transform: translateX(-50%) rotate(45deg);
+}

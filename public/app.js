@@ -762,13 +762,14 @@ function renderScrubTicks() {
     const n = S.pages.length; if (n <= 1) return;
     let lastWho = null;
     S.pages.forEach((p, idx) => {
+        const hasScene = idx > 0 && (S.meta?.scenes || []).some((s) => s.at === idx);
         const hasFx = (S.meta?.fx || []).some((f) => f.at === idx) || (S.meta?.moments || []).some((m) => m.at === idx);
         const hasSeed = (S.meta?.seeds || []).some((s) => s.at === idx);
         const turn = p.kind === 'say' && canon(p.who) !== lastWho; if (p.kind === 'say') lastWho = canon(p.who);
         const at = `${((idx + 0.5) / n) * 100}%`;
-        if (turn || hasFx || hasSeed || p.kind === 'callout') {
+        if (turn || hasScene || hasFx || hasSeed || p.kind === 'callout') {
             const tick = document.createElement('span');
-            tick.className = `scrub-tick${turn ? ' turn' : ''}${hasFx ? ' fx' : ''}${hasSeed ? ' seed' : ''}`;
+            tick.className = `scrub-tick${turn ? ' turn' : ''}${hasScene ? ' scene' : ''}${hasFx ? ' fx' : ''}${hasSeed ? ' seed' : ''}`;
             tick.style.left = at;
             if (p.kind === 'say') tick.style.setProperty('--tc', charColor(p.who));
             scrub.appendChild(tick);
@@ -1495,27 +1496,36 @@ const scrubTo = (clientX) => {
     const ratio = Math.max(0, Math.min(0.999, (clientX - r.left) / Math.max(1, r.width)));
     const idx = Math.floor(ratio * S.pages.length);
     scrubTip(idx, r);
-    if (idx !== S.page) show(S.cur, idx);
+    if (idx !== S.page) { navigator.vibrate?.(8); show(S.cur, idx); }
 };
-function scrubTip(idx, r) {   // 2026-12-07: a printed preview above the ribbon while it is dragged
+function scrubTip(idx, r) {   // 2026-12-07 + argon-ui: printed preview with beat-type tags & aligned vermilion notch
     let tip = $('#scrub-tip'); if (!tip) { tip = document.createElement('div'); tip.id = 'scrub-tip'; tip.setAttribute('aria-hidden', 'true'); $('#bar-bot').appendChild(tip); }
     const p = S.pages[idx]; if (!p) { tip.hidden = true; return; }
     const who = p.kind === 'say' ? canon(p.who) : p.kind === 'callout' ? 'Card' : 'Narration';
-    const words = plain(p.text || '').replace(/\s+/g, ' ').trim(); const line = words.length > 70 ? `${words.slice(0, 68).trimEnd()}…` : words;
+    const words = plain(p.text || '').replace(/\s+/g, ' ').trim(); const line = words.length > 74 ? `${words.slice(0, 72).trimEnd()}…` : words;
+    const tags = [];
+    if (idx > 0 && (S.meta?.scenes || []).some((s) => s.at === idx)) tags.push('Scene');
+    if ((S.meta?.moments || []).some((m) => m.at === idx)) tags.push('Moment');
+    else if ((S.meta?.fx || []).some((f) => f.at === idx)) tags.push('FX');
+    if ((S.meta?.seeds || []).some((s) => s.at === idx)) tags.push('Thread');
+    const tagHtml = tags.length ? `<span class="st-tag">${esc(tags[0])}</span>` : '';
     const rx = p.react?.length ? `<span class="st-rx"><svg><use href="#i-react"/></svg>${p.react.length}</span>` : '';
-    tip.innerHTML = `<div class="st-head"><span>Beat ${idx + 1}</span><b${p.kind === 'say' ? ` style="--tc:${charColor(p.who)}"` : ''}>${esc(who)}</b>${rx}</div><div class="st-line">${esc(line)}</div>`;
+    tip.innerHTML = `<div class="st-head"><span>${idx + 1}/${S.pages.length}</span><b${p.kind === 'say' ? ` style="--tc:${charColor(p.who)}"` : ''}>${esc(who)}</b>${tagHtml}${rx}</div><div class="st-line">${esc(line)}</div>`;
     tip.hidden = false; tip.classList.add('on');
     const bar = $('#bar-bot').getBoundingClientRect(); const w = tip.offsetWidth;
     const x = r.left - bar.left + ((idx + 0.5) / S.pages.length) * r.width;
-    tip.style.left = `${Math.max(8, Math.min(bar.width - w - 8, x - w / 2))}px`;
+    const left = Math.max(8, Math.min(bar.width - w - 8, x - w / 2));
+    tip.style.left = `${left}px`;
+    tip.style.setProperty('--notch-x', `${Math.max(12, Math.min(w - 12, x - left))}px`);
     clearTimeout(S.tipTimer);
 }
 const hideScrubTip = () => { clearTimeout(S.tipTimer); S.tipTimer = setTimeout(() => { const t = $('#scrub-tip'); if (t) { t.classList.remove('on'); t.hidden = true; } }, 900); };
 let scrubbing = false;
-$('#scrub').addEventListener('pointerdown', (e) => { scrubbing = true; $('#scrub').setPointerCapture(e.pointerId); scrubTo(e.clientX); });
+const endScrub = () => { scrubbing = false; $('#scrub')?.classList.remove('dragging'); hideScrubTip(); };
+$('#scrub').addEventListener('pointerdown', (e) => { scrubbing = true; $('#scrub').classList.add('dragging'); $('#scrub').setPointerCapture(e.pointerId); scrubTo(e.clientX); });
 $('#scrub').addEventListener('pointermove', (e) => { if (scrubbing) scrubTo(e.clientX); });
-$('#scrub').addEventListener('pointerup', () => { scrubbing = false; hideScrubTip(); });
-$('#scrub').addEventListener('pointercancel', () => { scrubbing = false; hideScrubTip(); });
+$('#scrub').addEventListener('pointerup', endScrub);
+$('#scrub').addEventListener('pointercancel', endScrub);
 // keyboard shortcuts for desktop/tablet play when not typing in a field
 window.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
