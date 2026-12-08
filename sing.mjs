@@ -3,12 +3,17 @@
 // D:\AI\voice-src\songs\acapella\<artist>\<slug>\{vocals.ogg, meta.json} (built by D:\AI\singing\build_lp.py); matching
 // and cutting need no model, only ffmpeg. Same rules as Breeze: >= 80 % of the sung words must be the lyric and at least
 // half the lyric line must be sung, judged on the meaningful words.
+// 2026-11-10 (audit #22): those rules alone turned everyday lines into songs ("I don't know." is a Breaking the Habit line,
+// "How do you-" one of Guilty All the Same, "Let me go." would be one too). A match now counts only when the writer cued
+// singing (voices.mjs passes `cue`: a singing word in the tone note or the narration around the line) or the line is long
+// enough that the match cannot be chance: LONG words, LONG_CONTENT of them not stop words ("I tried so hard and got so far").
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const SONGS = process.env.VNP_SONGS || 'D:/AI/voice-src/songs/acapella';
 const SING_MIN = 0.8;
+const LONG = 6, LONG_CONTENT = 3;
 const RATE = 24000;
 const SPOKEN = { wanna: 'want to', gonna: 'going to', gotta: 'got to', "'cause": 'because', cause: 'because', cuz: 'because', tryna: 'trying to', outta: 'out of', kinda: 'kind of', "'til": 'until', til: 'until', till: 'until' };
 const STOP = new Set("i a an the to of and or but in on at for with is am are was be it its it's my me you your we our so that this what".split(' '));
@@ -23,8 +28,10 @@ export function words(s) {
     return out;
 }
 
-let lib = { stamp: '', songs: [] };
+let lib = { stamp: '', songs: [] }, scannedAt = 0;
 function library() {
+    if (Date.now() - scannedAt < 30000) return lib.songs;   // the folder is walked at most every 30 s (match() runs on every cache lookup of a Sean line)
+    scannedAt = Date.now();
     if (!fs.existsSync(SONGS)) return [];
     const metas = [];
     for (const artist of fs.readdirSync(SONGS)) { const d = path.join(SONGS, artist); if (!fs.statSync(d).isDirectory()) continue; for (const slug of fs.readdirSync(d)) { const m = path.join(d, slug, 'meta.json'); if (fs.existsSync(m)) metas.push(m); } }
@@ -66,12 +73,22 @@ function matchingSize(a, b) {
     return rec(0, a.length, 0, b.length);
 }
 
-/** The best library match for a sung line: { title, audio, start, end, score } or null. */
-export function match(text) {
+/** True when a line is long enough to count as sung on a lyric match alone (no singing cue). */
+export function isLong(text) { const q = words(text); return q.length >= LONG && q.filter((w) => !STOP.has(w)).length >= LONG_CONTENT; }
+const memo = new Map(); let memoStamp = '';
+/** The best library match for a sung line: { title, audio, start, end, score } or null. Without `cue` only a long line (isLong) can match. */
+export function match(text, { cue = false } = {}) {
+    if (!cue && !isLong(text)) return null;
+    const songs = library(); if (memoStamp !== lib.stamp) { memo.clear(); memoStamp = lib.stamp; }
+    const k = String(text); if (memo.has(k)) return memo.get(k);
+    const best = bestMatch(text, songs); if (memo.size > 2000) memo.clear(); memo.set(k, best);
+    return best;
+}
+function bestMatch(text, songs) {
     const q = words(text); if (q.length < 3) return null;
     const content = q.filter((w) => !STOP.has(w)); const meaningful = content.length ? content : q;
     let best = null;
-    for (const s of library()) {
+    for (const s of songs) {
         const L = s.lines;
         for (let i = 0; i < L.length; i++) {
             let toks = [];
@@ -97,12 +114,14 @@ export function available() {
     return ffmpegOk && fs.existsSync(SONGS);
 }
 
-/** The wav (Buffer) of the sung moment for this line, or null when it is not a library lyric. */
-export function render(text) {
-    if (!available()) return null;
-    const hit = match(text); if (!hit) return null;
+/** The wav (Buffer) of a match's sung moment, or null when ffmpeg fails (exit code, a time limit, or less than half the
+ *  moment's audio: a cut take is never cached as the finished one, audit #35). */
+export function cut(hit) {
+    if (!hit || !available()) return null;
     const a = Math.max(0, hit.start); const dur = Math.max(0.5, hit.end - a);
-    const r = spawnSync('ffmpeg', ['-v', 'error', '-ss', a.toFixed(2), '-t', dur.toFixed(2), '-i', hit.audio, '-ac', '1', '-ar', String(RATE), '-af', `afade=t=in:d=0.08,afade=t=out:st=${Math.max(0, dur - 0.3).toFixed(2)}:d=0.3`, '-f', 'wav', 'pipe:1'], { maxBuffer: 64 * 1024 * 1024 });
-    if (r.status !== 0 || !r.stdout?.length) { console.warn('[sing] ffmpeg failed:', String(r.stderr || '').slice(0, 200)); return null; }
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-ss', a.toFixed(2), '-t', dur.toFixed(2), '-i', hit.audio, '-ac', '1', '-ar', String(RATE), '-af', `afade=t=in:d=0.08,afade=t=out:st=${Math.max(0, dur - 0.3).toFixed(2)}:d=0.3`, '-f', 'wav', 'pipe:1'], { maxBuffer: 64 * 1024 * 1024, timeout: 30000 });
+    if (r.status !== 0 || r.error || !r.stdout || r.stdout.length < 44 + RATE * 2 * dur * 0.5) { console.warn('[sing] ffmpeg failed:', r.error?.message || r.status, String(r.stderr || '').slice(0, 200)); return null; }
     return { buf: r.stdout, title: hit.title, score: hit.score, seconds: dur };
 }
+/** The wav of the sung moment for this line, or null when it is not a library lyric (see match for `cue`). */
+export function render(text, { cue = false } = {}) { return available() ? cut(match(text, { cue })) : null; }

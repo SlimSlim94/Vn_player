@@ -31,6 +31,27 @@
   "Sakuma": "ref:Robert.wav",
   "Tsukauchi": "ref:tsukauchi_fish.wav",
   "Ferryman": "ref:cast_kakashi.wav",
+  "Kaito": "ref:kaito_ref.wav",
+  "Nagisa": "ref:nagisa_ref.wav",
+  "Cantor": "ref:cantor_ref.wav",
+  "Lantern": "ref:lantern_ref.wav",
+  "Tetsu": "ref:tetsu_ref.wav",
+  "Mika": "ref:mika_ref.wav",
+  "Doc": "ref:doc_shikamaru_b.wav",
+  "Origin": "ref:origin_ref.wav",
+  "Star and Stripe": "ref:intl_starstripe_ref.wav",
+  "Greenwich": "ref:intl_greenwich_ref.wav",
+  "Monsoon": "ref:intl_monsoon_ref.wav",
+  "Taishan": "ref:intl_taishan_ref.wav",
+  "Obsidiana": "ref:intl_obsidiana_ref.wav",
+  "Fimbul": "ref:intl_fimbul_ref.wav",
+  "Okoro": "ref:intl_okoro_ref.wav",
+  "Hwarang": "ref:intl_hwarang_ref.wav",
+  "Aurora": "ref:intl_aurora_ref.wav",
+  "Sabre": "ref:intl_sabre_ref.wav",
+  "Lev Sokolov": "ref:v2_lev_ref.wav",
+  "Hearth": "ref:v2_hearth_ref.wav",
+  "Prime Minister": "ref:pm_ref.wav",
   "Hatake": "ref:hatake_ref.wav",
   "Juri": "ref:juri_ref.wav",
   "Mori": "ref:mori_ref.wav",
@@ -43,6 +64,27 @@
   "Mina": "ref:cast_makima_v2.wav"
  },
  "directions": {
+  "Lev Sokolov": "A Russian man of twenty-six, a low, rough, quiet baritone, worn down and exhausted, every word held under tight control, gentle underneath, a light Russian accent.",
+  "Hearth": "A titanic fire beast, a huge rumbling growl of a voice, as if a furnace could speak, hot and hissing at the edges, words pushed out like magma, contemptuous and hungry, inhuman.",
+  "Star and Stripe": "America's number one hero, a woman in her early thirties, a big, bright, powerful alto, booming confidence and easy warmth, a born leader who laughs in a fight. General American accent.",
+  "Greenwich": "A British pro hero in his late forties, a dry, clipped, cultured baritone, precise and unhurried, the patience of a man who can stop the clock, faint weary amusement. Received Pronunciation English accent.",
+  "Monsoon": "An Indian pro hero, a woman in her early thirties, a calm, rich, low alto, measured and commanding, warmth with thunder underneath, a light Indian English accent.",
+  "Taishan": "A Chinese master in his late fifties, a deep, slow, resonant bass, every word grounded and unhurried, stern and quiet, a light Mandarin Chinese accent.",
+  "Obsidiana": "A Mexican pro hero, a woman in her mid twenties, a sharp, smoky, confident voice with a dangerous grin in it, quick and fiery, a light Mexican Spanish accent.",
+  "Fimbul": "A Norwegian giant of a woman in her forties, a low, cold, quiet contralto, very few words, slow and heavy, calm like deep snow, a light Norwegian accent.",
+  "Okoro": "A Nigerian pro hero in his mid thirties, a big, warm, resonant baritone with a laugh always close, joyful and booming, a rhythm like a drum, a light Nigerian English accent.",
+  "Hwarang": "A young Korean pro hero in his early twenties, a cool, smooth, quiet tenor, clipped and composed, a sword's calm, a light Korean accent.",
+  "Aurora": "A Canadian pro hero, a woman in her late twenties, a warm, bright, friendly mezzo, open and encouraging, a smile you can hear, steady under pressure. General Canadian accent.",
+  "Sabre": "A French pro hero, a woman in her mid forties, a low, elegant, silky voice, precise and dry, faintly amused, never raised, a light French accent.",
+  "Prime Minister": "The Prime Minister of Japan, a man in his late fifties, a smooth, warm, practised baritone, the measured cadence of a press conference, reassuring and confident, a politician's smile you can hear, steel underneath. General American accent.",
+  "Kaito": "A weathered fugitive in his forties, a husky, gravelly low voice spoken out loud at a normal, clear conversational volume, fully voiced and steady, short sentences, gentle underneath the exhaustion. General American accent.",
+  "Nagisa": "A cult's scribe in her thirties, a low, smoky alto with a reverent hush, every word placed like a prayer, composed and fervent, a warmth that turns cold without warning. General American accent.",
+  "Cantor": "A serene masked priest, a deep, velvety bass speaking slowly and softly as if in an empty cathedral at night, kind and absolutely certain. General American accent.",
+  "Lantern": "A commanding priestess, a low, velvety female voice, slow and certain, every word an invitation that is also an order. General American accent.",
+  "Tetsu": "A big street brawler in his early twenties, a rough, low, gravelly voice, blunt and gruff, short sentences. General American accent.",
+  "Mika": "A cocky street racer of twenty-one, a bright, quick, teasing young female voice with a grin in it, fast-talking and playful. General American accent.",
+  "Doc": "A struck-off young doctor, a soft, low, precise male voice, calm and clinical, with a weary warmth. General American accent.",
+  "Origin": "Origin, the primordial originator of quirks, a god of creation addressing a mortal. A huge, deep, resonant male voice like a cathedral organ, slow, grave and ceremonial, long pauses, patient and curious about the mortal, immense power held perfectly still. General American accent.",
   "Hatake": "General Hatake, an old general in his sixties, power-hungry and cold. A deep, gravelly baritone worn rough by decades of command; slow, clipped, absolute authority, every sentence an order; quiet contempt that hardens into steel. General American accent, no British accent.",
   "Best Jeanist": "Best Jeanist, a top-ranked pro hero in his early forties. Smooth, low baritone with a crisp, precise delivery; every word deliberate and neatly finished. Strict and exacting, a stickler for discipline and appearances, quietly disapproving rather than loud. Mature, steady and controlled. General American accent.",
   "Edgeshot": "Edgeshot, a top-ranked ninja pro hero in his mid-forties. Low, quiet, very calm voice, almost a murmur but clear; few words, measured pauses, grave and serious, no warmth on the surface. Mature and steady; he never raises his voice. General American accent.",
@@ -66,7 +108,7 @@
   "Mr. Yaoyorozu": "Momo's father, a billionaire industrialist in his fifties. Deep, rich, resonant baritone; distinguished and warm-mannered, unhurried, the easy courtesy of old money with command underneath. Never gruff, never loud.",
   "Mori": "Dr. Mori, a clinical psychologist and researcher in her late thirties. Calm, warm, low and unhurried; precise, measured sentences in the patient cadence of someone used to being listened to. Soft-spoken and reassuring, with a faint clinical detachment under the kindness; she never raises her voice, and the warmth never changes no matter what is said to her, which is the unsettling part.",
   "Tsukauchi": "Calm, steady police detective in his thirties, All Might's trusted friend. Level, even and patient, a plain-spoken professional who listens more than he talks; quietly firm when he presses a point, never raises his voice.",
-  "Ferryman": "Ferryman, a cold tactician in his forties briefing a plan. Cool, clinical and unhurried, exact diction, long thoughtful pauses, a flat calm with a quiet edge of menace; he states things as if they have already happened. Never raises his voice. Crisp, neutral General American accent, no drawl.",
+  "Ferryman": "Ferryman, a silver-tongued manipulator in his forties. Smooth, friendly and reasonable on the surface, a sly purr underneath; every kindness is bait, every pause a hook. A clear mid-range voice, brighter and lighter than a baritone, never deep. Quick, fluid and confident, the patter of a man used to talking people into things, with a hint of a private chuckle. Never raises his voice. Crisp, neutral General American accent, no drawl.",
   "Shigaraki": "Low, cracked, raspy voice. Slow and drawling, with a creeping, unhinged edge and a short, dry laugh; contemptuous and sinister, calm on the surface. Deep and gravelly, never shrill.",
   "Todoroki": "Calm, quiet, reserved young man. Cool and even, few words, a low soft voice that rarely rises. Understated, sincere under the distance.",
   "Kirishima": "Warm, hot-blooded teenage guy and a big-hearted bro. Manly and earnest with chest-out confidence, hyping his friends up, but a young, bright, mid-pitched voice with a little rasp, not deep or heavy. Rough around the edges and sincere, never sly or smooth; loud only on exclamation lines.",
@@ -116,7 +158,6 @@
   "eraser head": "Aizawa",
   "eraserhead": "Aizawa",
   "shota aizawa": "Aizawa",
-  "ren": "Juri",
   "juri ren": "Juri",
   "violet-two": "Juri",
   "toshinori": "All Might",
@@ -128,6 +169,21 @@
   "keigo": "Hawks",
   "principal nezu": "Nezu",
   "dr. kisaragi": "Kisaragi",
+  "the origin": "Origin",
+  "始まりの者": "Origin",
+  "the one who began": "Origin",
+  "the red eye": "Origin",
+  "red eye": "Origin",
+  "the eye": "Origin",
+  "kaito kasura": "Kaito",
+  "nagisa kasura": "Nagisa",
+  "the lantern": "Lantern",
+  "tetsu gonda": "Tetsu",
+  "anchor": "Tetsu",
+  "mika sorano": "Mika",
+  "slip": "Mika",
+  "kazuo ishimura": "Doc",
+  "ishimura": "Doc",
   "dr. hayami": "Hayami",
   "doctor hayami": "Hayami",
   "mrs yaoyorozu": "Mrs. Yaoyorozu",
@@ -142,6 +198,17 @@
   "takehiko yaoyorozu": "Mr. Yaoyorozu",
   "mr. takehiko yaoyorozu": "Mr. Yaoyorozu",
   "general hatake": "Hatake",
+  "the prime minister": "Prime Minister",
+  "pm": "Prime Minister",
+  "lev": "Lev Sokolov",
+  "sokolov": "Lev Sokolov",
+  "subject 9": "Lev Sokolov",
+  "subject nine": "Lev Sokolov",
+  "the hearth": "Hearth",
+  "stars and stripes": "Star and Stripe",
+  "star & stripe": "Star and Stripe",
+  "cathleen bate": "Star and Stripe",
+  "cathleen": "Star and Stripe",
   "naomasa": "Tsukauchi",
   "detective tsukauchi": "Tsukauchi",
   "afo": "All For One",
@@ -184,7 +251,10 @@
   "nurse",
   "lilly",
   "mori",
-  "hayami"
+  "hayami",
+  "nagisa",
+  "lantern",
+  "mika"
  ],
  "roster": {
   "sean": [
@@ -206,7 +276,6 @@
   ],
   "juri": [
    "juri",
-   "ren",
    "violet-two",
    "juri ren"
   ],
@@ -434,6 +503,65 @@
    "counsellor",
    "counselor"
   ],
+  "origin": [
+   "origin",
+   "the origin",
+   "始まりの者",
+   "the one who began",
+   "the red eye",
+   "red eye",
+   "the eye"
+  ],
+  "starstripe": [
+   "star and stripe",
+   "stars and stripes",
+   "star & stripe",
+   "cathleen bate",
+   "cathleen"
+  ],
+  "greenwich": [
+   "greenwich"
+  ],
+  "monsoon": [
+   "monsoon"
+  ],
+  "taishan": [
+   "taishan"
+  ],
+  "obsidiana": [
+   "obsidiana"
+  ],
+  "fimbul": [
+   "fimbul"
+  ],
+  "okoro": [
+   "okoro"
+  ],
+  "hwarang": [
+   "hwarang"
+  ],
+  "aurora": [
+   "aurora"
+  ],
+  "sabre": [
+   "sabre"
+  ],
+  "lev": [
+   "lev sokolov",
+   "lev",
+   "sokolov",
+   "subject 9",
+   "subject nine"
+  ],
+  "hearth": [
+   "hearth",
+   "the hearth"
+  ],
+  "primeminister": [
+   "prime minister",
+   "the prime minister",
+   "pm"
+  ],
   "hatake": [
    "hatake",
    "general hatake",
@@ -454,6 +582,36 @@
   "ferryman": [
    "ferryman",
    "the ferryman"
+  ],
+  "kaito": [
+   "kaito",
+   "kaito kasura"
+  ],
+  "nagisa": [
+   "nagisa",
+   "nagisa kasura"
+  ],
+  "cantor": [
+   "cantor"
+  ],
+  "lantern": [
+   "lantern",
+   "the lantern"
+  ],
+  "tetsu": [
+   "tetsu",
+   "tetsu gonda",
+   "anchor"
+  ],
+  "mika": [
+   "mika",
+   "mika sorano",
+   "slip"
+  ],
+  "doc": [
+   "doc",
+   "kazuo ishimura",
+   "ishimura"
   ],
   "brute": [
    "brute",
@@ -521,7 +679,7 @@
  },
  "source": {
   "file": "C:/Users/seanr/Documents/SillyTavern-staging/SillyTavern-staging/public/scripts/extensions/third-party/VN-Reaction-FX/index.js",
-  "version": "1.140.1",
-  "at": "2026-11-02T13:22:12.398Z"
+  "version": "1.144.2",
+  "at": "2026-11-25T18:46:03.534Z"
  }
 }

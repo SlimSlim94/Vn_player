@@ -1,18 +1,28 @@
 // Fish Audio as the voice (2026-10-27): spoken lines go to drama-3 with a few words of direction in brackets, narration
 // and cards go to the plain model (s2.1-pro-free while it is free, s2.1-pro after). Each cast clip is uploaded once as a
 // private voice model (fish-voices.json remembers the ids); a clip that will not upload is sent inline instead. Every
-// request's billed bytes are tallied in voices/fish-usage.json so /api/voices/status can show the month's spend.
+// request's billed bytes and spend are tallied in fish-usage.json so /api/voices/status can show the month's spend.
+// 2026-11-10 (audit #36): the tally moved out of voices/ (the take cache, which prune empties oldest first), the drama-3
+// price cutover is looked up per request (it was fixed when the process started, so a server up across Nov 12 kept the
+// launch price), each request's spend is recorded at the price it was billed at, and a monthly cap refuses paid renders
+// past it (FISH_CAP_USD, else cast-fish.json "monthlyCapUsd", else CAP_USD): those lines fall back to the free model.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { plain } from './public/parse.mjs';
+import { readState, writeState } from './state-file.mjs';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const HERE = path.dirname(fileURLToPath(import.meta.url));   // decodes %20 and the like (the old pathname regex did not)
 const API = 'https://api.fish.audio';
 const REFS = process.env.VNP_REFS || 'D:/AI/Chatterbox-TTS-Server/reference_audio';   // the cast clips (Breeze and Chatterbox read the same folder)
 const TEXTS = process.env.VNP_REF_TEXTS || 'D:/AI/breeze-tts/refs';                   // their transcripts, <stem>.txt
 const VOICES_FILE = path.join(HERE, 'fish-voices.json');
-const USAGE_FILE = path.join(HERE, 'voices', 'fish-usage.json');
-const PRICE = { 'drama-3': Date.now() < Date.parse('2026-11-12T17:00:00Z') ? 10 : 50, 's2.1-pro': 15, 's2-pro': 15, 's2.1-pro-free': 0, s1: 15 };   // $ per million UTF-8 bytes (drama-3: $10 launch price until Nov 12 2026, $50 after)
+const USAGE_FILE = path.join(HERE, 'fish-usage.json'), OLD_USAGE_FILE = path.join(HERE, 'voices', 'fish-usage.json');
+const PRICE = { 's2.1-pro': 15, 's2-pro': 15, 's2.1-pro-free': 0, s1: 15 };   // $ per million UTF-8 bytes
+/** $ per million bytes for a model right now (drama-3: $10 launch price until Nov 12 2026 17:00 UTC, $50 after). */
+export const priceOf = (model, at = Date.now()) => model === 'drama-3' ? (at < Date.parse('2026-11-12T17:00:00Z') ? 10 : 50) : PRICE[model] ?? 15;
+const CAP_USD = 20;
+export const capUsd = () => { const n = Number(process.env.FISH_CAP_USD ?? (() => { try { return config().monthlyCapUsd; } catch { return undefined; } })() ?? CAP_USD); return Number.isFinite(n) && n >= 0 ? n : CAP_USD; };
 
 let key = null;
 export function apiKey() {
@@ -40,7 +50,7 @@ const clipPath = (ref) => path.isAbsolute(ref) ? ref : path.join(REFS, ref);
 
 // ---- voice models: one private clone per cast clip, made on first use ----
 let voices = null;
-function voiceCache() { if (!voices) voices = fs.existsSync(VOICES_FILE) ? JSON.parse(fs.readFileSync(VOICES_FILE, 'utf8')) : {}; return voices; }
+function voiceCache() { if (!voices) voices = readState(VOICES_FILE, () => ({})).data; return voices; }
 const uploading = new Map();
 /** The Fish voice id for a reference clip (file name in REFS), uploading it once; null when it cannot be uploaded. */
 export async function voiceId(ref, title) {
@@ -64,7 +74,7 @@ export async function voiceId(ref, title) {
     return job;
 }
 const transcript = (ref) => { const f = path.join(TEXTS, path.basename(ref).replace(/\.[a-z0-9]+$/i, '.txt')); try { return fs.readFileSync(f, 'utf8').replace(/\s+/g, ' ').trim(); } catch { return ''; } };
-const save = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch { /* ignore */ } };
+const save = (f, o) => { try { writeState(f, o, 2); } catch (e) { console.error(`\n[fish] !!! ${path.basename(f)} not saved (${e.code || e.message})\n`); } };   // whole or not at all (state-file.mjs), and loudly
 
 // ---- the text: drama-3 reads [direction] before the words, <emphasis> around stressed words; the plain model gets neither ----
 export function fishText(page, { model, canon, direction, tone }) {
@@ -87,21 +97,33 @@ export function fishText(page, { model, canon, direction, tone }) {
 }
 
 // ---- usage: bytes per model per month ----
-function usage() { try { return JSON.parse(fs.readFileSync(USAGE_FILE, 'utf8')); } catch { return {}; } }
-function tally(model, bytes) {
-    const u = usage(); const month = new Date().toISOString().slice(0, 7); u[month] ??= {}; u[month][model] ??= { bytes: 0, lines: 0 };
-    u[month][model].bytes += bytes; u[month][model].lines += 1; save(USAGE_FILE, u);
+function usage() {   // a locked file throws (the cap check then refuses rather than guessing); the old place is read once, until the first tally writes the new one
+    const r = readState(USAGE_FILE, () => ({})); return r.missing ? readState(OLD_USAGE_FILE, () => ({})).data : r.data;
 }
-/** This month's bytes, lines and estimated spend at list price, for /api/voices/status. */
+function tally(model, bytes) {
+    let u; try { u = usage(); } catch (e) { console.error(`\n[fish] !!! usage not tallied (${e.message}): ${bytes} bytes on ${model}\n`); return; }   // the take is paid for: keep it const month = new Date().toISOString().slice(0, 7); u[month] ??= {}; u[month][model] ??= { bytes: 0, lines: 0 };
+    const e = u[month][model]; if (e.usd === undefined) e.usd = (e.bytes / 1e6) * priceOf(model);   // an entry from before: its bytes at today's price, once
+    e.bytes += bytes; e.lines += 1; e.usd = Math.round((e.usd + (bytes / 1e6) * priceOf(model)) * 1e6) / 1e6; save(USAGE_FILE, u);
+}
+/** This month's spend so far ($). */
+const spentUsd = () => { const u = usage()[new Date().toISOString().slice(0, 7)] || {}; let usd = 0; for (const [m, v] of Object.entries(u)) usd += v.usd ?? (v.bytes / 1e6) * priceOf(m); return usd; };
+/** This month's bytes, lines and spend (each request at the price it was billed at), and the cap, for /api/voices/status. */
 export function usageSummary() {
-    const month = new Date().toISOString().slice(0, 7); const u = usage()[month] || {}; let bytes = 0, lines = 0, usd = 0;
-    for (const [m, v] of Object.entries(u)) { bytes += v.bytes; lines += v.lines; usd += (v.bytes / 1e6) * (PRICE[m] ?? 15); }
-    return { month, bytes, lines, usd: Math.round(usd * 100) / 100, models: u };
+    const month = new Date().toISOString().slice(0, 7); const u = usage()[month] || {}; let bytes = 0, lines = 0;
+    for (const v of Object.values(u)) { bytes += v.bytes; lines += v.lines; }
+    return { month, bytes, lines, usd: Math.round(spentUsd() * 100) / 100, capUsd: capUsd(), models: u };
 }
 
+let capNoted = false;
 /** Render one page. Returns { buf, contentType, model, bytes }. Throws on failure (after one retry on 429 / 5xx). */
 export async function tts(page, { ref, voice, canon, direction, tone }, model = modelFor(page.kind)) {
     const text = fishText(page, { model, canon, direction, tone }); if (!text) throw new Error('empty');
+    const cost = (Buffer.byteLength(text) / 1e6) * priceOf(model);
+    if (cost > 0 && spentUsd() + cost > capUsd()) {   // the month's cap: a paid line goes to the free model when there is one, else it is refused
+        const plainModel = modelFor('narration');
+        if (model !== plainModel && priceOf(plainModel) === 0) { if (!capNoted) { capNoted = true; console.warn(`[fish] monthly cap $${capUsd()} reached ($${spentUsd().toFixed(2)} spent): paid lines go to ${plainModel}`); } return tts(page, { ref, voice, canon, direction, tone }, plainModel); }
+        throw new Error(`fish: monthly cap $${capUsd()} reached ($${spentUsd().toFixed(2)} spent this month)`);
+    }
     const id = voice || (ref ? await voiceId(ref, canon) : null);
     const body = { text, format: 'wav', latency: 'normal', temperature: 0.7, top_p: 0.7, prosody: { speed: 1, volume: 0, normalize_loudness: true } };
     const headers = { Authorization: `Bearer ${apiKey()}`, model };

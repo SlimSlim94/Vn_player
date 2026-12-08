@@ -1,0 +1,31 @@
+{
+  "_note": "Run 4 voice overrides, merged over cast.json for run4 only (BUILD-PLAN.md, design 2). fx (2026-11-28): a character's own ffmpeg layer on every take (voices.mjs fxOf; part of the cache key). White Falcon since his ascension (chat #155): same clip, a deeper, final direction, and a low double + high shimmer + cathedral echo under his voice. Before: _bak/cast.run4.json.pre-ascended.bak.",
+  "voices": {
+    "Juri": "ref:juri_r4_ref.wav",
+    "Lilly": "ref:lilly_r4_ref.wav",
+    "Daki": "ref:r4_daki_a_haughty.wav",
+    "Gyutaro": "ref:r4_gyutaro_a_scratchy.wav",
+    "White Falcon": "ref:r4_falcon_a_gentle.wav",
+    "Falcon": "ref:r4_falcon_a_gentle.wav",
+    "Hakutaka": "ref:r4_falcon_a_gentle.wav",
+    "Kota Ishida": "ref:r4_kota_a_steady.wav",
+    "Kota": "ref:r4_kota_a_steady.wav"
+  },
+  "directions": {
+    "Juri": "A thirteen-year-old boy, a soft, clear, light boy's voice that has not broken yet, thoughtful and gentle, a little too wise for his age, unhurried. General American accent.",
+    "Lilly": "A five-year-old girl, a small, bright, high, sunny little child's voice, loud and fearless, giggly, speaking in short excited bursts.",
+    "Daki": "A young woman in her twenties, a high, sweet, haughty voice, theatrical and spoiled, purring when pleased and sharp as glass when crossed, speaking down to everyone. General American accent.",
+    "Gyutaro": "A man in his late twenties, a scratchy, nasal, drawling voice, slow and mocking, resentful, a hiss under every word that snaps into sudden spitting anger. General American accent.",
+    "White Falcon": "A man in his late twenties, his soft warm baritone now deeper and resonant, slow, serene and utterly calm, every word measured and final, gentle on the surface and cold underneath, as if he speaks from far above everyone. General American accent.",
+    "Falcon": "A man in his late twenties, his soft warm baritone now deeper and resonant, slow, serene and utterly calm, every word measured and final, gentle on the surface and cold underneath, as if he speaks from far above everyone. General American accent.",
+    "Hakutaka": "A man in his late twenties, his soft warm baritone now deeper and resonant, slow, serene and utterly calm, every word measured and final, gentle on the surface and cold underneath, as if he speaks from far above everyone. General American accent.",
+    "Kota Ishida": "A nineteen-year-old young man, a clear young voice with a slight rasp, low-key and steady, few words, dry deadpan humour, warm underneath. General American accent.",
+    "Kota": "A nineteen-year-old young man, a clear young voice with a slight rasp, low-key and steady, few words, dry deadpan humour, warm underneath. General American accent."
+  },
+  "fx": {
+    "White Falcon": "asplit=3[a][b][c];[b]asetrate=24000*0.79,aresample=24000,atempo=1.2658,volume=0.55[lo];[c]asetrate=24000*1.12,aresample=24000,atempo=0.8929,volume=0.18[hi];[a][lo][hi]amix=inputs=3:normalize=0,aecho=0.85:0.6:45|90|160:0.28|0.18|0.10,alimiter=limit=0.95",
+    "Falcon": "asplit=3[a][b][c];[b]asetrate=24000*0.79,aresample=24000,atempo=1.2658,volume=0.55[lo];[c]asetrate=24000*1.12,aresample=24000,atempo=0.8929,volume=0.18[hi];[a][lo][hi]amix=inputs=3:normalize=0,aecho=0.85:0.6:45|90|160:0.28|0.18|0.10,alimiter=limit=0.95",
+    "Hakutaka": "asplit=3[a][b][c];[b]asetrate=24000*0.79,aresample=24000,atempo=1.2658,volume=0.55[lo];[c]asetrate=24000*1.12,aresample=24000,atempo=0.8929,volume=0.18[hi];[a][lo][hi]amix=inputs=3:normalize=0,aecho=0.85:0.6:45|90|160:0.28|0.18|0.10,alimiter=limit=0.95"
+  },
+  "_old_falcon_direction": "A man in his late twenties, a soft, warm, beautiful baritone, calm and unhurried, gentle and sincere, every sentence sounding like a promise. General American accent."
+}

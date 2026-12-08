@@ -7,14 +7,27 @@
 // for a new story, and the base cards are never touched.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { keyOfName } from './voices.mjs';
+import { RUN, RUNS_ERROR } from './runs.mjs';
+import { readState, writeState } from './state-file.mjs';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
-const FILE = path.join(HERE, 'cast-dev.json');
-const DEFAULTS = { settings: { inject: true, auto: true, interval: 50, minLines: 8, window: 60, book: 'MHA - U.A. University', memoryBook: 'MHA - Run 2 Memories', template: 5 }, lastAutoAt: 0, chars: {} };
+const HERE = path.dirname(fileURLToPath(import.meta.url));   // fileURLToPath: the old pathname regex kept %20 for a space
+// one notes file per run (2026-11-08): Run 2 keeps cast-dev.json; another run gets cast-dev.<run>.json and writes to its own books
+const FILE = path.join(HERE, RUN.id && RUN.id !== 'run2' ? `cast-dev.${RUN.id}.json` : 'cast-dev.json');
+const DEFAULTS = { settings: { inject: true, auto: true, interval: 50, minLines: 8, window: 60, book: RUN.book || 'MHA - U.A. University', memoryBook: RUN.memoryBook || 'MHA - Run 2 Memories', template: 5 }, lastAutoAt: 0, chars: {} };
 let db = null, cast = null, baseCache = new Map(), rosterCache = null;
-function load() { if (!db) { try { db = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; db.settings = { ...DEFAULTS.settings, ...(db.settings || {}) }; } catch { db = JSON.parse(JSON.stringify(DEFAULTS)); } } return db; }
-function save() { try { fs.writeFileSync(FILE, JSON.stringify(db, null, 2)); } catch { /* ignore */ } }
+// a notes file that will not parse is moved aside and the sheet starts empty (2026-11-10 audit #11: it was taken for empty and
+// the next save wrote over every note's history); one that cannot be read at all (locked) fails this call and is tried again
+function load() {
+    if (db) return db;
+    if (RUNS_ERROR) throw new Error(RUNS_ERROR);
+    const fresh = () => JSON.parse(JSON.stringify(DEFAULTS));
+    const r = readState(FILE, fresh);
+    db = { ...fresh(), ...r.data }; db.settings = { ...DEFAULTS.settings, ...(db.settings || {}) }; if (!db.chars || typeof db.chars !== 'object') db.chars = {};
+    return db;
+}
+function save() { try { writeState(FILE, db, 2); } catch (e) { console.error(`[cast] !!! ${path.basename(FILE)} not saved: ${e.message}`); throw new Error(`${path.basename(FILE)} not saved (${e.code || e.message})`); } }
 const castData = () => { if (!cast) cast = JSON.parse(fs.readFileSync(path.join(HERE, 'cast.json'), 'utf8')); return cast; };
 const titleCase = (s) => String(s).replace(/(^|[\s-])([a-z])/g, (_, p, c) => p + c.toUpperCase());   // "momo's mother" -> "Momo's Mother"
 
@@ -136,7 +149,7 @@ export async function draft(engine, who, broadcast, direction = '') {
         for (const v of ch.versions) if (v.status === 'proposed') v.status = 'superseded';
         const id = (ch.versions.reduce((m, v) => Math.max(m, v.id), 0) || 0) + 1;
         ch.versions.push({ id, at: new Date().toISOString(), msg: now, from, to: now, text, source: 'draft', status: 'proposed', excerpts: picked.length, ...(direction ? { direction } : {}) });
-        ch.proposed = id; save(); rosterCache = null;
+        ch.proposed = id; rosterCache = null; save();
         broadcast?.({ type: 'cast', state: 'proposed', who: name, id });
         return { who: name, id, text, from, to: now, excerpts: picked.length };
     } finally { drafting.delete(name); }
@@ -177,7 +190,7 @@ async function add(engine, name, text, raw, broadcast) {
     const id = (ch.versions.reduce((m, v) => Math.max(m, v.id), 0) || 0) + 1;
     // the note still covers the story only as far as the version it grew from: the next draft reads on from there
     ch.versions.push({ id, at: new Date().toISOString(), msg: cur ? cur.msg : now, from: cur ? cur.from : now, to: cur ? cur.to : now, text: out, source: raw ? 'added' : 'added+folded', status: 'proposed', addition: text });
-    ch.proposed = id; save(); rosterCache = null;
+    ch.proposed = id; rosterCache = null; save();
     broadcast?.({ type: 'cast', state: 'proposed', who: name, id });
     return { who: name, id, text: out };
 }
@@ -186,8 +199,11 @@ async function add(engine, name, text, raw, broadcast) {
 // the base card is who they were when the story began: a note that says they have moved past it must win (2026-10-31: Midnight's card
 // said "not his mother, no mothering speeches early" and the old header, "the base profile stays true", let it overrule her note)
 const header = (name, v) => `[${name} — how the story has changed them, as of message #${v.msg}. The base card is who they were when the story began; where this note differs, this note is current.]`;
-async function writeEntry(engine, name) {
-    load(); const ch = db.chars[name]; const live = ch && ch.versions.find((v) => v.id === ch.live);
+// live: the version the entry should carry (null: no note). The lorebook is written FIRST and the notes file only marks a version
+// live once the book, read back, holds it (2026-11-10 audit #6: a note showed as live while the writer never saw it)
+const liveOf = (name) => { const ch = db.chars[name]; return (ch && ch.versions.find((v) => v.id === ch.live)) || null; };
+async function writeEntry(engine, name, live) {
+    load();
     const r = await engine.lore('upsert', { book: db.settings.book, template: db.settings.template, comment: `🧬 Development: ${name}`, keys: aliasesOf(name), content: live ? `${header(name, live)}\n${live.text}` : `[${name}: no development note is active.]`, disable: !live || !db.settings.inject, order: 160 });
     if (r?.error) throw new Error(r.error); return r.result;
 }
@@ -199,30 +215,38 @@ export async function op(engine, what, b = {}, broadcast) {
     if (what === 'person') { if (!name) throw new Error('who'); if (!db.chars[name]) { db.chars[name] = { versions: [], live: null, proposed: null }; save(); } rosterCache = null; return { ok: true, who: name }; }   // someone the sheet doesn't list yet (too few lines)
     if (what === 'apply') {
         const c = ch(); const v = c.versions.find((x) => x.id === Number(b.id)); if (!v) throw new Error('no such version');
-        if (b.text != null && String(b.text).trim() && String(b.text).trim() !== v.text) { v.text = String(b.text).trim().slice(0, 2000); v.source = 'edit'; }
+        const edited = b.text != null && String(b.text).trim() && String(b.text).trim() !== v.text ? String(b.text).trim().slice(0, 2000) : null;
+        await writeEntry(engine, name, edited ? { ...v, text: edited } : v);   // throws when the book did not take it: nothing changes here
+        if (edited) { v.text = edited; v.source = 'edit'; }
         for (const x of c.versions) if (x.status === 'live') x.status = 'old';
-        v.status = 'live'; c.live = v.id; if (c.proposed === v.id) c.proposed = null; save(); rosterCache = null;
-        await writeEntry(engine, name); broadcast?.({ type: 'cast', state: 'applied', who: name, id: v.id });
+        v.status = 'live'; c.live = v.id; if (c.proposed === v.id) c.proposed = null; rosterCache = null; save();
+        broadcast?.({ type: 'cast', state: 'applied', who: name, id: v.id });
         return { ok: true, who: name, live: v.id };
     }
-    if (what === 'reject') { const c = ch(); const v = c.versions.find((x) => x.id === Number(b.id)); if (v) v.status = 'rejected'; if (c.proposed === Number(b.id)) c.proposed = null; save(); rosterCache = null; broadcast?.({ type: 'cast', state: 'rejected', who: name }); return { ok: true }; }
+    if (what === 'reject') { const c = ch(); const v = c.versions.find((x) => x.id === Number(b.id)); if (v) v.status = 'rejected'; if (c.proposed === Number(b.id)) c.proposed = null; rosterCache = null; save(); broadcast?.({ type: 'cast', state: 'rejected', who: name }); return { ok: true }; }
     if (what === 'revert') {   // id = an older version to make live again; no id = no note (the writer sees the base card only)
         const c = ch(); const id = b.id == null ? null : Number(b.id); const v = id == null ? null : c.versions.find((x) => x.id === id); if (id != null && !v) throw new Error('no such version');
+        await writeEntry(engine, name, v);   // the book first, as in apply
         for (const x of c.versions) if (x.status === 'live') x.status = 'old';
         if (v) { v.status = 'live'; c.live = v.id; } else c.live = null;
-        save(); rosterCache = null; await writeEntry(engine, name); broadcast?.({ type: 'cast', state: 'applied', who: name, id: c.live });
+        rosterCache = null; save(); broadcast?.({ type: 'cast', state: 'applied', who: name, id: c.live });
         return { ok: true, live: c.live };
     }
+    // a book write that fails is named in the answer (failed: [names]) instead of being swallowed
     if (what === 'settings') {
-        const was = db.settings.inject; if (b.inject != null) db.settings.inject = !!b.inject; if (b.auto != null) db.settings.auto = !!b.auto; save(); rosterCache = null;
-        if (b.inject != null && !!b.inject !== was) for (const n of Object.keys(db.chars)) if (db.chars[n].live) await writeEntry(engine, n).catch(() => {});
-        return { ok: true, settings: db.settings };
+        const was = db.settings.inject; if (b.inject != null) db.settings.inject = !!b.inject; if (b.auto != null) db.settings.auto = !!b.auto; rosterCache = null; save();
+        const failed = [];
+        if (b.inject != null && !!b.inject !== was) for (const n of Object.keys(db.chars)) if (db.chars[n].live) await writeEntry(engine, n, liveOf(n)).catch((e) => { failed.push(n); console.warn(`[cast] ${n}: ${e.message}`); });
+        return { ok: !failed.length, settings: db.settings, ...(failed.length ? { failed } : {}) };
     }
     if (what === 'reset') {   // a new story: every note off and its entry disabled; the history stays, the base cards were never touched
-        for (const n of Object.keys(db.chars)) { const c = db.chars[n]; for (const x of c.versions) if (x.status === 'live' || x.status === 'proposed') x.status = 'old'; c.live = null; c.proposed = null; }
-        db.lastAutoAt = 0; save(); rosterCache = null;
-        for (const n of Object.keys(db.chars)) await writeEntry(engine, n).catch(() => {});
-        broadcast?.({ type: 'cast', state: 'reset' }); return { ok: true };
+        const failed = [];
+        for (const n of Object.keys(db.chars)) {
+            try { await writeEntry(engine, n, null); } catch (e) { failed.push(n); console.warn(`[cast] ${n}: ${e.message}`); continue; }   // still live in the book: still live here
+            const c = db.chars[n]; for (const x of c.versions) if (x.status === 'live' || x.status === 'proposed') x.status = 'old'; c.live = null; c.proposed = null;
+        }
+        db.lastAutoAt = 0; rosterCache = null; save();
+        broadcast?.({ type: 'cast', state: 'reset' }); return { ok: !failed.length, ...(failed.length ? { failed } : {}) };
     }
     throw new Error(`no op ${what}`);
 }
@@ -245,5 +269,5 @@ export async function maybeAuto(engine, broadcast, i) {
                 try { await draft(engine, n, broadcast); } catch (e) { console.warn(`[cast] ${n}: ${e.message}`); }
             }
         } finally { autoRun = null; }
-    })();
+    })().catch((e) => console.warn(`[cast] chapter break at #${i}: ${e.message}`));   // the roster or chat read failed: nothing drafted, the server stays up (audit #29)
 }

@@ -5,7 +5,10 @@
   "type": "module",
   "description": "Phone-first player for the MHA visual-novel story; SillyTavern stays the engine (headless).",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node tools/check-syntax.mjs",
+    "smoke": "node tools/smoke-player.mjs",
+    "shots": "node tools/shot-player.mjs"
   },
   "dependencies": {
     "playwright": "^1.64.1",

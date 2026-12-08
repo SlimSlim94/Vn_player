@@ -17,7 +17,8 @@
     "swat",
     "inspector"
    ],
-   "look": "a Japanese police officer in his forties, square jaw, short black hair, tired patient eyes, navy police uniform with a peaked cap under his arm, a radio clipped at the shoulder, no gun"
+   "look": "a Japanese police officer in his forties, square jaw, short black hair, tired patient eyes, navy police uniform with a peaked cap under his arm, a radio clipped at the shoulder, no gun",
+   "type": "cop"
   },
   "f_cop": {
    "gender": "f",
@@ -29,7 +30,8 @@
     "detective",
     "guard"
    ],
-   "look": "a Japanese policewoman in her thirties, hair in a tight bun, sharp alert eyes, navy police uniform, a radio at the shoulder, no gun"
+   "look": "a Japanese policewoman in her thirties, hair in a tight bun, sharp alert eyes, navy police uniform, a radio at the shoulder, no gun",
+   "type": "cop"
   },
   "m_medic": {
    "gender": "m",
@@ -41,7 +43,8 @@
     "surgeon",
     "physician"
    ],
-   "look": "a male paramedic in his thirties, close-cropped hair, calm steady face, white-and-green EMS jacket with reflective strips, a stethoscope around his neck, blue gloves"
+   "look": "a male paramedic in his thirties, close-cropped hair, calm steady face, white-and-green EMS jacket with reflective strips, a stethoscope around his neck, blue gloves",
+   "type": "medic"
   },
   "f_nurse": {
    "gender": "f",
@@ -53,7 +56,8 @@
     "physician",
     "orderly"
    ],
-   "look": "a nurse in her late twenties, soft brown hair in a low ponytail, kind tired eyes, pale blue scrubs, an ID badge, a clipboard held to her chest"
+   "look": "a nurse in her late twenties, soft brown hair in a low ponytail, kind tired eyes, pale blue scrubs, an ID badge, a clipboard held to her chest",
+   "type": "medic"
   },
   "m_suit": {
    "gender": "m",
@@ -71,7 +75,8 @@
     "agent",
     "mibu"
    ],
-   "look": "a government official in his fifties, grey at the temples, rimless glasses, a stern lined face, a charcoal three-piece suit with a dark tie and a lapel pin"
+   "look": "a government official in his fifties, grey at the temples, rimless glasses, a stern lined face, a charcoal three-piece suit with a dark tie and a lapel pin",
+   "type": "suit"
   },
   "f_suit": {
    "gender": "f",
@@ -94,7 +99,8 @@
     "counsellor",
     "counselor"
    ],
-   "look": "a businesswoman in her forties, sleek dark hair cut at the jaw, a cool appraising look, a tailored black pantsuit with a white blouse, a tablet under one arm"
+   "look": "a businesswoman in her forties, sleek dark hair cut at the jaw, a cool appraising look, a tailored black pantsuit with a white blouse, a tablet under one arm",
+   "type": "suit"
   },
   "m_reporter": {
    "gender": "m",
@@ -105,7 +111,8 @@
     "cameraman",
     "press"
    ],
-   "look": "a TV reporter in his thirties, neat parted hair, an eager practiced smile, a navy blazer over an open-collar shirt, a press lanyard, holding a microphone with a station cube"
+   "look": "a TV reporter in his thirties, neat parted hair, an eager practiced smile, a navy blazer over an open-collar shirt, a press lanyard, holding a microphone with a station cube",
+   "type": "reporter"
   },
   "f_reporter": {
    "gender": "f",
@@ -116,7 +123,8 @@
     "press",
     "interviewer"
    ],
-   "look": "a TV reporter in her late twenties, glossy shoulder-length hair, bright camera-ready smile, a red blazer, a press lanyard, holding a microphone"
+   "look": "a TV reporter in her late twenties, glossy shoulder-length hair, bright camera-ready smile, a red blazer, a press lanyard, holding a microphone",
+   "type": "reporter"
   },
   "m_student": {
    "gender": "m",
@@ -129,7 +137,8 @@
     "first-year",
     "teen"
    ],
-   "look": "a U.A. student in his late teens, messy brown hair, an open friendly face, the grey U.A. uniform blazer with green tie, hands in his pockets"
+   "look": "a U.A. student in his late teens, messy brown hair, an open friendly face, the grey U.A. uniform blazer with green tie, hands in his pockets",
+   "type": "student"
   },
   "f_student": {
    "gender": "f",
@@ -141,7 +150,8 @@
     "first-year",
     "teen"
    ],
-   "look": "a U.A. student in her late teens, dark hair in twin tails, a curious bright face, the grey U.A. uniform blazer with a red bow, a schoolbag strap over one shoulder"
+   "look": "a U.A. student in her late teens, dark hair in twin tails, a curious bright face, the grey U.A. uniform blazer with a red bow, a schoolbag strap over one shoulder",
+   "type": "student"
   },
   "m_thug": {
    "gender": "m",
@@ -157,7 +167,8 @@
     "yakuza",
     "brute"
    ],
-   "look": "a street thug in his twenties, bleached cropped hair, a sneering scarred face, a black bomber jacket over a tank top, chain necklace, a bandage across his nose"
+   "look": "a street thug in his twenties, bleached cropped hair, a sneering scarred face, a black bomber jacket over a tank top, chain necklace, a bandage across his nose",
+   "type": "thug"
   },
   "m_elder": {
    "gender": "m",
@@ -171,7 +182,8 @@
     "janitor",
     "custodian"
    ],
-   "look": "an elderly Japanese man in his seventies, thin white hair, deep kind wrinkles, a brown cardigan over a checked shirt, leaning on a cane"
+   "look": "an elderly Japanese man in his seventies, thin white hair, deep kind wrinkles, a brown cardigan over a checked shirt, leaning on a cane",
+   "type": "elder"
   },
   "f_elder": {
    "gender": "f",
@@ -185,7 +197,8 @@
     "neighbor",
     "matron"
    ],
-   "look": "an elderly Japanese woman in her seventies, grey hair in a neat bun, warm wrinkled face, a plum cardigan over a floral blouse, a small purse on her arm"
+   "look": "an elderly Japanese woman in her seventies, grey hair in a neat bun, warm wrinkled face, a plum cardigan over a floral blouse, a small purse on her arm",
+   "type": "elder"
   },
   "m_worker": {
    "gender": "m",
@@ -203,7 +216,8 @@
     "clerk",
     "man"
    ],
-   "look": "a construction worker in his forties, stubble, a weathered face, an orange hi-vis vest over a grey work shirt, a hard hat, work gloves tucked in his belt"
+   "look": "a construction worker in his forties, stubble, a weathered face, an orange hi-vis vest over a grey work shirt, a hard hat, work gloves tucked in his belt",
+   "type": "worker"
   },
   "f_civilian": {
    "gender": "f",
@@ -221,7 +235,8 @@
     "mother",
     "mom"
    ],
-   "look": "a young office woman in her mid-twenties, chin-length brown hair, a shy pleasant face, a beige trench coat over a white top, a tote bag on her shoulder"
+   "look": "a young office woman in her mid-twenties, chin-length brown hair, a shy pleasant face, a beige trench coat over a white top, a tote bag on her shoulder",
+   "type": "civilian"
   },
   "m_tycoon": {
    "gender": "m",
@@ -238,7 +253,8 @@
     "banker",
     "investor"
    ],
-   "look": "a wealthy Japanese gentleman in his fifties, portly and round-faced but impeccably groomed, clean-shaven, neatly combed black hair with distinguished grey at the temples, a warm composed confident expression, an immaculate tailored navy three-piece suit with a silk tie, a pocket square, gold cufflinks and a slim gold watch, polished and expensive"
+   "look": "a wealthy Japanese gentleman in his fifties, portly and round-faced but impeccably groomed, clean-shaven, neatly combed black hair with distinguished grey at the temples, a warm composed confident expression, an immaculate tailored navy three-piece suit with a silk tie, a pocket square, gold cufflinks and a slim gold watch, polished and expensive",
+   "type": "tycoon"
   },
   "f_socialite": {
    "gender": "f",
@@ -255,7 +271,218 @@
     "investor",
     "banker"
    ],
-   "look": "an elegant Japanese billionaire matriarch in her late forties, tall and poised, long glossy black hair in a sleek low chignon, sharp dark eyes with a knowing half-lidded look, red lips, a fitted dark burgundy designer dress with a tailored cream coat draped over her shoulders, pearl earrings and a fine diamond necklace, effortlessly expensive"
+   "look": "an elegant Japanese billionaire matriarch in her late forties, tall and poised, long glossy black hair in a sleek low chignon, sharp dark eyes with a knowing half-lidded look, red lips, a fitted dark burgundy designer dress with a tailored cream coat draped over her shoulders, pearl earrings and a fine diamond necklace, effortlessly expensive",
+   "type": "tycoon"
+  },
+  "m_civilian": {
+   "gender": "m",
+   "type": "civilian",
+   "words": [],
+   "look": "a plain young Japanese man in his mid-twenties, short black hair, an unremarkable friendly face, a grey hoodie under an open dark denim jacket, jeans, hands in the hoodie pocket"
+  },
+  "m_heckler": {
+   "gender": "m",
+   "type": "heckler",
+   "words": [],
+   "look": "a jeering young man in his early twenties, a backwards cap, a loud mocking sneer, a baseball jersey over a long-sleeve shirt, a phone held in one hand"
+  },
+  "f_heckler": {
+   "gender": "f",
+   "type": "heckler",
+   "words": [],
+   "look": "a sneering young woman in her early twenties, pink-streaked dark hair in a high ponytail, heavy eyeliner, a cropped puffer jacket, a phone held in one hand with a smirk"
+  },
+  "m_punk": {
+   "gender": "m",
+   "type": "thug",
+   "words": [],
+   "look": "a wiry street punk in his twenties, spiked dyed-red hair, a lip ring and a nose stud, a torn sleeveless denim vest covered in patches over a mesh shirt, tattooed arms, a restless twitchy grin"
+  },
+  "f_punk": {
+   "gender": "f",
+   "type": "thug",
+   "words": [],
+   "look": "a tough young woman in her twenties, a half-shaved head with the rest in a bleached braid, a split eyebrow scar, a cropped black leather jacket over a bandeau, cargo pants, brass knuckles on one hand"
+  },
+  "m_villain": {
+   "gender": "m",
+   "type": "villain",
+   "words": [],
+   "look": "a sinister man in his thirties, lank dark hair falling over one eye, a thin cruel smile, a long dark coat with a high collar, a half-mask of cracked porcelain pushed up on his forehead, black gloves"
+  },
+  "f_villain": {
+   "gender": "f",
+   "type": "villain",
+   "words": [],
+   "look": "a dangerous woman in her thirties, sleek silver-dyed hair in a severe bob, cold eyes, a fitted dark tactical coat with a fur collar, a thin scar across her lips, gloved hands"
+  },
+  "m_cultist": {
+   "gender": "m",
+   "type": "cultist",
+   "words": [],
+   "look": "a serene cult acolyte in his thirties, shaved head, calm empty eyes, a long sea-grey hooded robe with a rope belt, a small brass oar pendant on a cord"
+  },
+  "f_cultist": {
+   "gender": "f",
+   "type": "cultist",
+   "words": [],
+   "look": "a cult acolyte in her twenties, long sleek dark hair, a tranquil faraway smile, a sea-grey hooded robe with a rope belt, a small brass oar pendant on a cord"
+  },
+  "m_hero": {
+   "gender": "m",
+   "type": "hero",
+   "words": [],
+   "look": "a minor pro hero in his late twenties, spiky teal hair, a confident grin, a bright orange-and-white hero costume with a utility belt and a short cape, a visor pushed up on his forehead"
+  },
+  "f_hero": {
+   "gender": "f",
+   "type": "hero",
+   "words": [],
+   "look": "a minor pro hero in her late twenties, a practical high ponytail, a determined smile, a sleek violet-and-silver hero costume with armoured shoulder pads, a domino mask"
+  },
+  "m_soldier": {
+   "gender": "m",
+   "type": "soldier",
+   "words": [],
+   "look": "a Hero Public Safety Commission operative in his thirties, a buzz cut, a hard unreadable face, black tactical gear with a plate vest marked HPSC, an earpiece, no visible gun"
+  },
+  "f_soldier": {
+   "gender": "f",
+   "type": "soldier",
+   "words": [],
+   "look": "a Hero Public Safety Commission operative in her thirties, dark hair in a tight braid, a cool watchful face, black tactical gear with a plate vest marked HPSC, an earpiece, no visible gun"
+  },
+  "m_doctor": {
+   "gender": "m",
+   "type": "doctor",
+   "words": [],
+   "look": "a hospital doctor in his forties, neat greying hair, wire glasses, a tired kind face, a white coat over a shirt and tie, a stethoscope around his neck, a tablet in one hand"
+  },
+  "f_doctor": {
+   "gender": "f",
+   "type": "doctor",
+   "words": [],
+   "look": "a hospital doctor in her thirties, dark hair in a low knot, a composed clever face, a white coat over a blouse, a stethoscope around her neck, a pen in the coat pocket"
+  },
+  "m_scientist": {
+   "gender": "m",
+   "type": "scientist",
+   "words": [],
+   "look": "a lab researcher in his thirties, messy dark hair, round glasses, an eager absent-minded face, a rumpled lab coat over a graphic tee, safety goggles pushed up on his head, a clipboard"
+  },
+  "f_scientist": {
+   "gender": "f",
+   "type": "scientist",
+   "words": [],
+   "look": "a lab researcher in her late twenties, a short bob with one blue streak, sharp curious eyes, a lab coat over a turtleneck, goggles around her neck, a tablet under one arm"
+  },
+  "m_teacher": {
+   "gender": "m",
+   "type": "teacher",
+   "words": [],
+   "look": "a U.A. faculty teacher in his forties, swept-back dark hair, a stern patient face, a dark suit with a loosened tie, a lanyard with a U.A. staff badge, a folder under one arm"
+  },
+  "f_teacher": {
+   "gender": "f",
+   "type": "teacher",
+   "words": [],
+   "look": "a U.A. faculty teacher in her thirties, hair in a neat bun with reading glasses pushed up on top, a warm firm face, a cardigan over a blouse, a lanyard with a U.A. staff badge, a clipboard"
+  },
+  "m_teen": {
+   "gender": "m",
+   "type": "teen",
+   "words": [],
+   "look": "a street teenager of about sixteen, shaggy black hair with the hood of an oversized hoodie pushed back, a guarded face, the oversized hoodie over baggy jeans, a worn backpack on one shoulder"
+  },
+  "f_teen": {
+   "gender": "f",
+   "type": "teen",
+   "words": [],
+   "look": "a street teenager of about sixteen, dark hair with dyed tips in a messy bun, a wary quick face, an oversized varsity jacket over a tee, headphones around her neck"
+  },
+  "m_child": {
+   "gender": "m",
+   "type": "child",
+   "words": [],
+   "look": "a small Japanese boy of about seven, a round face, big curious eyes, tousled black hair, a yellow raincoat over a striped shirt, a tiny backpack"
+  },
+  "f_child": {
+   "gender": "f",
+   "type": "child",
+   "words": [],
+   "look": "a small Japanese girl of about seven, a round face, big bright eyes, black hair in two short pigtails with red ribbons, a pink hoodie dress, a plush rabbit held in one arm"
+  },
+  "f_worker": {
+   "gender": "f",
+   "type": "worker",
+   "words": [],
+   "look": "a dockyard worker in her thirties, hair tied back under a bandana, a weathered no-nonsense face, an orange hi-vis vest over a grey work shirt, work gloves, a wrench in her belt"
+  },
+  "m_server": {
+   "gender": "m",
+   "type": "server",
+   "words": [],
+   "look": "a bartender in his thirties, slicked-back dark hair, a friendly easy smile, a black vest over a rolled-sleeve white shirt, a long dark apron, a bar towel over one shoulder"
+  },
+  "f_server": {
+   "gender": "f",
+   "type": "server",
+   "words": [],
+   "look": "a cafe waitress in her twenties, brown hair in a side braid, a bright polite smile, a white blouse under a long olive apron, an order pad in the apron pocket"
+  },
+  "m_butler": {
+   "gender": "m",
+   "type": "butler",
+   "words": [],
+   "look": "an impeccable butler in his sixties, silver hair combed back, a composed dignified face, a black tailcoat with a grey waistcoat and white gloves, a pocket watch chain"
+  },
+  "f_maid": {
+   "gender": "f",
+   "type": "butler",
+   "words": [],
+   "look": "a household maid in her twenties, dark hair under a white lace headband, a polite serene face, a classic black dress with a white apron and collar, white gloves"
+  },
+  "f_caretaker": {
+   "gender": "f",
+   "type": "caretaker",
+   "words": [],
+   "look": "a daycare worker in her thirties, soft brown hair in a loose ponytail, a warm patient smile, a pastel yellow smock apron over a striped tee, a star-shaped name tag"
+  },
+  "m_homeless": {
+   "gender": "m",
+   "type": "homeless",
+   "words": [],
+   "look": "a homeless man in his fifties, matted greying hair and a scruffy beard, a weathered hollow face, layered torn coats over a stained hoodie, fingerless gloves"
+  },
+  "m_priest": {
+   "gender": "m",
+   "type": "clergy",
+   "words": [],
+   "look": "a street preacher in his fifties, cropped grey hair, intense eyes, a black cassock with a white collar, a small wooden cross on a cord, a battered book under one arm"
+  },
+  "m_idol": {
+   "gender": "m",
+   "type": "idol",
+   "words": [],
+   "look": "a boy-band pop idol in his early twenties, styled two-tone hair, a dazzling practiced smile, a glittering white stage jacket over a mesh top, a headset microphone"
+  },
+  "f_idol": {
+   "gender": "f",
+   "type": "idol",
+   "words": [],
+   "look": "a pop idol in her early twenties, long pastel-pink twin tails, a sparkling stage smile, a frilly glittering stage dress with ribbons, a headset microphone"
+  },
+  "m_athlete": {
+   "gender": "m",
+   "type": "athlete",
+   "words": [],
+   "look": "an underground ring fighter in his late twenties, cropped hair, a flattened nose and a split eyebrow, taped fists, a sleeveless hoodie over bare muscled arms, a towel around his neck"
+  },
+  "f_athlete": {
+   "gender": "f",
+   "type": "athlete",
+   "words": [],
+   "look": "a ring fighter in her late twenties, hair in tight cornrows, a fierce grin, a sports bra under an open track jacket, taped knuckles, a mouthguard tucked in the jacket pocket"
   }
  },
  "general": [
@@ -289,5 +516,6 @@
   "grief": "sadness",
   "remorse": "sadness",
   "desire": "neutral"
- }
+ },
+ "_": "The generic big-stage sets (pixel/big/gen_<key>): gender, the type that picks them (npc-types.json carries the words), the CharSnap look. A type with several sets of one gender hands out the least-used. 2026-11-09: 35 sets added with the type system; the words lists on the first 17 are the old per-set matcher, kept for reference only."
 }

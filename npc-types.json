@@ -1,0 +1,1041 @@
+{
+ "_": "Walk-on types (2026-11-09, user: Hebi 'is a street thug yet the sprite randomly chosen is an old man'; 'we should try to have general categorizations'). voices.mjs learnSpeakers() reads the sentences around a new speaker's name (narration and dialogue, the name itself counting most) for these words and gives the speaker ONE type; the sprite pool (generics.json sets carry a type) and the voice pool (voices below, clips in the Breeze reference folder) both pick from that type, so a thug looks and sounds like a thug. No evidence = the default type, and a speaker typed by default is re-typed once if a later reply names what they are. Order matters: a tie goes to the type listed first. Plurals match on their own (thug/thugs). \"before\": words that, right ahead of a name (\"old Ume\"), settle that type (2026-11-12).",
+ "default": "civilian",
+ "types": {
+  "child": {
+   "floor": 6,
+   "words": [
+    "child",
+    "little boy",
+    "little girl",
+    "small boy",
+    "small girl",
+    "toddler",
+    "kindergartner",
+    "kindergartener",
+    "preschooler",
+    "daycare kid",
+    "four-year-old",
+    "five-year-old",
+    "six-year-old",
+    "seven-year-old",
+    "eight-year-old",
+    "nine-year-old",
+    "ten-year-old",
+    "tot",
+    "youngster"
+   ],
+   "voices": {
+    "male": [
+     "gen_child_m.wav"
+    ],
+    "female": [
+     "gen_child_f.wav"
+    ]
+   }
+  },
+  "elder": {
+   "floor": 4,
+   "before": [
+    "old",
+    "elderly",
+    "aged",
+    "ancient",
+    "wizened",
+    "frail",
+    "grizzled",
+    "stooped",
+    "white-haired",
+    "grey-haired",
+    "gray-haired"
+   ],
+   "words": [
+    "old man",
+    "old woman",
+    "old lady",
+    "old-timer",
+    "elder",
+    "elderly",
+    "grandfather",
+    "grandmother",
+    "grandpa",
+    "grandma",
+    "granny",
+    "gramps",
+    "pensioner",
+    "retiree",
+    "octogenarian",
+    "widow",
+    "widower",
+    "geezer",
+    "crone",
+    "landlord",
+    "landlady",
+    "in his seventies",
+    "in her seventies",
+    "in his eighties",
+    "in her eighties",
+    "white-haired",
+    "grey-haired",
+    "gray-haired"
+   ],
+   "voices": {
+    "male": [
+     "gen_elder_m.wav"
+    ],
+    "female": [
+     "gen_elder_f.wav"
+    ]
+   }
+  },
+  "heckler": {
+   "words": [
+    "heckler",
+    "troll",
+    "hater",
+    "loudmouth",
+    "jeering",
+    "jeers",
+    "catcall",
+    "catcaller",
+    "drunk fan",
+    "mouthy",
+    "booing",
+    "taunting",
+    "from the crowd"
+   ],
+   "voices": {
+    "male": [
+     "gen_heckler_m.wav",
+     "gen_punk_m.wav",
+     "cast_reki.wav"
+    ],
+    "female": [
+     "gen_heckler_f.wav",
+     "cast_nobara.wav",
+     "cast_leone.wav"
+    ]
+   }
+  },
+  "thug": {
+   "words": [
+    "thug",
+    "goon",
+    "punk",
+    "henchman",
+    "henchmen",
+    "gangster",
+    "mugger",
+    "robber",
+    "yakuza",
+    "brute",
+    "hood",
+    "hoodlum",
+    "lowlife",
+    "rat",
+    "fence",
+    "fenced",
+    "dealer",
+    "pusher",
+    "junkie",
+    "addict",
+    "tweaker",
+    "lookout",
+    "enforcer",
+    "bruiser",
+    "muscle",
+    "bouncer",
+    "pipe-hitter",
+    "pipe hitter",
+    "street rat",
+    "smuggler",
+    "delinquent",
+    "gangbanger",
+    "convict",
+    "inmate",
+    "prisoner",
+    "ex-con",
+    "crook",
+    "burglar",
+    "pickpocket",
+    "scalper",
+    "trigger user",
+    "on trigger",
+    "wired"
+   ],
+   "voices": {
+    "male": [
+     "gen_punk_m.wav",
+     "cast_obito.wav",
+     "cast_reki.wav"
+    ],
+    "female": [
+     "gen_punk_f.wav",
+     "cast_vi.wav",
+     "cast_revy.wav",
+     "cast_ryuko.wav"
+    ]
+   }
+  },
+  "villain": {
+   "floor": 4,
+   "words": [
+    "villain",
+    "broker",
+    "kingpin",
+    "crime boss",
+    "assassin",
+    "hitman",
+    "mercenary",
+    "merc",
+    "warlord",
+    "league member",
+    "league buyer",
+    "league contact",
+    "lieutenant of",
+    "underboss",
+    "mastermind",
+    "arms dealer",
+    "trafficker",
+    "nomu handler"
+   ],
+   "voices": {
+    "male": [
+     "gen_villain_m.wav",
+     "cast_obito.wav",
+     "generic_m6.wav"
+    ],
+    "female": [
+     "gen_villain_f.wav",
+     "cast_revy.wav"
+    ]
+   }
+  },
+  "cultist": {
+   "words": [
+    "cultist",
+    "acolyte",
+    "disciple",
+    "follower",
+    "believer",
+    "initiate",
+    "oarsman",
+    "oarswoman",
+    "deacon",
+    "deaconess",
+    "choir",
+    "congregant",
+    "devotee",
+    "zealot",
+    "the faithful",
+    "hymn",
+    "robed"
+   ],
+   "voices": {
+    "male": [
+     "gen_cultist_m.wav"
+    ],
+    "female": [
+     "gen_cultist_f.wav",
+     "cast_hinata.wav"
+    ]
+   }
+  },
+  "clergy": {
+   "words": [
+    "priest",
+    "monk",
+    "nun",
+    "pastor",
+    "preacher",
+    "reverend",
+    "chaplain",
+    "shrine maiden",
+    "miko",
+    "bishop",
+    "clergyman",
+    "exorcist",
+    "sister mary"
+   ],
+   "fallback": "cultist",
+   "voices": {
+    "male": [
+     "gen_cultist_m.wav",
+     "gen_butler_m.wav"
+    ],
+    "female": [
+     "gen_cultist_f.wav",
+     "cast_tsunade.wav"
+    ]
+   },
+   "before": [
+    "reverend",
+    "priest"
+   ]
+  },
+  "hero": {
+   "words": [
+    "pro hero",
+    "sidekick",
+    "vigilante",
+    "rookie hero",
+    "ranked hero",
+    "top-ten",
+    "top ten",
+    "licensed hero",
+    "agency hero",
+    "intern hero",
+    "hero in",
+    "hero with",
+    "costumed",
+    "in costume",
+    "caped"
+   ],
+   "voices": {
+    "male": [
+     "gen_hero_m.wav",
+     "mha_shoto.wav"
+    ],
+    "female": [
+     "cast_korra.wav",
+     "cast_mereoleona.wav",
+     "cast_yang.wav"
+    ]
+   }
+  },
+  "soldier": {
+   "words": [
+    "soldier",
+    "trooper",
+    "operative",
+    "agent",
+    "hound",
+    "sniper",
+    "marksman",
+    "bodyguard",
+    "guard",
+    "sentry",
+    "gunman",
+    "commando",
+    "security",
+    "watchman",
+    "escort",
+    "handler",
+    "field team",
+    "tactical",
+    "riot police",
+    "swat",
+    "special forces",
+    "private security",
+    "plainclothes"
+   ],
+   "voices": {
+    "male": [
+     "gen_soldier_m.wav",
+     "generic_m5.wav",
+     "cast_obito.wav"
+    ],
+    "female": [
+     "gen_soldier_f.wav",
+     "cast_korra.wav",
+     "cast_vi.wav"
+    ]
+   }
+  },
+  "cop": {
+   "words": [
+    "officer",
+    "cop",
+    "police",
+    "policeman",
+    "policewoman",
+    "sergeant",
+    "detective",
+    "patrolman",
+    "patrolwoman",
+    "constable",
+    "inspector",
+    "chief of police",
+    "lieutenant",
+    "captain",
+    "dispatcher",
+    "deputy",
+    "marshal",
+    "patrol",
+    "precinct",
+    "traffic cop",
+    "beat cop",
+    "uniform"
+   ],
+   "voices": {
+    "male": [
+     "generic_m5.wav",
+     "gen_soldier_m.wav",
+     "cast_obito.wav"
+    ],
+    "female": [
+     "cast_tsunade.wav",
+     "gen_soldier_f.wav",
+     "cast_revy.wav"
+    ]
+   },
+   "before": [
+    "officer",
+    "detective",
+    "sergeant",
+    "inspector",
+    "constable",
+    "lieutenant",
+    "captain"
+   ]
+  },
+  "medic": {
+   "words": [
+    "paramedic",
+    "medic",
+    "emt",
+    "nurse",
+    "orderly",
+    "first responder",
+    "ambulance",
+    "stretcher"
+   ],
+   "voices": {
+    "male": [
+     "mha_shoto.wav",
+     "gen_doctor_m.wav"
+    ],
+    "female": [
+     "cast_hinata.wav",
+     "gen_doctor_f.wav"
+    ]
+   },
+   "before": [
+    "nurse",
+    "paramedic"
+   ]
+  },
+  "doctor": {
+   "words": [
+    "doctor",
+    "dr",
+    "surgeon",
+    "physician",
+    "psychiatrist",
+    "psychologist",
+    "therapist",
+    "specialist",
+    "pediatrician",
+    "medical examiner",
+    "coroner",
+    "veterinarian",
+    "vet",
+    "medical",
+    "in a white coat",
+    "white coat",
+    "clinic"
+   ],
+   "voices": {
+    "male": [
+     "gen_doctor_m.wav",
+     "mha_shoto.wav"
+    ],
+    "female": [
+     "gen_doctor_f.wav",
+     "cast_tsunade.wav"
+    ]
+   },
+   "before": [
+    "doctor",
+    "dr\\."
+   ]
+  },
+  "scientist": {
+   "words": [
+    "scientist",
+    "researcher",
+    "technician",
+    "tech",
+    "engineer",
+    "analyst",
+    "lab tech",
+    "chemist",
+    "biologist",
+    "geneticist",
+    "lab coat",
+    "support course",
+    "inventor",
+    "support student",
+    "quirk researcher",
+    "forensic",
+    "laboratory"
+   ],
+   "voices": {
+    "male": [
+     "gen_doctor_m.wav",
+     "generic_m3.wav"
+    ],
+    "female": [
+     "gen_doctor_f.wav",
+     "cast_yang.wav"
+    ]
+   }
+  },
+  "teacher": {
+   "words": [
+    "teacher",
+    "professor",
+    "instructor",
+    "proctor",
+    "examiner",
+    "lecturer",
+    "tutor",
+    "coach",
+    "trainer",
+    "faculty",
+    "homeroom",
+    "sensei",
+    "counsellor",
+    "counselor",
+    "staff member",
+    "principal",
+    "headmaster",
+    "dean",
+    "supervisor"
+   ],
+   "voices": {
+    "male": [
+     "gen_teacher_m.wav",
+     "gen_doctor_m.wav"
+    ],
+    "female": [
+     "cast_tsunade.wav",
+     "gen_doctor_f.wav",
+     "Gianna.wav"
+    ]
+   },
+   "before": [
+    "professor",
+    "teacher",
+    "sensei"
+   ]
+  },
+  "tycoon": {
+   "words": [
+    "billionaire",
+    "tycoon",
+    "magnate",
+    "industrialist",
+    "mogul",
+    "ceo",
+    "heir",
+    "heiress",
+    "aristocrat",
+    "investor",
+    "banker",
+    "socialite",
+    "matriarch",
+    "patriarch",
+    "philanthropist",
+    "old money",
+    "shareholder",
+    "benefactor",
+    "patron",
+    "sponsor",
+    "donor"
+   ],
+   "voices": {
+    "male": [
+     "generic_m6.wav",
+     "gen_butler_m.wav"
+    ],
+    "female": [
+     "cast_rangiku.wav",
+     "gen_villain_f.wav"
+    ]
+   }
+  },
+  "suit": {
+   "words": [
+    "official",
+    "commissioner",
+    "board member",
+    "chairman",
+    "chairwoman",
+    "director",
+    "minister",
+    "lawyer",
+    "attorney",
+    "prosecutor",
+    "judge",
+    "bureaucrat",
+    "executive",
+    "manager",
+    "auditor",
+    "administrator",
+    "secretary",
+    "assistant",
+    "spokesman",
+    "spokeswoman",
+    "press secretary",
+    "politician",
+    "mayor",
+    "councilman",
+    "councilwoman",
+    "governor",
+    "diplomat",
+    "ambassador",
+    "accountant",
+    "notary",
+    "adjuster",
+    "in a suit",
+    "clerk",
+    "registrar",
+    "liaison",
+    "representative",
+    "rep"
+   ],
+   "voices": {
+    "male": [
+     "gen_teacher_m.wav",
+     "generic_m5.wav",
+     "generic_m6.wav"
+    ],
+    "female": [
+     "Gianna.wav",
+     "cast_tsunade.wav"
+    ]
+   },
+   "before": [
+    "judge",
+    "magistrate",
+    "justice",
+    "prosecutor",
+    "attorney",
+    "commissioner",
+    "minister",
+    "councillor",
+    "councilor",
+    "mayor",
+    "governor",
+    "ambassador",
+    "chairman",
+    "chairwoman",
+    "director"
+   ]
+  },
+  "reporter": {
+   "words": [
+    "reporter",
+    "journalist",
+    "anchor",
+    "cameraman",
+    "camerawoman",
+    "press",
+    "interviewer",
+    "paparazzi",
+    "paparazzo",
+    "photographer",
+    "broadcaster",
+    "announcer",
+    "commentator",
+    "host",
+    "mc",
+    "correspondent",
+    "newscaster",
+    "blogger",
+    "streamer",
+    "influencer",
+    "vlogger",
+    "microphone",
+    "news crew"
+   ],
+   "voices": {
+    "male": [
+     "gen_hero_m.wav",
+     "generic_m1.wav"
+    ],
+    "female": [
+     "Gianna.wav",
+     "cast_yang.wav"
+    ]
+   },
+   "before": [
+    "reporter",
+    "anchor"
+   ]
+  },
+  "idol": {
+   "words": [
+    "idol",
+    "singer",
+    "actress",
+    "actor",
+    "model",
+    "celebrity",
+    "pop star",
+    "performer",
+    "musician",
+    "dancer",
+    "dj",
+    "rapper",
+    "guitarist",
+    "drummer",
+    "vocalist",
+    "starlet",
+    "showbiz",
+    "on stage"
+   ],
+   "voices": {
+    "male": [
+     "gen_hero_m.wav"
+    ],
+    "female": [
+     "gen_idol_f.wav",
+     "cast_rangiku.wav",
+     "cast_irina.wav"
+    ]
+   }
+  },
+  "athlete": {
+   "words": [
+    "athlete",
+    "boxer",
+    "fighter",
+    "wrestler",
+    "sprinter",
+    "bodybuilder",
+    "martial artist",
+    "sparring partner",
+    "champion",
+    "brawler",
+    "prizefighter",
+    "mma",
+    "kickboxer",
+    "gym rat",
+    "ring",
+    "cage fighter",
+    "sportsman",
+    "sportswoman"
+   ],
+   "voices": {
+    "male": [
+     "gen_hero_m.wav",
+     "generic_m5.wav"
+    ],
+    "female": [
+     "cast_korra.wav",
+     "cast_ryuko.wav",
+     "cast_mereoleona.wav"
+    ]
+   }
+  },
+  "student": {
+   "words": [
+    "student",
+    "classmate",
+    "freshman",
+    "first-year",
+    "second-year",
+    "third-year",
+    "examinee",
+    "applicant",
+    "candidate",
+    "recommendee",
+    "class rep",
+    "upperclassman",
+    "upperclassmen",
+    "senior",
+    "junior",
+    "schoolgirl",
+    "schoolboy",
+    "cadet",
+    "trainee",
+    "pupil",
+    "in uniform",
+    "school uniform",
+    "u.a. student",
+    "ua student"
+   ],
+   "voices": {
+    "male": [
+     "cast_reki.wav",
+     "generic_m3.wav",
+     "mha_shoto.wav"
+    ],
+    "female": [
+     "cast_yang.wav",
+     "cast_irina.wav",
+     "cast_hinata.wav"
+    ]
+   }
+  },
+  "teen": {
+   "words": [
+    "teen",
+    "teenager",
+    "youth",
+    "skater",
+    "street kid",
+    "runaway",
+    "urchin",
+    "schoolkid",
+    "adolescent",
+    "fifteen-year-old",
+    "sixteen-year-old",
+    "seventeen-year-old",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "juvenile"
+   ],
+   "voices": {
+    "male": [
+     "cast_reki.wav",
+     "generic_m3.wav"
+    ],
+    "female": [
+     "cast_ryuko.wav",
+     "cast_nobara.wav",
+     "cast_irina.wav"
+    ]
+   }
+  },
+  "butler": {
+   "words": [
+    "butler",
+    "maid",
+    "housekeeper",
+    "chauffeur",
+    "valet",
+    "servant",
+    "footman",
+    "steward",
+    "stewardess",
+    "governess",
+    "head maid",
+    "house staff",
+    "manservant",
+    "attendant",
+    "concierge",
+    "bellhop",
+    "doorman",
+    "usher"
+   ],
+   "voices": {
+    "male": [
+     "gen_butler_m.wav"
+    ],
+    "female": [
+     "gen_maid_f.wav",
+     "cast_hinata.wav"
+    ]
+   }
+  },
+  "caretaker": {
+   "words": [
+    "daycare worker",
+    "daycare teacher",
+    "caretaker",
+    "caregiver",
+    "carer",
+    "babysitter",
+    "nanny",
+    "sitter",
+    "childminder",
+    "preschool teacher",
+    "kindergarten teacher",
+    "social worker",
+    "case worker",
+    "caseworker",
+    "foster",
+    "matron",
+    "au pair"
+   ],
+   "fallback": "teacher",
+   "voices": {
+    "male": [
+     "gen_doctor_m.wav"
+    ],
+    "female": [
+     "gen_maid_f.wav",
+     "cast_hinata.wav"
+    ]
+   }
+  },
+  "homeless": {
+   "words": [
+    "homeless",
+    "vagrant",
+    "drifter",
+    "beggar",
+    "drunk",
+    "wino",
+    "bum",
+    "transient",
+    "squatter",
+    "panhandler",
+    "tramp",
+    "hobo",
+    "derelict",
+    "street sleeper"
+   ],
+   "voices": {
+    "male": [
+     "gen_homeless_m.wav"
+    ],
+    "female": [
+     "gen_elder_f.wav",
+     "cast_revy.wav"
+    ]
+   }
+  },
+  "server": {
+   "words": [
+    "bartender",
+    "barkeep",
+    "barman",
+    "barmaid",
+    "waiter",
+    "waitress",
+    "server",
+    "barista",
+    "cook",
+    "chef",
+    "vendor",
+    "shopkeeper",
+    "cashier",
+    "shop assistant",
+    "hostess",
+    "sommelier",
+    "baker",
+    "butcher",
+    "grocer",
+    "florist",
+    "pharmacist",
+    "receptionist",
+    "ticket",
+    "street vendor",
+    "stall",
+    "noodle",
+    "ramen",
+    "izakaya",
+    "convenience store",
+    "konbini",
+    "counter"
+   ],
+   "voices": {
+    "male": [
+     "generic_m1.wav",
+     "gen_hero_m.wav"
+    ],
+    "female": [
+     "cast_leone.wav",
+     "cast_hinata.wav",
+     "cast_rangiku.wav"
+    ]
+   }
+  },
+  "worker": {
+   "words": [
+    "worker",
+    "driver",
+    "mechanic",
+    "builder",
+    "courier",
+    "delivery",
+    "laborer",
+    "labourer",
+    "dockworker",
+    "docker",
+    "longshoreman",
+    "crane operator",
+    "trucker",
+    "cabbie",
+    "taxi",
+    "mover",
+    "plumber",
+    "electrician",
+    "janitor",
+    "custodian",
+    "cleaner",
+    "sanitation",
+    "fisherman",
+    "deckhand",
+    "forklift",
+    "warehouse",
+    "porter",
+    "handyman",
+    "repairman",
+    "welder",
+    "foreman",
+    "hi-vis",
+    "hard hat",
+    "overalls"
+   ],
+   "voices": {
+    "male": [
+     "generic_m1.wav",
+     "generic_m5.wav"
+    ],
+    "female": [
+     "cast_vi.wav",
+     "cast_leone.wav"
+    ]
+   }
+  },
+  "civilian": {
+   "words": [
+    "bystander",
+    "passerby",
+    "passer-by",
+    "civilian",
+    "stranger",
+    "pedestrian",
+    "commuter",
+    "customer",
+    "shopper",
+    "neighbour",
+    "neighbor",
+    "fan",
+    "onlooker",
+    "spectator",
+    "gawker",
+    "tourist",
+    "jogger",
+    "regular",
+    "tenant",
+    "resident",
+    "witness",
+    "voice",
+    "someone",
+    "a man",
+    "a woman",
+    "a guy",
+    "young man",
+    "young woman",
+    "salaryman",
+    "office worker",
+    "housewife",
+    "mother",
+    "father",
+    "parent",
+    "dad",
+    "mom"
+   ],
+   "voices": {
+    "male": [
+     "generic_m1.wav",
+     "gen_heckler_m.wav",
+     "mha_shoto.wav"
+    ],
+    "female": [
+     "cast_hinata.wav",
+     "cast_yang.wav",
+     "cast_leone.wav",
+     "Gianna.wav"
+    ]
+   }
+  }
+ }
+}

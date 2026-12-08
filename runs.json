@@ -1,0 +1,38 @@
+{
+  "active": "run4",
+  "runs": {
+    "run2": {
+      "label": "Run 2",
+      "group": "1792128267185",
+      "groupName": "Rajin Boom",
+      "profile": "Gemini 4 Argon - Dark",
+      "book": "MHA - U.A. University",
+      "memoryBook": "MHA - Run 2 Memories"
+    },
+    "run3": {
+      "label": "Run 3",
+      "group": "1794169998037",
+      "groupName": "Run 3 · Boom",
+      "profile": "Gemini 4 Carbon - Run 3",
+      "book": "MHA - Run 3",
+      "memoryBook": "MHA - Run 3 Memories"
+    },
+    "run4": {
+      "label": "Run 4",
+      "group": "1795655026650",
+      "groupName": "Run 4 · Six Years Later",
+      "profile": "Gemini 4 Carbon - Run 4",
+      "book": "MHA - Run 4",
+      "memoryBook": "MHA - Run 4 Memories",
+      "art": "r4",
+      "player": "Sean",
+      "noDamage": true,
+      "seanToggle": {
+        "off": "Director-Run4.png",
+        "on": "Sean-Run4.png",
+        "falcon": "Falcon-Run4.png"
+      },
+      "persona": "Sean-Run4.png"
+    }
+  }
+}
