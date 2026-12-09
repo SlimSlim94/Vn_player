@@ -1,5 +1,5 @@
 // VN Player service worker: the shell installs, assets (backgrounds, sprites) cache as they are seen; the engine API never caches.
-const SHELL = 'vnp-shell-v77', ASSETS = 'vnp-assets-v2';   // shell v61 (2026-11-10): the audit fixes change the shell files; assets v2 (2026-11-01): drops the art cached before sprite URLs carried ?v=
+const SHELL = 'vnp-shell-v78', ASSETS = 'vnp-assets-v2';   // shell v61 (2026-11-10): the audit fixes change the shell files; assets v2 (2026-11-01): drops the art cached before sprite URLs carried ?v=
 const SHELL_WAIT = 4000;   // network first, but a phone on a dying connection gets the cached shell after 4 s instead of a blank screen
 let freshUntil = 0;   // the page posts 'vnp-fresh' before an update reload: for 20 s the shell waits for the network (no 4 s fallback)
 const shell = ['/', '/index.html', '/app.js', '/style.css', '/outfits.mjs', '/parse.mjs', '/ngplan.mjs', '/kanji.mjs', '/rig.mjs', '/overlay.mjs', '/extras.mjs', '/extras.css', '/dock.mjs', '/dock.css', '/bunko.css', '/sfx.mjs', '/ult.mjs', '/cast.json', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png',

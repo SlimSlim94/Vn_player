@@ -1014,9 +1014,8 @@ input[type="range"] { accent-color: var(--vermilion); background: transparent; b
   transform: translateX(-50%);
   background: var(--line);
 }
-#day { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #topbtns { flex-wrap: nowrap; }
-#topbtns button { min-width: 38px; width: 38px; height: 38px; }
+/* argon-ui widened the top buttons to 38px: at 390px that squeezed "Day 459 · 13:58" from 81px to 51px ("DAY 4…"); ui-bunko's 36px is kept */
 #topbtns .chip { width: auto; min-width: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #frame.tap-next::after { box-shadow: inset -3px 0 0 rgba(200, 50, 42, 0.55); }
 #frame.tap-prev::after { box-shadow: inset 3px 0 0 rgba(242, 234, 216, 0.45); }
